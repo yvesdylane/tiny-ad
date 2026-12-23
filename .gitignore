@@ -35,3 +35,6 @@ builds/
 # Uncomment these only when the project still generates them.
 # .import/
 # export.cfg
+
+# Older models, kept outside the repository.
+Tiny-ad-previous-versions.zip
