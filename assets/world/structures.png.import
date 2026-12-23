@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf5i6hkf1pr6w"
-path="res://.godot/imported/structures.png-f3f6f0ff6e25676af5a5ea93e1874064.ctex"
+path.s3tc="res://.godot/imported/structures.png-f3f6f0ff6e25676af5a5ea93e1874064.s3tc.ctex"
+path.etc2="res://.godot/imported/structures.png-f3f6f0ff6e25676af5a5ea93e1874064.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/world/structures.png"
-dest_files=["res://.godot/imported/structures.png-f3f6f0ff6e25676af5a5ea93e1874064.ctex"]
+dest_files=["res://.godot/imported/structures.png-f3f6f0ff6e25676af5a5ea93e1874064.s3tc.ctex", "res://.godot/imported/structures.png-f3f6f0ff6e25676af5a5ea93e1874064.etc2.ctex"]
 
 [params]
 
