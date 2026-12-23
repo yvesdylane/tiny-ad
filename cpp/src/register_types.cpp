@@ -1,5 +1,9 @@
 #include "citizen.h"
 #include "citizen_crowd.h"
+#include "game.h"
+#include "town.h"
+#include "town_camera.h"
+#include "ui_kit.h"
 #include "world_model.h"
 
 #include <gdextension_interface.h>
@@ -17,6 +21,9 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 	GDREGISTER_ABSTRACT_CLASS(WorldModel);
 	GDREGISTER_CLASS(Building);
 	GDREGISTER_CLASS(NatureObject);
+	GDREGISTER_INTERNAL_CLASS(Town);
+	GDREGISTER_INTERNAL_CLASS(TownCamera);
+	GDREGISTER_CLASS(Game);
 }
 
 static void uninitialize_tinyad(ModuleInitializationLevel level) {
@@ -25,6 +32,8 @@ static void uninitialize_tinyad(ModuleInitializationLevel level) {
 	}
 	Citizen::free_library();
 	WorldModel::free_library();
+	Town::free_library();
+	ui::free_library();
 }
 
 extern "C" {

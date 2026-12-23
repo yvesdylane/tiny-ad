@@ -26,7 +26,7 @@ background_mode = 1
 background_color = Color(0.62, 0.72, 0.8, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.78, 0.84, 1, 1)
-ambient_light_energy = 0.55
+ambient_light_energy = 0.32
 
 [sub_resource type="StandardMaterial3D" id="GroundMaterial"]
 albedo_color = Color(0.4, 0.45, 0.26, 1)
@@ -43,7 +43,7 @@ environment = SubResource("Environment")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-48, 150, 0)
 light_color = Color(1, 0.95, 0.86, 1)
-light_energy = 0.85
+light_energy = 0.52
 shadow_enabled = true
 directional_shadow_max_distance = {shadow}
 
@@ -182,6 +182,7 @@ def village_1():
     s.scatter(["oak", "oak", "pine", "young_tree"], 60, 48, 105, (0, 10), 3.4)
     s.scatter(["tree_stump", "rock"], 9, 30, 60, (0, 10))
     s.scatter(["grass"], 90, 10, 85, (0, 0), 0.8)
+    s.building("school", 1, -52, -1, -22, 10)  # last, so that the trees stay where they were
     s.save()
 
 

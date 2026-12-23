@@ -20,6 +20,9 @@ public:
 	void set_team_color(const Color &value);
 	Color get_team_color() const { return team_color; }
 
+	/// The box around the model, in its own space.
+	AABB get_bounds() const;
+
 	static void free_library();
 
 protected:

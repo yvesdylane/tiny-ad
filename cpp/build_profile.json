@@ -1,7 +1,13 @@
 {
 	"enabled_classes": [
-		"AnimationPlayer", "ArrayMesh", "BaseMaterial3D", "BoneAttachment3D", "Button", "CanvasLayer", "Engine", "Label", "Material",
-		"MeshInstance3D", "OS", "PackedScene", "RandomNumberGenerator", "ResourceLoader", "SceneTree", "Shader",
-		"ShaderMaterial", "Skeleton3D", "StandardMaterial3D", "Texture2D", "VBoxContainer"
+		"AnimationPlayer", "ArrayMesh", "AtlasTexture", "AudioServer", "BaseMaterial3D", "BoneAttachment3D", "Button",
+		"Camera3D", "CanvasLayer", "ConfigFile", "Control", "DirectionalLight3D", "DisplayServer", "Engine",
+		"Environment", "FileAccess", "Font", "FontVariation", "Image", "ImageTexture", "InputEvent",
+		"InputEventMagnifyGesture", "InputEventMouse", "InputEventMouseButton", "InputEventMouseMotion",
+		"InputEventScreenDrag", "InputEventScreenTouch", "JSON", "Label", "Material", "Mesh", "MeshInstance3D", "Node3D",
+		"OS", "PackedScene", "PlaneMesh", "RandomNumberGenerator", "RenderingServer", "ResourceLoader", "SceneTree",
+		"Shader", "ShaderMaterial", "Skeleton3D", "StandardMaterial3D", "StyleBoxEmpty", "StyleBoxTexture",
+		"SubViewport", "TextServer", "TextServerManager", "Texture2D", "VBoxContainer", "Viewport", "ViewportTexture",
+		"Window", "WorldEnvironment"
 	]
 }

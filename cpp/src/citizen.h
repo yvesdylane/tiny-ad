@@ -47,6 +47,9 @@ public:
 	/// faces the way the citizen does. null empties the slot.
 	void equip(const String &slot, Node3D *item);
 
+	/// How high the head is above the ground, in the pose of this moment.
+	float get_head_height() const;
+
 	/// Releases the shared models. Called once, when the extension is unloaded.
 	static void free_library();
 

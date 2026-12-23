@@ -1,0 +1,122 @@
+{
+	"about": "Example values for the screens. Change any number or text here, no new build is needed. Costs use food, wood, stone and iron. Times are in real seconds.",
+	"starts": {
+		"village": {
+			"scene": "res://scenes/village_1.tscn", "picture": "res://assets/ui/view_village.jpg", "map_size": 200, "view": [0, -7, 90],
+			"food": 120, "wood": 90, "stone": 40, "iron": 10, "people": 5, "room": 6, "morale": 62, "day": 12, "general": 1,
+			"morale_parts": { "food": 12, "battles": 0, "losses": 0, "administrator": 0, "religion": 0 },
+			"fields": { "farming": [1, 60], "woodcutting": [1, 40], "mining": [1, 15], "smithing": [1, 0], "building": [1, 30], "hunting": [1, 20], "faith": [1, 5], "military": [1, 10] },
+			"people_list": [
+				{ "task": "idle", "stats": [5, 5, 4, 6], "skills": { "axe": [0, 10], "farming": [0, 20], "archery": [0, 5] }, "traits": "patient" },
+				{ "task": "idle", "stats": [4, 6, 7, 3], "skills": { "axe": [0, 30], "farming": [0, 10], "archery": [0, 40] }, "traits": "quick feet" },
+				{ "task": "farm", "stats": [6, 5, 5, 4], "skills": { "axe": [0, 15], "farming": [1, 60], "archery": [0, 0] }, "traits": "careful, early riser" },
+				{ "task": "wood", "stats": [6, 8, 5, 3], "skills": { "axe": [2, 22], "farming": [1, 60], "archery": [0, 8] }, "traits": "strong arms, early riser" },
+				{ "task": "idle", "stats": [3, 4, 6, 7], "skills": { "axe": [0, 5], "farming": [0, 50], "archery": [0, 10] }, "traits": "calm" }
+			]
+		},
+		"town": {
+			"scene": "res://scenes/village_3.tscn", "picture": "res://assets/ui/view_town.jpg", "map_size": 330, "view": [0, 0, 185],
+			"food": 2400, "wood": 1850, "stone": 1200, "iron": 640, "people": 92, "room": 110, "morale": 84, "day": 140, "general": 3,
+			"morale_parts": { "food": 12, "battles": 10, "losses": -4, "administrator": 6, "religion": 10 },
+			"fields": { "farming": [3, 60], "woodcutting": [3, 40], "mining": [2, 15], "smithing": [2, 50], "building": [3, 30], "hunting": [3, 20], "faith": [2, 5], "military": [2, 10] },
+			"people_list": []
+		}
+	},
+	"ration": {
+		"food_per_day": 5, "low_under": 80, "too_much_over": 130, "extra_meal": 5,
+		"automatic": [["laurel", "After a great victory", 150], ["skull", "After heavy losses", 120], ["grain", "When food runs low", 70]]
+	},
+	"morale": { "start": 50, "revolt_under": 25 },
+	"buildings": {
+		"house": { "name": "House", "tab": 0, "cost": { "wood": 30 }, "info": "Room for 3 more people.", "about": "A home for your people.", "room": [3, 5, 8], "plot": [16, 14],
+			"levels": [["Room for 3 people"], ["Room for 5 people", 60, 30, 5], ["Room for 8 people", 120, 100, 20]] },
+		"farm": { "name": "Farm", "tab": 0, "cost": { "wood": 50 }, "info": "Farmers keep their harvest here.", "plot": [22, 20],
+			"levels": [["Keeps the harvest"], ["Keeps a bigger harvest", 80, 40, 8], ["Keeps the biggest harvest", 200, 160, 25]] },
+		"field": { "name": "Field", "tab": 0, "cost": { "wood": 20 }, "info": "Farmers grow food here.", "plot": [24, 17],
+			"levels": [["Grows food"], ["Grows more food", 50, 10, 6], ["Grows the most food", 120, 60, 20]] },
+		"storehouse": { "name": "Storehouse", "tab": 0, "cost": { "wood": 60 }, "info": "Keeps food, wood, stone and iron.", "plot": [18, 16],
+			"levels": [["Keeps a small stock"], ["Keeps a bigger stock", 90, 40, 8], ["Keeps the biggest stock", 220, 180, 25]] },
+		"woodcutter": { "name": "Woodcutter", "tab": 0, "cost": { "wood": 40 }, "info": "Woodcutters bring their logs here.", "plot": [18, 15],
+			"levels": [["Keeps the logs"], ["Keeps more logs", 70, 30, 8], ["Keeps the most logs", 180, 120, 20]] },
+		"blacksmith": { "name": "Blacksmith", "tab": 0, "cost": { "wood": 80, "stone": 40 }, "info": "Makes tools and weapons from iron.", "plot": [18, 16],
+			"levels": [["Makes simple tools"], ["Makes better tools", 120, 80, 12], ["Makes the best tools", 260, 220, 30]] },
+		"school": { "name": "School", "tab": 0, "cost": { "wood": 70, "stone": 20 }, "info": "Scholars study here.", "about": "People learn here for some time.", "places": [2, 4, 8], "plot": [18, 16],
+			"levels": [["Room for 2 students"], ["Room for 4 students", 80, 30, 8], ["Room for 8 students", 250, 200, 25]] },
+		"temple": { "name": "Temple", "tab": 0, "cost": { "wood": 60, "stone": 80 }, "info": "Priests work here and raise religion.", "plot": [24, 28],
+			"levels": [["Raises religion"], ["Raises religion faster", 120, 160, 15], ["Raises religion the fastest", 300, 400, 35]] },
+		"barracks": { "name": "Barracks", "tab": 1, "cost": { "wood": 120, "stone": 30 }, "info": "Citizens on patrol train faster here.", "plot": [30, 28],
+			"levels": [["Trains soldiers"], ["Trains soldiers faster", 200, 120, 20], ["Trains soldiers the fastest", 400, 350, 45]] },
+		"archery_range": { "name": "Archery range", "tab": 1, "cost": { "wood": 80 }, "info": "Hunters and archers train here.", "needs": ["hunting", 2], "plot": [26, 28],
+			"levels": [["Trains archers"], ["Trains archers faster", 140, 60, 15], ["Trains archers the fastest", 300, 220, 35]] },
+		"stable": { "name": "Stable", "tab": 1, "cost": { "wood": 90 }, "info": "Riders train here.", "needs": ["farming", 2], "plot": [22, 22],
+			"levels": [["Trains riders"], ["Trains riders faster", 150, 60, 15], ["Trains riders the fastest", 320, 220, 35]] },
+		"watchtower": { "name": "Watchtower", "tab": 1, "cost": { "wood": 70 }, "info": "Guards see enemies from far away.", "plot": [10, 10],
+			"levels": [["Sees far"], ["Sees farther", 60, 90, 10], ["Sees the farthest", 120, 260, 25]] },
+		"wall": { "name": "Wall", "tab": 1, "cost": { "wood": 20 }, "info": "Keeps enemies out.", "plot": [14.7, 4],
+			"levels": [["Wooden wall"], ["Stone wall", 0, 40, 10], ["Strong stone wall", 0, 90, 25]] },
+		"wall_tower": { "name": "Wall tower", "tab": 1, "cost": { "wood": 40 }, "info": "Makes a wall corner stronger.", "needs": ["building", 2], "plot": [7, 7],
+			"levels": [["Wooden tower"], ["Stone tower", 20, 60, 10], ["Strong stone tower", 40, 140, 25]] },
+		"gate": { "name": "Gate", "tab": 1, "cost": { "wood": 50 }, "info": "Lets your people through the wall.", "needs": ["building", 2], "plot": [14.7, 6],
+			"levels": [["Wooden gate"], ["Stone gate", 40, 80, 10], ["Strong stone gate", 80, 180, 25]] },
+		"town_centre": { "name": "Town centre", "about": "The heart of your town.", "plot": [28, 26],
+			"levels": [["Recruits new citizens"], ["Recruits new citizens faster", 200, 150, 15], ["Recruits even faster", 500, 450, 40]] }
+	},
+	"upgrade_seconds": 20,
+	"stats": [["heart", "Health"], ["fist", "Strength"], ["boots", "Speed"], ["shield", "Defence"]],
+	"skills": { "axe": ["axe", "Axe", "axe handling"], "farming": ["grain", "Farming", "farming"], "archery": ["arrow", "Archery", "archery"], "sword": ["sword", "Sword", "sword"], "shield": ["shield", "Shield", "shield"] },
+	"traits": ["calm", "sharp eyes", "strong arms", "early riser", "patient", "quick feet", "careful", "brave"],
+	"task_order": ["wood", "farm", "hunt", "mine", "build", "patrol", "study", "forge", "pray"],
+	"tasks": {
+		"idle": { "name": "Idle", "list": "Idle", "field": "", "grows": [0, 0, 0, 0] },
+		"wood": { "icon": "axe", "label": "Cut wood", "name": "Cut wood", "list": "Cuts wood", "send": "cut wood", "hint": "Trains axe handling. Leads to woodcutter.", "skill": "axe", "field": "woodcutting", "grows": [1, 2, 0, 0], "goal": ["oak", "pine", "olive"], "animation": "work" },
+		"farm": { "icon": "harvest", "label": "Farm", "name": "Farm", "list": "Farms", "send": "farm", "hint": "Trains farming. Leads to farmer.", "skill": "farming", "field": "farming", "grows": [2, 1, 0, 0], "goal": ["field"], "animation": "work" },
+		"hunt": { "icon": "arrow", "label": "Hunt", "name": "Hunt", "list": "Hunts", "send": "hunt", "hint": "Trains archery. Leads to hunter.", "skill": "archery", "field": "hunting", "grows": [0, 1, 2, 0], "goal": ["berry_bush"], "animation": "idle" },
+		"mine": { "icon": "pickaxe", "label": "Mine", "name": "Mine", "list": "Mines", "send": "mine", "hint": "Brings stone and iron.", "skill": "axe", "field": "mining", "grows": [0, 2, 0, 1], "goal": ["stone_deposit", "iron_deposit"], "animation": "work" },
+		"build": { "icon": "build", "label": "Build", "name": "Build", "list": "Builds", "send": "build", "hint": "Raises and upgrades buildings. Leads to builder.", "skill": "axe", "field": "building", "grows": [1, 1, 0, 0], "goal": ["town_centre"], "animation": "work" },
+		"patrol": { "icon": "spear", "label": "Patrol", "name": "Patrol", "list": "Patrols", "send": "patrol", "hint": "Guards the town. Leads to footman.", "skill": "archery", "field": "military", "grows": [0, 1, 2, 0], "grows_with": "the bow", "goal": ["house", "storehouse", "woodcutter", "town_centre"], "animation": "idle" },
+		"study": { "icon": "scroll", "label": "Study", "name": "Study", "list": "Studies", "send": "study", "hint": "Learns at school. Leads to scholar.", "skill": "farming", "field": "", "grows": [0, 0, 0, 0], "goal": ["school"], "animation": "idle" },
+		"forge": { "icon": "anvil", "label": "Forge", "name": "Forge", "list": "Forges", "send": "forge", "hint": "Makes tools and weapons.", "skill": "axe", "field": "smithing", "grows": [0, 2, 0, 1], "goal": ["blacksmith"], "needs": "blacksmith", "locked": "Needs a blacksmith", "animation": "work" },
+		"pray": { "icon": "pray", "label": "Pray", "name": "Pray", "list": "Prays", "send": "pray", "hint": "Raises religion. Leads to priest.", "skill": "farming", "field": "faith", "grows": [1, 0, 0, 0], "goal": ["temple"], "needs": "temple", "locked": "Needs a temple", "animation": "idle" }
+	},
+	"school": { "days": [5, 10, 20], "percent_per_day": [0.5, 2, 3], "all_fields_percent": 22,
+		"notes": ["A scholar raises every field, but slowly.", "Level 1 raises the field at a normal speed. No work until they finish.", "Level 2 raises the field faster. No work until they finish."] },
+	"next_class": {
+		"axe": { "name": "Woodcutter", "icon": "axe", "level": 2 },
+		"farming": { "name": "Farmer", "icon": "harvest", "level": 2 },
+		"archery": { "name": "Hunter", "icon": "arrow", "level": 2 }
+	},
+	"later_class": {
+		"Woodcutter": { "name": "Heavy axe soldier", "icon": "steel_axe", "needs": "Needs axe handling level 5 and a barracks" },
+		"Farmer": { "name": "Rider", "building": "stable", "needs": "Needs farming level 5 and a stable" },
+		"Hunter": { "name": "Archer", "building": "archery_range", "needs": "Needs archery level 5 and an archery range" },
+		"Footman": { "name": "Great archer", "building": "archery_range", "needs": "Needs archery level 5" }
+	},
+	"recruit_seconds": 10,
+	"recruits": [
+		{ "name": "Citizen", "icon": "people", "food": 50, "points": 20, "points_text": "20", "general": 0 },
+		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Priest", "icon": "pray", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 }
+	],
+	"soldiers": [
+		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 40, "general": 2, "military": 2, "stats": [11, 12, 14, 9], "traits": "sharp eyes, calm", "skills": { "archery": [4, 70], "sword": [1, 35], "shield": [1, 10] } },
+		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 40, "general": 3, "military": 3, "stats": [10, 10, 14, 6], "traits": "brave", "skills": { "archery": [1, 20], "sword": [2, 50], "shield": [1, 30] } }
+	],
+	"field_order": ["farming", "woodcutting", "mining", "smithing", "building", "hunting", "faith", "military"],
+	"field_note": "At level 2, this work gives 10% more.",
+	"fields": {
+		"farming": { "name": "Farming", "icon": "harvest", "opens": [["plough", "Plough", "Tool"], ["crop_rotation", "Crop rotation", "Strategy"], ["stable", "Stable", "Building"]] },
+		"woodcutting": { "name": "Woodcutting", "icon": "axe", "opens": [["saw", "Two-man saw", "Tool"], ["steel_axe", "Steel axe", "Tool"]] },
+		"mining": { "name": "Mining", "icon": "mining", "opens": [["pickaxe", "Steel pickaxe", "Tool"], ["wheelbarrow", "Wheelbarrow", "Tool"]] },
+		"smithing": { "name": "Smithing", "icon": "anvil", "opens": [["sword", "Iron sword", "Equipment"], ["leather", "Leather armour", "Equipment"]] },
+		"building": { "name": "Building", "icon": "calipers", "opens": [["wall_tower", "Wall tower", "Building"], ["gate", "Gate", "Building"], ["hammer", "Better hammer", "Tool"]] },
+		"hunting": { "name": "Hunting", "icon": "arrow", "opens": [["arrows", "Sharper arrows", "Equipment"], ["archery_range", "Archery range", "Building"], ["target", "Shoot and step back", "Strategy"]] },
+		"faith": { "name": "Faith", "icon": "pray", "opens": [["feast", "Feast day", "Strategy"], ["healing", "Healing", "Skill"]] },
+		"military": { "name": "Military", "icon": "spear", "note": "Battles raise it. Patrol is 4 times slower.", "opens": [["spear_wall", "Spear wall", "Strategy"], ["shield", "Round shield", "Equipment"], ["barracks", "Create footmen", "Also general level 2"]] }
+	},
+	"battle": { "maps": ["Plains", "Forest", "Hills"], "levels": ["Easy", "Normal", "Hard"] }
+}

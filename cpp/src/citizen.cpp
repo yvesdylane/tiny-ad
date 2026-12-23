@@ -189,6 +189,14 @@ void Citizen::attach(const String &slot) {
 	turned->add_child(item);
 }
 
+float Citizen::get_head_height() const {
+	if (!skeleton) {
+		return 0;
+	}
+	const int bone = skeleton->find_bone(find_bone("head"));
+	return (skeleton->get_global_transform().xform(skeleton->get_bone_global_pose(bone).origin)).y - get_global_position().y;
+}
+
 void Citizen::detach_all() {
 	for (const KeyValue<String, ObjectID> &entry : equipment) {
 		Node *item = Object::cast_to<Node>(ObjectDB::get_instance(entry.value));

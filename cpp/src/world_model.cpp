@@ -98,6 +98,10 @@ void WorldModel::show_model() {
 	model->set_instance_shader_parameter("team_color", team_color);
 }
 
+AABB WorldModel::get_bounds() const {
+	return model && model->get_mesh().is_valid() ? model->get_mesh()->get_aabb() : AABB();
+}
+
 void WorldModel::_notification(int what) {
 	if (what == NOTIFICATION_READY) {
 		show_model();
