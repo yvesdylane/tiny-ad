@@ -38,3 +38,11 @@ builds/
 
 # Older models, kept outside the repository.
 Tiny-ad-previous-versions.zip
+
+# C++: the Godot bindings are downloaded and the libraries built by tools/build_cpp.sh.
+/cpp/godot-cpp/
+/bin/*.so
+*.os
+*.o
+.sconsign*.dblite
+__pycache__/
