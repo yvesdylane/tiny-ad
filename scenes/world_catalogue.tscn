@@ -1,0 +1,670 @@
+[gd_scene format=3]
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 1
+background_color = Color(0.62, 0.72, 0.8, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.78, 0.84, 1, 1)
+ambient_light_energy = 0.55
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+albedo_color = Color(0.4, 0.45, 0.26, 1)
+
+[sub_resource type="PlaneMesh" id="Ground"]
+size = Vector2(900, 900)
+material = SubResource("GroundMaterial")
+
+[node name="world_catalogue" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, 150, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.85
+shadow_enabled = true
+directional_shadow_max_distance = 700
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("Ground")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 205, -225)
+rotation_degrees = Vector3(-44, 180, 0)
+fov = 38.0
+current = true
+
+[node name="Field1" type="Building" parent="."]
+position = Vector3(103.00, 0.00, -46.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "field"
+level = 1
+
+[node name="Field2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, -46.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "field"
+level = 2
+
+[node name="Field3" type="Building" parent="."]
+position = Vector3(47.00, 0.00, -46.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "field"
+level = 3
+
+[node name="Label1" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, -46.00)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Field"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="House1" type="Building" parent="."]
+position = Vector3(99.00, 0.00, -17.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "house"
+level = 1
+
+[node name="House2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, -17.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "house"
+level = 2
+
+[node name="House3" type="Building" parent="."]
+position = Vector3(51.00, 0.00, -17.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "house"
+level = 3
+
+[node name="Label2" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, -17.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "House"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Farm1" type="Building" parent="."]
+position = Vector3(101.00, 0.00, 10.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "farm"
+level = 1
+
+[node name="Farm2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, 10.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "farm"
+level = 2
+
+[node name="Farm3" type="Building" parent="."]
+position = Vector3(49.00, 0.00, 10.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "farm"
+level = 3
+
+[node name="Label3" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, 10.00)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Farm"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Storehouse1" type="Building" parent="."]
+position = Vector3(99.00, 0.00, 37.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "storehouse"
+level = 1
+
+[node name="Storehouse2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, 37.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "storehouse"
+level = 2
+
+[node name="Storehouse3" type="Building" parent="."]
+position = Vector3(51.00, 0.00, 37.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "storehouse"
+level = 3
+
+[node name="Label4" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, 37.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Storehouse"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Woodcutter1" type="Building" parent="."]
+position = Vector3(99.00, 0.00, 63.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "woodcutter"
+level = 1
+
+[node name="Woodcutter2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, 63.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "woodcutter"
+level = 2
+
+[node name="Woodcutter3" type="Building" parent="."]
+position = Vector3(51.00, 0.00, 63.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "woodcutter"
+level = 3
+
+[node name="Label5" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, 63.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Woodcutter"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Blacksmith1" type="Building" parent="."]
+position = Vector3(99.00, 0.00, 89.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "blacksmith"
+level = 1
+
+[node name="Blacksmith2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, 89.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "blacksmith"
+level = 2
+
+[node name="Blacksmith3" type="Building" parent="."]
+position = Vector3(51.00, 0.00, 89.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "blacksmith"
+level = 3
+
+[node name="Label6" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, 89.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Blacksmith"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="School1" type="Building" parent="."]
+position = Vector3(99.00, 0.00, 115.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "school"
+level = 1
+
+[node name="School2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, 115.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "school"
+level = 2
+
+[node name="School3" type="Building" parent="."]
+position = Vector3(51.00, 0.00, 115.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "school"
+level = 3
+
+[node name="Label7" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, 115.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "School"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="TownCentre1" type="Building" parent="."]
+position = Vector3(115.00, 0.00, 150.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "town_centre"
+level = 1
+
+[node name="TownCentre2" type="Building" parent="."]
+position = Vector3(75.00, 0.00, 150.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "town_centre"
+level = 2
+
+[node name="TownCentre3" type="Building" parent="."]
+position = Vector3(35.00, 0.00, 150.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "town_centre"
+level = 3
+
+[node name="Label8" type="Label3D" parent="."]
+position = Vector3(139.00, 5.00, 150.00)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Town centre"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Wall1" type="Building" parent="."]
+position = Vector3(-51.00, 0.00, -48.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "wall"
+level = 1
+
+[node name="Wall2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, -48.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "wall"
+level = 2
+
+[node name="Wall3" type="Building" parent="."]
+position = Vector3(-99.00, 0.00, -48.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "wall"
+level = 3
+
+[node name="Label9" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, -48.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Wall"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Gate1" type="Building" parent="."]
+position = Vector3(-51.00, 0.00, -22.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "gate"
+level = 1
+
+[node name="Gate2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, -22.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "gate"
+level = 2
+
+[node name="Gate3" type="Building" parent="."]
+position = Vector3(-99.00, 0.00, -22.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "gate"
+level = 3
+
+[node name="Label10" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, -22.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Gate"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="WallTower1" type="Building" parent="."]
+position = Vector3(-51.00, 0.00, 3.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "wall_tower"
+level = 1
+
+[node name="WallTower2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, 3.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "wall_tower"
+level = 2
+
+[node name="WallTower3" type="Building" parent="."]
+position = Vector3(-99.00, 0.00, 3.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "wall_tower"
+level = 3
+
+[node name="Label11" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, 3.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Wall tower"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Watchtower1" type="Building" parent="."]
+position = Vector3(-51.00, 0.00, 29.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "watchtower"
+level = 1
+
+[node name="Watchtower2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, 29.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "watchtower"
+level = 2
+
+[node name="Watchtower3" type="Building" parent="."]
+position = Vector3(-99.00, 0.00, 29.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "watchtower"
+level = 3
+
+[node name="Label12" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, 29.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Watchtower"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="ArcheryRange1" type="Building" parent="."]
+position = Vector3(-41.00, 0.00, 61.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "archery_range"
+level = 1
+
+[node name="ArcheryRange2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, 61.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "archery_range"
+level = 2
+
+[node name="ArcheryRange3" type="Building" parent="."]
+position = Vector3(-109.00, 0.00, 61.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "archery_range"
+level = 3
+
+[node name="Label13" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, 61.00)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Archery range"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Stable1" type="Building" parent="."]
+position = Vector3(-48.00, 0.00, 94.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "stable"
+level = 1
+
+[node name="Stable2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, 94.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "stable"
+level = 2
+
+[node name="Stable3" type="Building" parent="."]
+position = Vector3(-102.00, 0.00, 94.50)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "stable"
+level = 3
+
+[node name="Label14" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, 94.50)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Stable"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Barracks1" type="Building" parent="."]
+position = Vector3(-39.00, 0.00, 129.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "barracks"
+level = 1
+
+[node name="Barracks2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, 129.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "barracks"
+level = 2
+
+[node name="Barracks3" type="Building" parent="."]
+position = Vector3(-111.00, 0.00, 129.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "barracks"
+level = 3
+
+[node name="Label15" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, 129.00)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Barracks"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Temple1" type="Building" parent="."]
+position = Vector3(-43.00, 0.00, 166.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "temple"
+level = 1
+
+[node name="Temple2" type="Building" parent="."]
+position = Vector3(-75.00, 0.00, 166.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "temple"
+level = 2
+
+[node name="Temple3" type="Building" parent="."]
+position = Vector3(-107.00, 0.00, 166.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "temple"
+level = 3
+
+[node name="Label16" type="Label3D" parent="."]
+position = Vector3(-153.00, 5.00, 166.00)
+rotation_degrees = Vector3(0, 180, 0)
+text = "Temple"
+pixel_size = 0.08
+font_size = 64
+outline_size = 16
+billboard = 1
+no_depth_test = true
+
+[node name="Oak1" type="NatureObject" parent="."]
+position = Vector3(124.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "oak"
+variant = 1
+
+[node name="Oak2" type="NatureObject" parent="."]
+position = Vector3(111.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak3" type="NatureObject" parent="."]
+position = Vector3(99.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "oak"
+variant = 3
+
+[node name="Pine1" type="NatureObject" parent="."]
+position = Vector3(86.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "pine"
+variant = 1
+
+[node name="Pine2" type="NatureObject" parent="."]
+position = Vector3(74.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "pine"
+variant = 2
+
+[node name="Pine3" type="NatureObject" parent="."]
+position = Vector3(61.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "pine"
+variant = 3
+
+[node name="Olive1" type="NatureObject" parent="."]
+position = Vector3(49.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "olive"
+variant = 1
+
+[node name="Olive2" type="NatureObject" parent="."]
+position = Vector3(36.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "olive"
+variant = 2
+
+[node name="YoungTree1" type="NatureObject" parent="."]
+position = Vector3(24.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="BerryBush1" type="NatureObject" parent="."]
+position = Vector3(11.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "berry_bush"
+variant = 1
+
+[node name="BerryBush2" type="NatureObject" parent="."]
+position = Vector3(-1.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "berry_bush"
+variant = 2
+
+[node name="TreeStump1" type="NatureObject" parent="."]
+position = Vector3(-13.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "tree_stump"
+variant = 1
+
+[node name="TreeStump2" type="NatureObject" parent="."]
+position = Vector3(-26.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "tree_stump"
+variant = 2
+
+[node name="Grass1" type="NatureObject" parent="."]
+position = Vector3(-38.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "grass"
+variant = 1
+
+[node name="Rock1" type="NatureObject" parent="."]
+position = Vector3(-51.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "rock"
+variant = 1
+
+[node name="Rock2" type="NatureObject" parent="."]
+position = Vector3(-63.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "rock"
+variant = 2
+
+[node name="StoneDeposit1" type="NatureObject" parent="."]
+position = Vector3(-76.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "stone_deposit"
+variant = 1
+
+[node name="StoneDeposit2" type="NatureObject" parent="."]
+position = Vector3(-88.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "stone_deposit"
+variant = 2
+
+[node name="IronDeposit1" type="NatureObject" parent="."]
+position = Vector3(-101.00, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "iron_deposit"
+variant = 1
+
+[node name="IronDeposit2" type="NatureObject" parent="."]
+position = Vector3(-113.50, 0.00, -84.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "iron_deposit"
+variant = 2
+
+[node name="Citizen1" type="Citizen" parent="."]
+position = Vector3(12.00, 0.00, -64.00)
+rotation_degrees = Vector3(0, 0, 0)
+sex = "woman"
+build = "stout"
+hairstyle = "crown"
+hair_color = "black"
+skin_color = "brown"
+clothes_color = Color(0.42, 0.5, 0.52, 1)
+animation = "idle"
+
+[node name="Citizen2" type="Citizen" parent="."]
+position = Vector3(7.00, 0.00, -64.00)
+rotation_degrees = Vector3(0, 0, 0)
+sex = "man"
+build = "average"
+hairstyle = "swept"
+hair_color = "black"
+skin_color = "tan"
+clothes_color = Color(0.42, 0.5, 0.52, 1)
+animation = "idle"
+
+[node name="Citizen3" type="Citizen" parent="."]
+position = Vector3(2.00, 0.00, -64.00)
+rotation_degrees = Vector3(0, 0, 0)
+sex = "woman"
+build = "strong"
+hairstyle = "braid"
+hair_color = "black"
+skin_color = "dark"
+clothes_color = Color(0.5, 0.55, 0.34, 1)
+animation = "idle"
+
+[node name="Citizen4" type="Citizen" parent="."]
+position = Vector3(-3.00, 0.00, -64.00)
+rotation_degrees = Vector3(0, 0, 0)
+sex = "man"
+build = "tall"
+hairstyle = "tied"
+hair_color = "yellow"
+skin_color = "light"
+clothes_color = Color(0.72, 0.6, 0.42, 1)
+animation = "idle"
+
+[node name="Citizen5" type="Citizen" parent="."]
+position = Vector3(-8.00, 0.00, -64.00)
+rotation_degrees = Vector3(0, 0, 0)
+sex = "woman"
+build = "average"
+hairstyle = "ponytail"
+hair_color = "gray"
+skin_color = "light"
+clothes_color = Color(0.5, 0.55, 0.34, 1)
+animation = "idle"
+
+[node name="Citizen6" type="Citizen" parent="."]
+position = Vector3(-13.00, 0.00, -64.00)
+rotation_degrees = Vector3(0, 0, 0)
+sex = "man"
+build = "average"
+hairstyle = "swept"
+hair_color = "brown"
+skin_color = "light"
+clothes_color = Color(0.72, 0.6, 0.42, 1)
+animation = "idle"

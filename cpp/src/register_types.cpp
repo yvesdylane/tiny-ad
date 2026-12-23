@@ -1,5 +1,6 @@
 #include "citizen.h"
 #include "citizen_crowd.h"
+#include "world_model.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -13,6 +14,9 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 	}
 	GDREGISTER_CLASS(Citizen);
 	GDREGISTER_CLASS(CitizenCrowd);
+	GDREGISTER_ABSTRACT_CLASS(WorldModel);
+	GDREGISTER_CLASS(Building);
+	GDREGISTER_CLASS(NatureObject);
 }
 
 static void uninitialize_tinyad(ModuleInitializationLevel level) {
@@ -20,6 +24,7 @@ static void uninitialize_tinyad(ModuleInitializationLevel level) {
 		return;
 	}
 	Citizen::free_library();
+	WorldModel::free_library();
 }
 
 extern "C" {

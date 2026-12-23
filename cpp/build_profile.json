@@ -1,6 +1,6 @@
 {
 	"enabled_classes": [
-		"AnimationPlayer", "ArrayMesh", "BaseMaterial3D", "BoneAttachment3D", "Button", "CanvasLayer", "Engine", "Label",
+		"AnimationPlayer", "ArrayMesh", "BaseMaterial3D", "BoneAttachment3D", "Button", "CanvasLayer", "Engine", "Label", "Material",
 		"MeshInstance3D", "OS", "PackedScene", "RandomNumberGenerator", "ResourceLoader", "SceneTree", "Shader",
 		"ShaderMaterial", "Skeleton3D", "StandardMaterial3D", "Texture2D", "VBoxContainer"
 	]
