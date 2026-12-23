@@ -23,7 +23,7 @@ void CitizenCrowd::fill() {
 	static const char *ANIMATIONS[] = { "idle", "walk", "work", "idle", "run" };
 
 	if (people) {
-		people->queue_free();
+		memdelete(people); // at once, so that two crowds never exist together
 	}
 	people = memnew(Node3D);
 	add_child(people);
