@@ -14,6 +14,8 @@ namespace {
 const float PITCH = 0.583; // radians below the horizon
 const float TAP_REACH = 9; // a finger that moves less than this is a tap
 const float PERSON_REACH = 24;
+const float SMALL_REACH = 22; // of a touch beside a bush or a deposit
+const float NO_HIT = 1e9;
 
 } // namespace
 
@@ -60,7 +62,11 @@ TownCamera::Gesture TownCamera::handle(const Ref<InputEvent> &event) {
 	if (touch.is_valid()) {
 		if (touch->is_pressed()) {
 			fingers[touch->get_index()] = touch->get_position();
-			moved = moved || fingers.size() > 1;
+			if (fingers.size() > 1) {
+				const bool dragging = pressed && moved && !two_fingers;
+				moved = two_fingers = true;
+				return dragging ? CANCEL : NOTHING;
+			}
 		} else {
 			fingers.erase(touch->get_index());
 		}
@@ -85,13 +91,17 @@ TownCamera::Gesture TownCamera::handle(const Ref<InputEvent> &event) {
 		} else if (button->get_button_index() == MOUSE_BUTTON_WHEEL_DOWN) {
 			zoom(1.08);
 		} else if (button->get_button_index() == MOUSE_BUTTON_LEFT) {
-			const bool tapped = pressed && !button->is_pressed() && !moved;
+			const bool released = pressed && !button->is_pressed();
 			pressed = button->is_pressed();
-			moved = pressed ? fingers.size() > 1 : moved;
-			start = button->get_position();
-			return tapped ? TAP : NOTHING;
+			if (pressed) {
+				moved = two_fingers = fingers.size() > 1;
+				start = button->get_position();
+			}
+			return !released || two_fingers ? NOTHING : moved ? DROP : TAP;
 		}
-	} else if (motion.is_valid() && pressed && fingers.size() < 2) {
+	} else if (motion.is_valid() && (motion->get_button_mask().has_flag(MOUSE_BUTTON_MASK_RIGHT) || motion->get_button_mask().has_flag(MOUSE_BUTTON_MASK_MIDDLE))) {
+		move(motion->get_position() - motion->get_relative(), motion->get_position());
+	} else if (motion.is_valid() && pressed && fingers.size() < 2 && !(two_fingers && holding)) {
 		if (!moved && motion->get_position().distance_to(start) < TAP_REACH) {
 			return NOTHING;
 		}
@@ -99,7 +109,7 @@ TownCamera::Gesture TownCamera::handle(const Ref<InputEvent> &event) {
 			move(moved ? motion->get_position() - motion->get_relative() : start, motion->get_position());
 		}
 		moved = true;
-		return DRAG;
+		return two_fingers ? NOTHING : DRAG;
 	}
 	return NOTHING;
 }
@@ -140,19 +150,42 @@ Person *TownCamera::find_person(const Town *town, const Vector2 &point) const {
 	return nearest;
 }
 
+float TownCamera::get_hit(const WorldModel *model, const Vector2 &point) const {
+	const Vector3 from = project_ray_origin(point);
+	const Transform3D place = model->get_global_transform(), inverse = place.affine_inverse();
+	Vector3 hit;
+	bool inside;
+	const bool touched = model->is_visible() && model->get_bounds().find_intersects_ray(inverse.xform(from), inverse.basis.xform(project_ray_normal(point)), inside, &hit);
+	return touched ? from.distance_to(place.xform(hit)) : NO_HIT;
+}
+
 Place *TownCamera::find_place(const Town *town, const Vector2 &point) const {
-	const Vector3 from = project_ray_origin(point), way = project_ray_normal(point);
 	Place *nearest = nullptr;
-	float best = 1e9;
+	float best = NO_HIT;
 	for (const std::unique_ptr<Place> &place : town->places) {
-		const Transform3D inverse = place->node->get_global_transform().affine_inverse();
-		const AABB box = place->node->get_bounds();
-		const Vector3 start = inverse.xform(from);
-		const float away = box.get_center().distance_to(start);
-		if (away < best && box.intersects_ray(start, inverse.basis.xform(way))) {
+		if (const float away = get_hit(place->node, point); away < best) {
 			best = away;
 			nearest = place.get();
 		}
 	}
 	return nearest;
+}
+
+Source *TownCamera::find_source(const Town *town, const Vector2 &point) const {
+	const Place *place = find_place(town, point);
+	Source *nearest = nullptr, *beside = nullptr;
+	float best = place ? get_hit(place->node, point) : NO_HIT, least = SMALL_REACH;
+	for (const std::unique_ptr<Source> &source : town->sources) {
+		const NatureObject *node = source->node;
+		if (const float away = get_hit(node, point); away < best) {
+			best = away;
+			nearest = source.get();
+		}
+		const Vector3 middle = node->get_global_transform().xform(node->get_bounds().get_center());
+		if (node->is_visible() && !is_position_behind(middle) && get_screen(middle).distance_to(point) < least) {
+			least = get_screen(middle).distance_to(point);
+			beside = source.get();
+		}
+	}
+	return nearest || place ? nearest : beside;
 }

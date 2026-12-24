@@ -8,7 +8,7 @@
 		"InputEventScreenDrag", "InputEventScreenTouch", "JSON", "Label", "Material", "Mesh", "MeshInstance3D", "Node3D",
 		"OS", "PackedScene", "PlaneMesh", "RandomNumberGenerator", "RenderingServer", "ResourceLoader", "SceneTree",
 		"Shader", "ShaderMaterial", "Skeleton3D", "SphereMesh", "StandardMaterial3D", "StyleBoxEmpty", "StyleBoxTexture",
-		"SubViewport", "TextServer", "TextServerManager", "Texture2D", "VBoxContainer", "Viewport", "ViewportTexture",
+		"SubViewport", "TextServer", "TextServerManager", "Texture2D", "Time", "VBoxContainer", "Viewport", "ViewportTexture",
 		"Window", "WorldEnvironment"
 	]
 }

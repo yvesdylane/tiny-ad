@@ -195,7 +195,7 @@ void Town::decide(Person *person) {
 void Town::decide_work(Person *person) {
 	const Vector3 here = person->node->get_position();
 	const String task = person->task;
-	const Dictionary collecting = find_collecting(task);
+	const Dictionary collecting = find_collecting(person);
 	if (!collecting.is_empty()) {
 		const String resource = collecting["resource"];
 		if ((int)stock[resource] >= get_space(resource)) {
@@ -285,27 +285,37 @@ void Town::decide_work(Person *person) {
 	}
 }
 
-/// The rules of a task that brings something in. Miners look at what there is less of, but
-/// a camp has no use for iron.
-Dictionary Town::find_collecting(const String &task) const {
+/// The rules of a task that brings something in. Miners take what the player chose. Without
+/// a choice they look at what there is less of, but a camp has no use for iron.
+Dictionary Town::find_collecting(const Person *person) const {
 	const Dictionary all = Rules::get("collecting");
-	if (task != "mine") {
-		return all.get(task, Dictionary());
+	if (person->task != "mine") {
+		return all.get(person->task, Dictionary());
 	}
 	const Dictionary stone = all["mine"], iron = all["mine_iron"];
+	const auto is_left = [&](const Dictionary &rules) {
+		const Array kinds = rules["from"];
+		return std::any_of(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return source->amount > 0 && kinds.has(source->kind); });
+	};
+	if (person->chosen_source) {
+		const Dictionary chosen = Array(iron["from"]).has(person->chosen_source->kind) ? iron : stone;
+		if (is_left(chosen)) {
+			return chosen;
+		}
+	}
 	const bool wants_iron = has_building("town_centre") && (int)stock["iron"] < (double)Rules::data()["iron_share"] * (int)stock["stone"];
 	const Dictionary first = wants_iron ? iron : stone, second = wants_iron ? stone : iron;
 	const auto can = [&](const Dictionary &rules) {
-		const Array kinds = rules["from"];
-		return (int)stock[rules["resource"]] < get_space(rules["resource"]) &&
-				std::any_of(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return source->amount > 0 && kinds.has(source->kind); });
+		return (int)stock[rules["resource"]] < get_space(rules["resource"]) && is_left(rules);
 	};
 	return can(first) || !can(second) ? first : second;
 }
 
-/// The best place to take from: near, and near to where it must be brought.
+/// The best place to take from: what the player chose or something near it, else near
+/// and near to where it must be brought.
 Source *Town::find_source(const Person *person, const Array &kinds, bool with_amount) const {
-	const Vector3 here = person->node->get_position();
+	const Source *chosen = person->chosen_source;
+	const Vector3 here = chosen ? chosen->node->get_position() : person->node->get_position();
 	const float reach = get_map_size() * 0.62;
 	Source *best = nullptr;
 	float least = 1e9;
@@ -317,7 +327,7 @@ Source *Town::find_source(const Person *person, const Array &kinds, bool with_am
 		if (MAX(Math::abs(place.x), Math::abs(place.z)) > reach) {
 			continue;
 		}
-		const float away = (place.distance_to(here) + 1.5 * place.length()) * random->randf_range(1, 1.12);
+		const float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.length())) * random->randf_range(1, 1.12);
 		if (away >= least) {
 			continue;
 		}
@@ -348,6 +358,8 @@ Place *Town::find_store(const Vector3 &from, const String &resource) const {
 Place *Town::find_workplace(const Person *person, const String &task) const {
 	const String kind = Rules::get_task(task).get("workplace", "");
 	const Dictionary school = Rules::get_building("school");
+	const Place *chosen = person->chosen_place; // the player's choice comes first, then what is near it
+	const Vector3 here = (chosen ? (const Node3D *)chosen->node : person->node)->get_position();
 	Place *best = nullptr;
 	float least = 1e9;
 	for (const std::unique_ptr<Place> &place : places) {
@@ -359,7 +371,7 @@ Place *Town::find_workplace(const Person *person, const String &task) const {
 				: task == "farm" ? get_by_level(place.get(), Rules::data()["field_workers"])
 				: task == "study" ? get_by_level(place.get(), school["places"])
 								  : 8;
-		const float away = place->node->get_position().distance_to(person->node->get_position());
+		const float away = place.get() == chosen ? -1.0 : place->node->get_position().distance_to(here);
 		if (others < most && away < least) {
 			least = away;
 			best = place.get();
@@ -401,7 +413,7 @@ void Town::arrive(Person *person) {
 		return;
 	} else {
 		const String task = person->task;
-		const Dictionary collecting = find_collecting(task);
+		const Dictionary collecting = find_collecting(person);
 		if (task == "build" && (!person->place || !person->place->needs_builders())) {
 			decide(person);
 			return;

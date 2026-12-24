@@ -49,7 +49,7 @@ public:
 		};
 		keep(ui::paragraph(panel, get_about(), Rect2(52, 270, 164, 54), 15), get_about);
 		if (place->needs_builders()) {
-			ui::button(panel, "Send builders", Rect2(52, 324, 156, 46), town->count_working("build") == 0 ? ui::GOLDEN : ui::BROWN, [this] { game->open(make_idle_screen(nullptr, "build")); });
+			ui::button(panel, "Send builders", Rect2(52, 324, 156, 46), town->count_working("build") == 0 ? ui::GOLDEN : ui::BROWN, [this] { game->open(make_task_screen({}, "build")); });
 		} else if (kind == "town_centre") {
 			ui::button(panel, "Recruit", Rect2(52, 324, 80, 46), ui::BROWN, [this] { game->open(make_recruit_screen(place)); }, 16);
 			ui::button(panel, "Forge", Rect2(138, 324, 72, 46), ui::BROWN, [this] { game->open(make_forge_screen(place)); }, 16);

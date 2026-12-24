@@ -23,7 +23,11 @@ public:
 	virtual void draw_marks(Control *canvas) {}
 	/// A touch on the town. The default opens the person or building that was touched.
 	virtual void tap(const Vector2 &point);
+	/// Whether one finger does something here. Otherwise it moves the map.
+	virtual bool uses_drag() const { return false; }
 	virtual void drag(const Vector2 &point) {}
+	virtual void drop(const Vector2 &point) {}
+	virtual void cancel_drag() {}
 	virtual void closing() {}
 
 	Game *game = nullptr;
@@ -57,7 +61,8 @@ private:
 Screen *make_map_screen();
 Screen *make_build_screen();
 Screen *make_place_screen(const String &kind);
-Screen *make_idle_screen(Person *only = nullptr, const String &task = "wood");
+/// Gives a task to these people, or to those who are idle when there are none.
+Screen *make_task_screen(const std::vector<Person *> &people = {}, const String &task = "wood");
 Screen *make_gather_screen(const std::vector<Person *> &people);
 Screen *make_food_screen();
 Screen *make_morale_screen();

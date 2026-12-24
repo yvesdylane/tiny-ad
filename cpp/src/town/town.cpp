@@ -302,17 +302,57 @@ void Town::pay(const Dictionary &cost, int sign) {
 	}
 }
 
-void Town::set_task(Person *person, const String &task) {
-	if (person->gone) {
-		return;
+void Town::set_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place) {
+	for (Person *person : group) {
+		if (person->gone) {
+			continue;
+		}
+		if (person->task != task) {
+			person->keeps_item = false;
+		}
+		if (person->load_amount > 0 && (int)stock[person->load] >= get_space(person->load)) {
+			hold(person, person->load, 0); // no store takes it, and it would keep them from the new task
+		}
+		person->task = task;
+		person->chosen_source = source;
+		person->chosen_place = place;
+		person->school_days = 0;
+		person->home = person->node->get_position();
+		person->gathering = false;
 	}
-	person->task = task;
-	person->school_days = 0;
-	person->home = person->node->get_position();
-	person->gathering = false;
-	person->keeps_item = false;
 	share_items();
-	decide(person);
+	for (Person *person : group) {
+		if (!person->gone) {
+			person->source = nullptr; // so that nobody counts where the others were before
+			person->place = nullptr;
+		}
+	}
+	for (Person *person : group) {
+		if (!person->gone) {
+			decide(person);
+		}
+	}
+}
+
+String Town::find_task_at(const Source *source, const Place *place) {
+	if (source) {
+		return Dictionary(Rules::get("nature")[source->kind])["task"];
+	}
+	if (place && place->needs_builders()) {
+		return "build";
+	}
+	return place ? (String)Rules::get_building(place->node->get_kind()).get("task", "") : String();
+}
+
+void Town::send(const std::vector<Person *> &group, Source *source, Place *place) {
+	const String task = find_task_at(source, place);
+	set_task(group, task, source, place);
+	const int going = std::count_if(group.begin(), group.end(), [](const Person *person) { return !person->gone && !person->refusing; });
+	if (going == 0) {
+		tell("They refuse to work. Morale is too low");
+	} else {
+		tell((going == 1 ? String("One person goes to ") : itos(going) + " people go to ") + String(Rules::get_task(task)["send"]));
+	}
 }
 
 void Town::gather(Person *person, const Vector3 &goal) {
@@ -439,7 +479,7 @@ Place *Town::build(const String &kind, const Vector3 &position, float turn) {
 	show_ground();
 	show_map();
 	if (count_working("build") == 0) {
-		tell("Nobody builds yet. Give someone the Build task");
+		tell("Nobody builds yet. Select people and tap the site");
 	}
 	for (const std::unique_ptr<Person> &person : people) { // builders without work come at once
 		if (person->task == "build" && person->stage == Person::WAITING) {

@@ -159,7 +159,7 @@ private:
 		}
 		const int smiths = town->count_working("forge");
 		ui::button(panel, smiths == 0 ? "Send a smith" : "Change smiths", Rect2(640, 328, 152, 42), smiths == 0 && !town->orders.empty() ? ui::GOLDEN : ui::BROWN,
-				[this] { game->open(make_idle_screen(nullptr, "forge")); }, 17);
+				[this] { game->open(make_task_screen({}, "forge")); }, 17);
 	}
 
 	Place *place;

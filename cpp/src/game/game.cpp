@@ -214,9 +214,12 @@ void Game::_unhandled_input(const Ref<InputEvent> &event) {
 	Screen *screen = screens.back().get();
 	const Ref<InputEventMouse> mouse = event;
 	const Vector2 point = mouse.is_valid() ? mouse->get_position() : Vector2();
+	camera->holding = screen->uses_drag();
 	switch (camera->handle(event)) {
 		case TownCamera::TAP: screen->tap(point); break;
 		case TownCamera::DRAG: screen->drag(point); break;
+		case TownCamera::DROP: screen->drop(point); break;
+		case TownCamera::CANCEL: screen->cancel_drag(); break;
 		case TownCamera::NOTHING: break;
 	}
 }

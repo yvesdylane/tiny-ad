@@ -87,6 +87,7 @@ public:
 	double good_food_days = 0, low_days = 0, generous_days = 0, hungry_days = 0;
 	std::vector<std::unique_ptr<Person>> people, dead;
 	std::vector<std::unique_ptr<Place>> places, cancelled;
+	std::vector<std::unique_ptr<Source>> sources;
 	std::unique_ptr<Recruit> recruit;
 	std::vector<Notice> notices;
 
@@ -148,7 +149,12 @@ public:
 	String find_missing(const Dictionary &cost) const;
 	void pay(const Dictionary &cost, int sign = 1); // -1 gives it back
 
-	void set_task(Person *person, const String &task);
+	/// Gives a task, to do at a certain place or wherever it is best.
+	void set_task(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
+	/// The task of those who are sent to this source or building. Empty when there is nothing to do.
+	static String find_task_at(const Source *source, const Place *place);
+	/// Sends people to work at a source or building.
+	void send(const std::vector<Person *> &group, Source *source, Place *place);
 	/// Someone goes there and stays a while, then goes on with their task.
 	void gather(Person *person, const Vector3 &goal);
 	void start_upgrade(Place *place);
@@ -200,7 +206,7 @@ private:
 	void move(Person *person, double delta);
 	double get_rate(const Person *person, const String &task) const;
 	int get_load(const Person *person) const;
-	Dictionary find_collecting(const String &task) const;
+	Dictionary find_collecting(const Person *person) const;
 	Source *find_source(const Person *person, const Array &kinds, bool with_amount) const;
 	Place *find_store(const Vector3 &from, const String &resource) const;
 	Place *find_workplace(const Person *person, const String &task) const;
@@ -243,7 +249,6 @@ private:
 	Node3D *world = nullptr;
 	SubViewport *map = nullptr;
 	int portraits_to_draw = 0;
-	std::vector<std::unique_ptr<Source>> sources;
 	TownPaths paths;
 	bool paths_changed = true, changed = false, map_changed = false;
 	double slice = 0; // seconds since pass_time()

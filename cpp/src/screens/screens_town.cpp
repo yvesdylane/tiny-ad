@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
+#include <godot_cpp/classes/time.hpp>
 
 #include <algorithm>
 
@@ -13,18 +14,20 @@ using namespace godot;
 namespace {
 
 /// A circle on the ground, as the camera sees it.
-PackedVector2Array get_circle(const TownCamera *camera, const Vector3 &center, float radius) {
+PackedVector2Array get_circle(const TownCamera *camera, const Vector3 &center, float radius, int corners = 48) {
 	PackedVector2Array points;
-	for (int i = 0; i <= 48; i++) {
-		points.push_back(camera->get_screen(center + Vector3(radius, 0, 0).rotated(Vector3(0, 1, 0), i * Math::TAU / 48)));
+	for (int i = 0; i <= corners; i++) {
+		points.push_back(camera->get_screen(center + Vector3(radius, 0, 0).rotated(Vector3(0, 1, 0), i * Math::TAU / corners)));
 	}
 	return points;
 }
 
-// The town with nothing open.
+// The town with nothing open. A finger drawn over people selects them, and a touch on a
+// tree, deposit, field or building sends them there to work.
 class MapScreen : public Screen {
 public:
 	void build() override {
+		forget_dead();
 		top_bar();
 		const int idle = game->town->get_idle().size();
 		Control *left = game->at(Game::BOTTOM_LEFT), *right = game->at(Game::BOTTOM_RIGHT);
@@ -32,10 +35,12 @@ public:
 		Town *town = game->town;
 		const auto get_day = [town] { return "Day " + itos(town->day); };
 		keep(ui::text(left, get_day(), Rect2(44, 50, 100, 20), 18, ui::TITLE), get_day);
-		if (idle > 0) {
+		if (!selected.empty()) {
+			selection_bar();
+		} else if (idle > 0) {
 			const String label = itos(idle) + " idle";
 			ui::button(left, label, Rect2(172, 328, 92 + ui::width_of(label, 19), 50), ui::GOLDEN,
-					[this] { game->open(make_idle_screen()); }, 19, "people");
+					[this] { game->open(make_task_screen()); }, 19, "people");
 		}
 		Button *build = ui::button(right, "", Rect2(720, 294, 84, 84), ui::BROWN, [this] { game->open(make_build_screen()); });
 		ui::image(build, ui::icon("hammer"), Rect2(18, 9, 48, 48));
@@ -48,14 +53,146 @@ public:
 	}
 
 	void draw_marks(Control *canvas) override {
+		for (const Person *person : selected) {
+			const Vector3 place = person->node->get_position();
+			if (!person->gone && !game->camera->is_position_behind(place)) {
+				const PackedVector2Array ring = get_circle(game->camera, place, 1.6, 20);
+				canvas->draw_polyline(ring, Color(0, 0, 0, 0.6), 4, true);
+				canvas->draw_polyline(ring, ui::SELECTED, 2, true);
+			}
+		}
 		building_marks(canvas);
 		people_marks(canvas);
+		draw_goal(canvas);
+		if (dragging) {
+			const Rect2 area = get_area();
+			canvas->draw_rect(area, Color(ui::SELECTED, 0.15));
+			canvas->draw_rect(area, ui::SELECTED, false, 2);
+		}
 		if (marks) {
 			marks->queue_redraw();
 		}
 	}
 
+	void tap(const Vector2 &point) override {
+		forget_dead();
+		Town *town = game->town;
+		TownCamera *camera = game->camera;
+		Source *source = selected.empty() ? nullptr : camera->find_source(town, point);
+		Place *place = source ? nullptr : camera->find_place(town, point);
+		const String task = selected.empty() ? String() : Town::find_task_at(source, place);
+		// Others often stand where there is work, so there a touch means the work.
+		if (Person *person = task.is_empty() ? camera->find_person(town, point) : nullptr) {
+			const auto here = std::find(selected.begin(), selected.end(), person);
+			if (here == selected.end()) {
+				selected.push_back(person);
+			} else {
+				selected.erase(here);
+			}
+		} else if (task.begins_with("train_")) { // there are several weapons to train with
+			game->open(make_task_screen(selected, task));
+		} else if (!task.is_empty()) {
+			const Vector3 where = (source ? (Node3D *)source->node : place->node)->get_position();
+			show_goal(where, source ? 3 : 8);
+			town->send(selected, source, place);
+			selected.clear();
+		} else if (place) {
+			game->open(make_place_info_screen(place));
+			camera->look_at_place(place->node->get_position(), 200);
+		} else if (!selected.empty()) {
+			go_to(camera->get_ground(point));
+		}
+		game->refresh();
+	}
+
+	bool uses_drag() const override { return true; }
+
+	void drag(const Vector2 &point) override {
+		dragging = true;
+		finger = point;
+	}
+
+	void drop(const Vector2 &point) override {
+		finger = point;
+		dragging = false;
+		selected.clear();
+		const Rect2 area = get_area();
+		for (const std::unique_ptr<Person> &person : game->town->people) {
+			const Vector3 middle = person->node->get_position() + Vector3(0, 2, 0);
+			if (person->school_days <= 0 && !game->camera->is_position_behind(middle) && area.has_point(game->camera->get_screen(middle))) {
+				selected.push_back(person.get()); // students stay at school unless they are touched one by one
+			}
+		}
+		game->refresh();
+	}
+
+	void cancel_drag() override { dragging = false; }
+
 private:
+	Rect2 get_area() const {
+		const Vector2 start = game->camera->get_start();
+		return Rect2(start, finger - start).abs();
+	}
+
+	void forget_dead() {
+		selected.erase(std::remove_if(selected.begin(), selected.end(), [](const Person *person) { return person->gone; }), selected.end());
+	}
+
+	/// They walk there and stand close together. Workers go back to their task after a while.
+	void go_to(Vector3 place) {
+		const float reach = game->town->get_map_size() * 0.6;
+		place = place.clamp(Vector3(-reach, 0, -reach), Vector3(reach, 0, reach));
+		int count = 0;
+		for (Person *person : selected) {
+			if (person->school_days <= 0 && !person->refusing) {
+				const Vector3 beside = Vector3(1.8 * Math::sqrt((float)count), 0, 0).rotated(Vector3(0, 1, 0), count * 2.4);
+				game->town->gather(person, place + beside);
+				count++;
+			}
+		}
+		show_goal(place, 2);
+	}
+
+	/// How many are selected, and what else can be done with them.
+	void selection_bar() {
+		Control *place = game->at(Game::BOTTOM);
+		const bool one = selected.size() == 1;
+		ui::panel(place, Rect2(176, 318, 444, 64));
+		if (one) {
+			ui::framed(place, game->town->get_portrait(selected[0]), Rect2(186, 326, 48, 48));
+		} else {
+			ui::image(place, ui::icon("people"), Rect2(186, 326, 48, 48));
+		}
+		ui::text(place, one ? selected[0]->title : itos(selected.size()) + " people", Rect2(243, 328, 150, 20), 18, ui::TITLE, ui::HEAD);
+		ui::text(place, "Tap where to work", Rect2(243, 352, 150, 16), 15, ui::MUTED, ui::BODY);
+		if (one) {
+			ui::button(place, "Details", Rect2(394, 328, 80, 44), ui::BROWN, [this] {
+				Person *person = selected[0];
+				game->open(make_person_screen(person));
+				game->camera->look_at_place(person->node->get_position(), 212);
+			}, 17);
+		}
+		ui::button(place, "Tasks", Rect2(480, 328, 80, 44), ui::BROWN, [this] { game->open(make_task_screen(selected)); }, 17);
+		ui::close_button(place, Vector2(566, 328), [this] {
+			selected.clear();
+			game->refresh();
+		});
+	}
+
+	void show_goal(const Vector3 &place, float radius) {
+		goal = place;
+		goal_radius = radius;
+		goal_time = Time::get_singleton()->get_ticks_msec();
+	}
+
+	/// A ring that closes around the place where people were sent.
+	void draw_goal(Control *canvas) const {
+		const float age = (Time::get_singleton()->get_ticks_msec() - goal_time) / 900.0;
+		if (goal_radius > 0 && age < 1 && !game->camera->is_position_behind(goal)) {
+			canvas->draw_polyline(get_circle(game->camera, goal, goal_radius * (1.6 - 0.6 * age)), Color(ui::GOOD, 1 - age * age), 3, true);
+		}
+	}
+
 	void small_map(Control *parent) {
 		const float SIZE = 116;
 		ui::drawing(parent, Rect2(40, 256, 126, 126), [](Control *c) {
@@ -94,6 +231,12 @@ private:
 	}
 
 	Control *marks = nullptr;
+	std::vector<Person *> selected;
+	bool dragging = false;
+	Vector2 finger;
+	Vector3 goal;
+	float goal_radius = 0;
+	uint64_t goal_time = 0;
 };
 
 // Choosing what to build.
@@ -240,8 +383,9 @@ public:
 		move_ghost(point);
 	}
 
+	bool uses_drag() const override { return true; }
+
 	void closing() override {
-		game->camera->holding = false;
 		if (ghost) {
 			ghost->queue_free();
 			ghost = nullptr;
@@ -250,7 +394,6 @@ public:
 
 private:
 	void show_ghost(const Dictionary &information) {
-		game->camera->holding = true;
 		ghost = memnew(Building);
 		ghost->set_kind(kind);
 		game->town->add_child(ghost);
@@ -323,43 +466,49 @@ private:
 	bool was_free = true;
 };
 
-// Giving work to those who have none.
-class IdleScreen : public Screen {
+// Giving work to certain people, or to those who have none.
+class TaskScreen : public Screen {
 public:
-	IdleScreen(Person *only, const String &task) :
-			only(only), task(only && only->task != "idle" ? only->task : task) {}
+	TaskScreen(const std::vector<Person *> &given, const String &task) :
+			given(given), task(given.size() == 1 && given[0]->task != "idle" && !task.begins_with("train_") ? given[0]->task : task) {}
 
 	void build() override {
 		if (people.empty()) {
 			people = game->town->get_idle();
 			total = people.size();
-			nobody_idle = people.empty() && !only;
+			nobody_idle = people.empty() && given.empty();
 			if (nobody_idle) { // then someone has to leave their work
 				for (const std::unique_ptr<Person> &person : game->town->people) {
 					people.push_back(person.get());
 				}
 			}
-			if (only) { // someone may change work too
-				people = { only };
-				total = 1;
-			}
-			if (people.size() > MOST) {
+			if (!given.empty()) { // workers may change work too
+				people = given;
+				total = people.size();
+			} else if (people.size() > MOST) {
 				people.resize(MOST);
 			}
 			chosen.assign(people.size(), !nobody_idle);
-			if (task == "forge" && !nobody_idle && !only) { // one smith is enough to begin with
+			if (task == "forge" && !nobody_idle && given.empty()) { // one smith is enough to begin with
 				std::fill(chosen.begin() + 1, chosen.end(), false);
 			}
 		}
 		top_bar();
 		Control *panel = bottom_panel(218);
-		const String title = only ? String("Change task") : nobody_idle ? String("Nobody is idle") : itos(total) + (total == 1 ? " idle citizen" : " idle citizens");
+		const String title = given.size() == 1 ? String("Change task") : !given.empty() ? itos(total) + " people" : nobody_idle ? String("Nobody is idle") : itos(total) + (total == 1 ? " idle citizen" : " idle citizens");
 		ui::text(panel, title, Rect2(52, 179, 210, 20), 18, ui::TITLE, ui::HEAD);
 		const bool few = people.size() <= 3;
 		const int columns = few ? 3 : 4;
 		const float size = few ? 60 : 43, step = few ? 70 : 52;
 		int count = 0;
-		for (size_t i = 0; i < people.size(); i++) {
+		const size_t shown = people.size() > MOST ? MOST - 1 : people.size(); // the last field says how many more there are
+		if (shown < people.size()) {
+			const Rect2 rect = Rect2(52 + shown % columns * step, 211 + shown / columns * 50, size, size);
+			ui::box(panel, rect);
+			ui::text(panel, "+" + itos(people.size() - shown), rect, 17, ui::TITLE, ui::BOLD, ui::CENTER);
+			count = std::count(chosen.begin() + shown, chosen.end(), true);
+		}
+		for (size_t i = 0; i < shown; i++) {
 			const Rect2 rect = Rect2(52 + i % columns * step, 211 + i / columns * 50, size, size);
 			ui::framed(panel, game->town->get_portrait(people[i]), rect, chosen[i], chosen[i] ? 1 : 0.45);
 			ui::touch(panel, rect.grow(4), [this, i] {
@@ -426,9 +575,7 @@ public:
 		}
 		ui::button(panel, "Gather first", Rect2(640, 242, 152, 46), ui::BROWN, [this] { game->open(make_gather_screen(get_chosen())); });
 		ui::button(panel, "Send " + itos(count) + " to\n" + String(work["send"]), Rect2(640, 298, 152, 72), ui::GOLDEN, [this] {
-			for (Person *person : get_chosen()) {
-				game->town->set_task(person, task);
-			}
+			game->town->set_task(get_chosen(), task);
 			game->back();
 		}, 19);
 	}
@@ -495,7 +642,7 @@ private:
 		return more > 0 ? vformat("Suits %s: grows %d%% faster", name, more) : more < 0 ? vformat("Does not suit %s: grows %d%% slower", name, -more) : String();
 	}
 
-	Person *only;
+	std::vector<Person *> given;
 	std::vector<Person *> people;
 	std::vector<bool> chosen;
 	int total = 0;
@@ -573,8 +720,8 @@ Screen *make_build_screen() {
 Screen *make_place_screen(const String &kind) {
 	return new PlaceScreen(kind);
 }
-Screen *make_idle_screen(Person *only, const String &task) {
-	return new IdleScreen(only, task);
+Screen *make_task_screen(const std::vector<Person *> &people, const String &task) {
+	return new TaskScreen(people, task);
 }
 Screen *make_gather_screen(const std::vector<Person *> &people) {
 	return new GatherScreen(people);

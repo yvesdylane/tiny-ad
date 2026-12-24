@@ -35,7 +35,7 @@ public:
 		ui::text(panel, person->school_days > 0 ? String("At school") : String(work["name"]), Rect2(136, 229, 90, 17), 17);
 		ui::text(panel, "Level " + itos(person->level), Rect2(136, 250, 60, 15), 15, ui::TITLE);
 		keep(ui::live_meter(panel, Rect2(192, 253, 32, 9), [this] { return (float)person->get_level_percent(); }));
-		ui::button(panel, "Change task", Rect2(52, 276, 170, 44), ui::BROWN, [this] { game->open(make_idle_screen(person)); }, 17);
+		ui::button(panel, "Change task", Rect2(52, 276, 170, 44), ui::BROWN, [this] { game->open(make_task_screen({ person })); }, 17);
 		ui::button(panel, "School", Rect2(52, 326, 82, 44), ui::BROWN, [this] { game->open(make_school_days_screen(person)); }, 17);
 		Button *items = ui::button(panel, "", Rect2(140, 326, 82, 44), ui::BROWN, [this] { game->open(make_items_screen(person)); });
 		if (person->held.is_empty()) {

@@ -39,6 +39,8 @@ struct Person {
 	double school_days = 0; // more than 0 while at school
 	Item held, worn; // in the hands, and on the back
 	bool keeps_item = false; // the player gave it to them
+	Source *chosen_source = nullptr; // the player sent them there. They look for work near it.
+	Place *chosen_place = nullptr;
 	bool ready = false; // for a new class. Looked up again as time goes on.
 	bool gone = false; // dead. Kept, because a screen may still show them.
 

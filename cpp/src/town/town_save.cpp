@@ -58,6 +58,14 @@ Dictionary Town::save() const {
 		entry["keeps_item"] = person->keeps_item;
 		entry["load"] = person->load;
 		entry["load_amount"] = person->load_amount;
+		if (person->chosen_source) {
+			entry["chosen_source"] = String(person->chosen_source->node->get_name());
+		}
+		for (size_t i = 0; i < places.size(); i++) {
+			if (person->chosen_place == places[i].get()) {
+				entry["chosen_place"] = i;
+			}
+		}
 		list.push_back(entry);
 	}
 	saved["people"] = list;
@@ -170,6 +178,15 @@ void Town::restore(const Dictionary &saved) {
 		person->worn = Item::load(entry.get("worn", Array()));
 		person->keeps_item = entry.get("keeps_item", false);
 		hold(person, entry["load"], entry["load_amount"]);
+		for (const std::unique_ptr<Source> &source : sources) {
+			if (String(source->node->get_name()) == String(entry.get("chosen_source", ""))) {
+				person->chosen_source = source.get();
+			}
+		}
+		const int chosen_place = entry.get("chosen_place", -1);
+		if (chosen_place >= 0 && chosen_place < (int)places.size()) {
+			person->chosen_place = places[chosen_place].get();
+		}
 	}
 
 	for (const std::unique_ptr<Person> &person : people) {
