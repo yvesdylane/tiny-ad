@@ -3,6 +3,8 @@
 #include "models/citizen.h"
 #include "models/citizen_crowd.h"
 #include "models/world_model.h"
+#include "people/person_check.h"
+#include "people/person_class.h"
 #include "rules/rules.h"
 #include "screens/ui_kit.h"
 #include "town/town.h"
@@ -25,6 +27,9 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 	GDREGISTER_INTERNAL_CLASS(Town);
 	GDREGISTER_INTERNAL_CLASS(TownCamera);
 	GDREGISTER_CLASS(Game);
+#ifdef DEBUG_ENABLED
+	GDREGISTER_CLASS(PersonCheck);
+#endif
 }
 
 static void uninitialize_tinyad(ModuleInitializationLevel level) {
@@ -33,6 +38,7 @@ static void uninitialize_tinyad(ModuleInitializationLevel level) {
 	}
 	Citizen::free_library();
 	WorldModel::free_library();
+	PersonClass::free_library();
 	Rules::free_library();
 	ui::free_library();
 }

@@ -131,13 +131,13 @@ public:
 		for (int i = 0; i < kinds.size(); i++) {
 			const Dictionary kind = kinds[i];
 			const bool locked = town->general_level < (int)kind["general"];
-			const float x = 52 + i % 4 * 112.6, y = 209 + i / 4 * 84;
-			ui::framed(panel, ui::icon(kind["icon"]), Rect2(x + 26, y, 54, 54), chosen == i, locked ? 0.5 : 1);
+			const float x = 52 + i % 5 * 90, y = 209 + i / 5 * 84;
+			ui::framed(panel, ui::icon(kind["icon"]), Rect2(x + 17, y, 54, 54), chosen == i, locked ? 0.5 : 1);
 			if (locked) {
-				ui::image(panel, ui::icon("lock"), Rect2(x + 61, y + 35, 24, 24));
+				ui::image(panel, ui::icon("lock"), Rect2(x + 52, y + 35, 24, 24));
 			}
-			ui::text(panel, kind["name"], Rect2(x, y + 59, 106, 15), 15, locked ? ui::MUTED : ui::TEXT, ui::BOLD, ui::CENTER);
-			ui::touch(panel, Rect2(x, y, 106, 78), [this, i] {
+			ui::text(panel, kind["name"], Rect2(x, y + 59, 88, 15), 15, locked ? ui::MUTED : ui::TEXT, ui::BOLD, ui::CENTER);
+			ui::touch(panel, Rect2(x, y, 88, 78), [this, i] {
 				chosen = i;
 				game->refresh();
 			});
@@ -221,7 +221,7 @@ public:
 		ui::framed(panel, ui::icon("spear"), Rect2(296, 283, 36, 36));
 		ui::text(panel, "Military level", Rect2(342, 292, 110, 17), 17);
 		ui::text(panel, itos(have) + ", needs " + itos(military), Rect2(436, 292, 120, 17), 17, have < military ? ui::BAD : ui::GOOD, ui::BOLD, ui::RIGHT);
-		ui::paragraph(panel, "Battles raise the military level. Patrol is 4 times slower than other work.", Rect2(296, 334, 262, 40), 15);
+		ui::paragraph(panel, "Battles raise the military level. Patrols and training do too, 4 times slower than work.", Rect2(296, 334, 262, 40), 15);
 
 		ui::divider(panel, 570, 199, 170);
 		ui::text(panel, "Starts with " + String(kind["points"]) + " points", Rect2(586, 200, 210, 17), 17);

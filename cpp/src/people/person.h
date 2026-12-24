@@ -1,0 +1,97 @@
+#pragma once
+
+#include "models/citizen.h"
+#include "people/person_class.h"
+
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/random_number_generator.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
+
+#include <vector>
+
+namespace godot {
+
+struct Place;
+struct Source;
+
+/// Someone who lives in the town.
+///
+/// Three things grow with what they do. A skill, such as axe handling, opens classes. The
+/// personal level says how experienced they are in all. The stats grow by chance, until
+/// the highest personal level makes them final but for a few extra points.
+struct Person {
+	enum Stage { RESTING, WALKING, WORKING, WAITING };
+
+	Citizen *node = nullptr;
+	String title = "Citizen"; // the class, a key of "classes" in the rules
+	String task = "idle"; // a key of "tasks" in the rules
+	int stats[4] = {}; // health, strength, speed, defence
+	int class_stats[4] = {}; // when they took their class. Opposite training never goes below.
+	int level = 1; // the personal level
+	double experience = 0; // on the way to the next level
+	int extra_points = 0; // added to the stats since the highest level
+	Dictionary skills; // name: [level, percent of the way to the next one]
+	Dictionary past; // activity: days spent on it
+	Dictionary learnt; // skill of a class: that class
+	String traits;
+	double school_days = 0; // more than 0 while at school
+	bool ready = false; // for a new class. Looked up again as time goes on.
+	bool gone = false; // dead. Kept, because a screen may still show them.
+
+	// What they are doing at this moment. Not saved: people decide again.
+	Stage stage = RESTING;
+	double seconds = 0; // left of this stage
+	double rate = 1; // how fast they work
+	std::vector<Vector3> way; // the corners still ahead
+	size_t corner = 0;
+	Vector3 home, facing; // where they idle, and what they look at while working
+	bool delivering = false, gathering = false, refusing = false;
+	String load; // the resource they carry
+	int load_amount = 0;
+	Source *source = nullptr;
+	Place *place = nullptr;
+	String trouble; // why they wait
+
+	SubViewport *portrait = nullptr;
+	Citizen *model = nullptr; // in the portrait
+	Camera3D *painter = nullptr;
+
+	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone; }
+	PersonClass get_class() const { return PersonClass::find(title); }
+	bool is_scholar() const { return title == "Scholar" || title == "Administrator"; }
+
+	int get_skill_level(const String &skill) const;
+	double get_skill_percent(const String &skill) const;
+	/// How many percent of a level this skill gains in a day.
+	double get_skill_speed(const String &skill, const String &activity) const;
+	bool is_at_highest_level() const;
+	/// How far they are to the next personal level, in percent.
+	double get_level_percent() const;
+	/// The points that a stat gains in a day of an activity, on average. Below 0 when it falls.
+	double get_stat_speed(int stat, const String &activity) const;
+
+	/// What they learnt does this much, such as 0.15 more "work". Adds the traits that do the same.
+	double get_bonus(const char *effect) const;
+
+	/// Lets them do something for a while. boost makes only the skill grow faster,
+	/// and experience_share counts for the personal level.
+	/// Returns true when a level rose or a skill of the class was learnt, and tells about the latter.
+	bool practise(const String &activity, const String &skill, double days, double boost, double experience_share, const Ref<RandomNumberGenerator> &random, String &news);
+	/// The classes they can go on to, the nearest first. For a citizen only those they have begun to learn for.
+	std::vector<PersonClass> get_next_classes() const;
+	bool has_skills_for(const PersonClass &next) const;
+	void take_class(const PersonClass &next, const Ref<RandomNumberGenerator> &random, String &news);
+	/// The chance of each skill that they don't know yet, when their class learns one.
+	std::vector<double> get_lesson_chances() const;
+	/// Sets what a save from before the personal levels does not have.
+	void guess_level();
+
+	/// "an archer", "a miner"
+	static String with_article(const String &name);
+
+private:
+	bool gain_experience(double amount);
+	bool learn_lessons(const Ref<RandomNumberGenerator> &random, String &news);
+};
+
+} // namespace godot

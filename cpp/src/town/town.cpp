@@ -138,7 +138,8 @@ Person *Town::add_person(Citizen *node, const Dictionary &source) {
 	Person *person = people.back().get();
 	person->node = node;
 	person->home = node->get_position();
-	person->title = source.get("name", "Citizen");
+	const String title = source.get("name", "Citizen");
+	person->title = Rules::get("old_names").get(title, title);
 	person->task = source.get("task", "idle");
 	if (source.has("stats")) {
 		const Array stats = source["stats"];
@@ -157,10 +158,11 @@ Person *Town::add_person(Citizen *node, const Dictionary &source) {
 	if (source.has("skills")) {
 		person->skills = Dictionary(source["skills"]).duplicate(true);
 	} else if (person->title != "Citizen") { // came with a class, so with its skill
-		person->skills[Rules::get("class_skill")[person->title]] = Array::make(Rules::get("growing")["own_class_skill"], 0);
+		person->skills[person->get_class().get_main_skill()] = Array::make(Rules::get("growing")["own_class_skill"], 0);
 	}
-	const Array traits = Rules::data()["traits"];
+	const Array traits = Rules::get("traits").keys();
 	person->traits = source.get("traits", traits[random->randi() % traits.size()]);
+	std::copy(person->stats, person->stats + 4, person->class_stats);
 	person->node->set_animation("idle");
 	person->seconds = random->randf_range(0, 2); // not everyone at the same moment
 	return person;
@@ -261,8 +263,8 @@ int Town::get_field_percent(const String &field) const {
 	return Array(fields.get(field, Array::make(1, 0)))[1];
 }
 
-bool Town::has_building(const String &kind) const {
-	return std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->built && place->node->get_kind() == kind; });
+bool Town::has_building(const String &kind, int level) const {
+	return std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->built && place->node->get_kind() == kind && place->node->get_level() >= level; });
 }
 
 int Town::count_students() const {

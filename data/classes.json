@@ -1,28 +1,167 @@
 {
-	"about": "What people can become, and what it takes.",
-	"soldier_skills": { "Footman": ["sword", "shield", "archery"], "Cavalry": ["riding"], "Great archer": ["archery"], "Great swordsman": ["sword"], "Shield bearer": ["shield"], "Heavy rider": ["riding"], "Great rider": ["riding"], "Heavy axe soldier": ["axe"] },
-	"next_class": {
-		"axe": { "name": "Woodcutter", "icon": "axe", "level": 2 },
-		"farming": { "name": "Farmer", "icon": "harvest", "level": 2 },
-		"archery": { "name": "Hunter", "icon": "arrow", "level": 2 },
-		"building": { "name": "Builder", "icon": "calipers", "level": 2 },
-		"guarding": { "name": "Footman", "icon": "spear", "level": 2 },
-		"knowledge": { "name": "Scholar", "icon": "scroll", "level": 2 },
-		"smithing": { "name": "Blacksmith", "icon": "anvil", "level": 2 },
-		"faith": { "name": "Priest", "icon": "pray", "level": 2 }
+	"about": "What people can become, what it takes, and what each class learns by chance. own, near and opposite are the activities of skills.json that suit a class or not, all others are far from it, and gains says how much more or less someone then grows. opposite_lowers is the stat that opposite training costs, from 0 to 3. A new class only needs an entry here.",
+	"gains": { "own": 1.25, "near": 1, "far": 0.75, "opposite": 0.5 },
+	"opposite_loss_in_100_days": 2,
+	"most_bonus": 1.4,
+	"learning_chances": { "fits": 3, "partly": 2, "other": 1 },
+	"old_names": { "Great archer": "Archer", "Great swordsman": "Swordsman" },
+	"classes": {
+		"Citizen": { "icon": "people", "tier": 0 },
+		"Woodcutter": { "icon": "axe", "tier": 1, "from": ["Citizen"], "needs": { "axe": 2 },
+			"own": ["wood"], "near": ["axe"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Sharp axe", "effect": "Cuts 15% faster", "after": "wood", "does": { "work": 0.15 } },
+				{ "name": "Broad back", "effect": "Carries 50% more", "after": "wood", "does": { "carry": 0.5 } },
+				{ "name": "Forester", "effect": "Trees grow back sooner", "after": "wood" },
+				{ "name": "Heavy swing", "effect": "Hits harder in a fight", "after": "axe" }
+			] },
+		"Farmer": { "icon": "harvest", "tier": 1, "from": ["Citizen"], "needs": { "farming": 2 },
+			"own": ["farm"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Good sower", "effect": "Fields give 15% more", "does": { "yield": 0.15 } },
+				{ "name": "Big basket", "effect": "Carries 50% more", "does": { "carry": 0.5 } },
+				{ "name": "Early harvest", "effect": "Works 15% faster", "does": { "work": 0.15 } },
+				{ "name": "Shares the craft", "effect": "Farmers nearby learn faster" }
+			] },
+		"Hunter": { "icon": "arrow", "tier": 1, "from": ["Citizen"], "needs": { "archery": 2 },
+			"own": ["hunt"], "near": ["bow"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Tracker", "effect": "Finds food from farther away", "after": "hunt" },
+				{ "name": "Clean shot", "effect": "Brings 15% more food", "after": "hunt", "does": { "yield": 0.15 } },
+				{ "name": "Silent step", "effect": "Monsters notice them later", "after": "hunt" },
+				{ "name": "Long draw", "effect": "Shoots 10% farther", "after": "bow" }
+			] },
+		"Miner": { "icon": "pickaxe", "tier": 1, "from": ["Citizen"], "needs": { "mining": 2 },
+			"own": ["mine"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Strong pick", "effect": "Digs 15% faster", "does": { "work": 0.15 } },
+				{ "name": "Big load", "effect": "Carries 50% more", "does": { "carry": 0.5 } },
+				{ "name": "Good eye", "effect": "Finds 15% more iron", "does": { "iron": 0.15 } },
+				{ "name": "Careful digger", "effect": "Deposits last 20% longer", "does": { "spares": 0.2 } }
+			] },
+		"Builder": { "icon": "calipers", "tier": 1, "from": ["Citizen"], "needs": { "building": 2 },
+			"own": ["build"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Quick hands", "effect": "Builds 15% faster", "does": { "work": 0.15 } },
+				{ "name": "Careful measure", "effect": "Buildings cost 10% less" },
+				{ "name": "Repairer", "effect": "Repairs damage twice as fast" },
+				{ "name": "Strong walls", "effect": "Walls and towers get 15% more health" }
+			] },
+		"Blacksmith": { "icon": "anvil", "tier": 1, "from": ["Citizen"], "needs": { "smithing": 2 },
+			"own": ["forge"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Toolmaker", "effect": "Tools last 25% longer", "does": { "tools": 0.25 } },
+				{ "name": "Weaponsmith", "effect": "Weapons hit 10% harder" },
+				{ "name": "Saves iron", "effect": "Uses 20% less iron" },
+				{ "name": "Hot forge", "effect": "Works 20% faster", "does": { "work": 0.2 } }
+			] },
+		"Scholar": { "icon": "scroll", "tier": 1, "from": ["Citizen"], "needs": { "knowledge": 2 },
+			"own": ["study"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Teacher", "effect": "Students finish 15% sooner", "does": { "school": 0.15 } },
+				{ "name": "Inventor", "effect": "Raises technology 15% faster", "does": { "technology": 0.15 } },
+				{ "name": "Specialist", "effect": "One field rises much faster" },
+				{ "name": "Wide reader", "effect": "All fields rise a little faster", "does": { "technology": 0.1 } }
+			] },
+		"Priest": { "icon": "pray", "tier": 1, "from": ["Citizen"], "needs": { "faith": 2 },
+			"own": ["pray"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Comfort", "effect": "Losses hurt morale less" },
+				{ "name": "Preacher", "effect": "Raises religion 20% faster", "does": { "work": 0.2 } },
+				{ "name": "Healer", "effect": "Heals the wounded nearby" },
+				{ "name": "Blessing", "effect": "Soldiers start a battle braver" }
+			] },
+		"Footman": { "icon": "spear", "tier": 1, "soldier": true, "from": ["Citizen"], "needs": { "guarding": 2 },
+			"own": ["patrol"], "near": ["shield", "bow", "sword", "lance", "axe", "ride"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Watchful", "effect": "Spots strangers from farther away", "after": "patrol" },
+				{ "name": "Steady", "effect": "Defence 10% higher in a unit", "after": "shield" },
+				{ "name": "Fast flare", "effect": "Help arrives sooner", "after": "patrol" },
+				{ "name": "Weapon practice", "effect": "Weapon skills grow 20% faster", "after": "any", "does": { "training": 0.2 } }
+			] },
+		"Cavalry": { "icon": "boots", "tier": 1, "soldier": true, "from": ["Citizen"], "needs": { "riding": 2 }, "building": "stable",
+			"own": ["ride"], "near": ["bow", "sword", "lance", "patrol"],
+			"learns_at": [3, 4], "learns": [
+				{ "name": "Good rider", "effect": "Moves 10% faster", "after": "ride", "does": { "walk": 0.1 } },
+				{ "name": "Horse friend", "effect": "The horse has 15% more health", "after": "ride" },
+				{ "name": "Scout", "effect": "Sees farther", "after": "patrol" },
+				{ "name": "Hit and turn", "effect": "Can strike without stopping", "after": "lance" }
+			] },
+		"Heavy axe soldier": { "icon": "steel_axe", "tier": 2, "soldier": true, "from": ["Woodcutter"], "needs": { "axe": 5 }, "building": "barracks",
+			"own": ["axe"], "near": ["wood", "sword", "lance", "patrol"], "opposite": ["ride"], "opposite_lowers": 1,
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Shield breaker", "effect": "Ignores part of a shield", "after": "axe" },
+				{ "name": "Gate breaker", "effect": "Double damage to gates and walls", "after": "wood" },
+				{ "name": "Wide swing", "effect": "Hits two enemies at once", "after": "axe" },
+				{ "name": "Monster slayer", "effect": "25% more damage to monsters", "after": "wood" }
+			] },
+		"Archer": { "icon": "arrows", "tier": 2, "soldier": true, "from": ["Hunter", "Footman"], "needs": { "archery": 5 }, "building": "archery_range",
+			"own": ["bow"], "near": ["hunt", "ride", "patrol"], "opposite": ["shield"], "opposite_lowers": 2,
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Tracker", "effect": "Finds enemies and animals from farther away", "after": "hunt" },
+				{ "name": "Silent step", "effect": "Enemies and monsters notice them later", "after": "hunt" },
+				{ "name": "Long shot", "effect": "Shoots 20% farther", "after": "bow" },
+				{ "name": "Fast hands", "effect": "Shoots 15% faster", "after": "bow", "a_little_after": "hunt" },
+				{ "name": "Fire arrows", "effect": "Sets wooden buildings on fire", "after": "bow" },
+				{ "name": "Step back", "effect": "Moves away once, then waits 10 seconds", "after": "bow" }
+			] },
+		"Swordsman": { "icon": "sword", "tier": 2, "soldier": true, "from": ["Footman"], "needs": { "sword": 5 }, "building": "barracks",
+			"own": ["sword"], "near": ["shield", "lance", "axe", "patrol"],
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Fast blade", "effect": "Strikes 15% faster", "after": "sword" },
+				{ "name": "Parry", "effect": "Can turn a hit away", "after": "shield" },
+				{ "name": "Duel", "effect": "Stronger against a single enemy", "after": "sword" },
+				{ "name": "Leader", "effect": "The unit around them fights better", "after": "patrol" }
+			] },
+		"Shield bearer": { "icon": "shield", "tier": 2, "soldier": true, "from": ["Footman"], "needs": { "shield": 5 }, "building": "barracks",
+			"own": ["shield"], "near": ["sword", "lance", "axe", "patrol"], "opposite": ["bow"], "opposite_lowers": 3,
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Shield wall", "effect": "More defence beside other shields", "after": "shield" },
+				{ "name": "Arrow cover", "effect": "Protects those behind from arrows", "after": "shield" },
+				{ "name": "Push", "effect": "Pushes enemies back", "after": "sword" },
+				{ "name": "Stand firm", "effect": "Never pushed back, 15% more health", "after": "shield" }
+			] },
+		"Lancer": { "icon": "spear_wall", "tier": 2, "soldier": true, "from": ["Footman"], "needs": { "lance": 5 }, "building": "barracks",
+			"own": ["lance"], "near": ["shield", "sword", "axe", "ride", "patrol"],
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Long reach", "effect": "Hits first, from farther away", "after": "lance" },
+				{ "name": "Brace", "effect": "Stops a charge of riders", "after": "shield" },
+				{ "name": "Spear wall", "effect": "Much stronger beside other lancers", "after": "lance" },
+				{ "name": "Push through", "effect": "Hits the enemy behind the first one", "after": "lance" }
+			] },
+		"Great rider": { "icon": "boots", "tier": 2, "soldier": true, "from": ["Cavalry"], "needs": { "riding": 5 }, "building": "stable",
+			"own": ["ride"], "near": ["bow", "lance", "patrol"], "opposite": ["shield"], "opposite_lowers": 2,
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Wind rider", "effect": "Moves 20% faster", "after": "ride", "does": { "walk": 0.2 } },
+				{ "name": "Eyes of the army", "effect": "Sees much farther", "after": "patrol" },
+				{ "name": "Chase", "effect": "More damage to those who flee", "after": "lance" },
+				{ "name": "Rescue", "effect": "Can carry a wounded person away", "after": "ride" }
+			] },
+		"Heavy rider": { "icon": "leather", "tier": 2, "soldier": true, "from": ["Cavalry"], "needs": { "riding": 5, "lance": 5 }, "building": "stable",
+			"own": ["lance", "ride"], "near": ["shield", "sword", "patrol"],
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Charge", "effect": "First hit does double damage", "after": "lance" },
+				{ "name": "Horse armour", "effect": "The horse has 25% more defence", "after": "ride" },
+				{ "name": "Break the line", "effect": "Enemies are thrown apart", "after": "lance" },
+				{ "name": "Second charge", "effect": "Ready to charge again sooner", "after": "ride" }
+			] },
+		"Administrator": { "icon": "scales", "tier": 2, "from": ["Scholar"], "needs": { "knowledge": 5 }, "building": "town_centre",
+			"own": ["study"],
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Fair judge", "effect": "Morale falls more slowly" },
+				{ "name": "Good host", "effect": "Conquered towns start with more morale" },
+				{ "name": "Planner", "effect": "Upgrades cost 10% less" },
+				{ "name": "Food keeper", "effect": "People need 5% less food", "does": { "food": 0.05 } }
+			] },
+		"Grower": { "icon": "plough", "tier": 2, "from": ["Farmer"], "needs": { "farming": 5 }, "building": "farm", "building_level": 2,
+			"own": ["farm"],
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Rich soil", "effect": "Fields give 25% more", "does": { "yield": 0.25 } },
+				{ "name": "Crop rotation", "effect": "Fields never get tired" },
+				{ "name": "Great harvest", "effect": "A big extra harvest now and then" },
+				{ "name": "Full stores", "effect": "Food stores hold 20% more" }
+			] }
 	},
-	"later_class": {
-		"Woodcutter": [{ "name": "Heavy axe soldier", "icon": "steel_axe", "skill": "axe", "level": 5, "building": "barracks" }],
-		"Hunter": [{ "name": "Great archer", "icon": "arrows", "skill": "archery", "level": 5, "building": "archery_range" }],
-		"Footman": [
-			{ "name": "Great swordsman", "icon": "sword", "skill": "sword", "level": 5, "building": "barracks" },
-			{ "name": "Shield bearer", "icon": "shield", "skill": "shield", "level": 5, "building": "barracks" },
-			{ "name": "Great archer", "icon": "arrows", "skill": "archery", "level": 5, "building": "archery_range" }
-		],
-		"Cavalry": [{ "name": "Great rider", "icon": "boots", "skill": "riding", "level": 5, "building": "stable" }],
-		"Scholar": [{ "name": "Administrator", "icon": "scales", "skill": "knowledge", "level": 5, "building": "town_centre" }]
-	},
-	"class_skill": { "Woodcutter": "axe", "Farmer": "farming", "Hunter": "archery", "Builder": "building", "Footman": "guarding", "Scholar": "knowledge", "Blacksmith": "smithing", "Priest": "faith", "Administrator": "knowledge", "Heavy axe soldier": "axe" },
 	"recruit_seconds": 10,
 	"recruits": [
 		{ "name": "Citizen", "icon": "people", "food": 50, "points": 20, "points_text": "20", "general": 0 },
@@ -30,12 +169,13 @@
 		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
 		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
 		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Miner", "icon": "pickaxe", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
 		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
 		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
 		{ "name": "Priest", "icon": "pray", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 }
 	],
 	"soldiers": [
-		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 40, "general": 2, "military": 2, "stats": [11, 12, 14, 9], "traits": "sharp eyes, calm", "skills": { "archery": [4, 70], "sword": [1, 35], "shield": [1, 10] } },
-		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 40, "general": 3, "military": 3, "stats": [10, 10, 14, 6], "traits": "brave", "skills": { "archery": [1, 20], "sword": [2, 50], "shield": [1, 30] } }
+		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 40, "general": 2, "military": 2 },
+		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 40, "general": 3, "military": 3 }
 	]
 }

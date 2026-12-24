@@ -41,7 +41,12 @@ Dictionary Town::save() const {
 		entry["name"] = person->title;
 		entry["task"] = person->task;
 		entry["stats"] = Array::make(person->stats[0], person->stats[1], person->stats[2], person->stats[3]);
-		entry["stat_progress"] = Array::make(person->stat_progress[0], person->stat_progress[1], person->stat_progress[2], person->stat_progress[3]);
+		entry["class_stats"] = Array::make(person->class_stats[0], person->class_stats[1], person->class_stats[2], person->class_stats[3]);
+		entry["level"] = person->level;
+		entry["experience"] = person->experience;
+		entry["extra_points"] = person->extra_points;
+		entry["past"] = person->past.duplicate();
+		entry["learnt"] = person->learnt.duplicate();
 		entry["skills"] = person->skills.duplicate(true);
 		entry["traits"] = person->traits;
 		entry["school_days"] = person->school_days;
@@ -144,11 +149,24 @@ void Town::restore(const Dictionary &saved) {
 		person->home = entry["home"];
 		person->school_days = entry["school_days"];
 		person->refusing = entry["refusing"];
-		const Array progress = entry["stat_progress"];
-		for (int k = 0; k < 4; k++) {
-			person->stat_progress[k] = progress[k];
+		if (entry.has("level")) {
+			person->level = entry["level"];
+			person->experience = entry["experience"];
+			person->extra_points = entry["extra_points"];
+			person->past = Dictionary(entry["past"]).duplicate();
+			person->learnt = Dictionary(entry["learnt"]).duplicate();
+			const Array class_stats = entry["class_stats"];
+			for (int k = 0; k < 4; k++) {
+				person->class_stats[k] = class_stats[k];
+			}
+		} else { // from before the class system
+			person->guess_level();
 		}
 		hold(person, entry["load"], entry["load_amount"]);
+	}
+
+	for (const std::unique_ptr<Person> &person : people) {
+		update_ready(person.get());
 	}
 
 	const Array recruiting = saved.get("recruit", Array());

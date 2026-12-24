@@ -306,7 +306,7 @@ private:
 class IdleScreen : public Screen {
 public:
 	IdleScreen(Person *only, const String &task) :
-			only(only), task(task) {}
+			only(only), task(only && only->task != "idle" ? only->task : task) {}
 
 	void build() override {
 		if (people.empty()) {
@@ -355,27 +355,39 @@ public:
 
 		ui::divider(panel, 270, 180, 190);
 		const Dictionary tasks = Rules::get("tasks");
-		const Array order = Rules::data()["task_order"];
 		const Dictionary work = tasks[task];
 		const String lock = find_lock(work);
-		ui::text(panel, lock.is_empty() ? String(work["hint"]) : lock, Rect2(286, 181, 330, 16), 16, ui::MUTED, ui::BODY);
-		for (int i = 0; i < order.size(); i++) {
-			const String name = order[i];
-			const Dictionary other = tasks[name];
-			const bool locked = !find_lock(other).is_empty();
+		String warning;
+		const String fit = lock.is_empty() ? describe_fit(work["activity"], warning) : String();
+		ui::text(panel, !lock.is_empty() ? lock : !warning.is_empty() ? warning : !fit.is_empty() ? fit : String(work["hint"]), Rect2(286, 181, 330, 16), 16,
+				warning.is_empty() ? ui::MUTED : ui::BAD, warning.is_empty() ? ui::BODY : ui::BOLD);
+		// The last field goes to the weapons, and back.
+		const Array order = Rules::data()[training ? "training_order" : "task_order"], weapons = Rules::data()["training_order"];
+		for (int i = 0; i <= order.size(); i++) {
+			const bool other_page = i == order.size();
+			const Dictionary other = other_page ? Dictionary() : Dictionary(tasks[order[i]]);
+			const bool locked = !other_page && !find_lock(other).is_empty();
 			const float x = 284.5 + i % 5 * 65.6, y = 212 + i / 5 * 83;
-			ui::framed(panel, ui::icon(other["icon"]), Rect2(x + 5.5, y, 54, 54), task == name, locked ? 0.35 : 1);
+			ui::framed(panel, ui::icon(!other_page ? String(other["icon"]) : training ? "hammer" : "target"), Rect2(x + 5.5, y, 54, 54), !other_page && task == String(order[i]), locked ? 0.35 : 1);
 			if (locked) {
 				ui::image(panel, ui::icon("lock"), Rect2(x + 16, y + 11, 32, 32));
 			}
-			const int busy = game->town->count_working(name);
+			int busy = other_page ? 0 : game->town->count_working(order[i]);
+			for (int k = 0; other_page && !training && k < weapons.size(); k++) {
+				busy += game->town->count_working(weapons[k]);
+			}
 			if (busy > 0) {
 				ui::shade(panel, Rect2(x + 39, y + 34, 18, 17), Color(0, 0, 0, 0.75));
 				ui::text(panel, itos(busy), Rect2(x + 39, y + 34, 18, 17), 15, ui::TITLE, ui::HEAVY, ui::CENTER);
 			}
-			ui::text(panel, other["label"], Rect2(x, y + 58, 65, 15), 15, locked ? ui::MUTED : ui::TEXT, ui::BOLD, ui::CENTER);
-			ui::touch(panel, Rect2(x, y, 65, 76), [this, name] {
-				task = name;
+			ui::text(panel, !other_page ? String(other["label"]) : training ? "Work" : "Train", Rect2(x, y + 58, 65, 15), 15, locked ? ui::MUTED : ui::TEXT, ui::BOLD, ui::CENTER);
+			ui::touch(panel, Rect2(x, y, 65, 76), [this, other_page, name = other_page ? String() : String(order[i])] {
+				if (other_page) {
+					training = !training;
+					task = Array(Rules::data()[training ? "training_order" : "task_order"])[0];
+				} else {
+					task = name;
+				}
 				game->refresh();
 			});
 		}
@@ -416,12 +428,32 @@ private:
 		return work.has("needs") && !game->town->has_building(work["needs"]) ? String(work["locked"]) : String();
 	}
 
+	/// How an activity suits those who are chosen. Opposite training gives a warning.
+	String describe_fit(const String &activity, String &warning) const {
+		const std::vector<Person *> list = get_chosen();
+		for (const Person *person : list) {
+			const PersonClass mine = person->get_class();
+			if (mine.get_fit(activity) == PersonClass::OPPOSITE) {
+				const Array stat = Array(Rules::data()["stats"])[mine.get_lowered_stat()];
+				warning = "Opposite to " + Person::with_article(mine.name) + ": costs " + String(stat[1]).to_lower();
+				return "";
+			}
+		}
+		if (list.size() != 1 || list[0]->title == "Citizen") {
+			return "";
+		}
+		const int more = Math::round(list[0]->get_class().get_gain(activity) * 100 - 100);
+		const String name = Person::with_article(list[0]->title);
+		return more > 0 ? vformat("Suits %s: grows %d%% faster", name, more) : more < 0 ? vformat("Does not suit %s: grows %d%% slower", name, -more) : String();
+	}
+
 	Person *only;
 	std::vector<Person *> people;
 	std::vector<bool> chosen;
 	int total = 0;
 	bool nobody_idle = false;
 	String task;
+	bool training = task.begins_with("train_"); // shows the weapons
 };
 
 // Choosing where people should meet.

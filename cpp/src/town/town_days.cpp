@@ -40,7 +40,7 @@ void Town::pass_time(double seconds) {
 	}
 	const Dictionary faith = Rules::get("religion");
 	religion = MAX(religion - (double)faith["lost_per_day"] * days, 0.0);
-	tools = MAX(tools - MIN(tools, (double)count_people()) / (double)Rules::get("tools")["last_days"] * days, 0.0);
+	tools = MAX(tools - MIN(tools, (double)count_people()) / (double)Rules::get("tools")["last_days"] * days / (1 + get_help("tools", "forge")), 0.0);
 
 	int levels = 0;
 	const Array names = fields.keys();
@@ -66,7 +66,7 @@ int Town::get_ration() const {
 }
 
 double Town::get_food_per_day() const {
-	return (double)Rules::get("ration")["food_per_day"] * count_people() * get_ration() / 100.0;
+	return (double)Rules::get("ration")["food_per_day"] * count_people() * get_ration() / 100.0 * (1 - get_help("food", ""));
 }
 
 int Town::get_extra_meal() const {
@@ -106,29 +106,6 @@ void Town::eat(double days) {
 	generous_days = CLAMP(generous_days + (now > (int)rules["too_much_over"] ? days : -2 * days), 0.0, most);
 }
 
-int Town::get_skill_level(const Person *person, const String &skill) {
-	return Array(person->skills.get(skill, Array::make(0, 0)))[0];
-}
-
-String Town::get_trained_skill(const Person *person) {
-	const Dictionary weapons = Rules::get("soldier_skills");
-	if (person->task == "patrol" && weapons.has(person->title)) { // the one they are best at
-		const Array list = weapons[person->title];
-		String best = list[0];
-		double most = -1;
-		for (int i = 0; i < list.size(); i++) {
-			const Array pair = person->skills.get(list[i], Array::make(0, 0));
-			const double value = (int)pair[0] * 100 + (double)pair[1];
-			if (value > most) {
-				most = value;
-				best = list[i];
-			}
-		}
-		return best;
-	}
-	return Rules::get_task(person->task).get("skill", "");
-}
-
 void Town::learn(Person *person, double days) {
 	if (person->school_days > 0) {
 		if (person->stage != Person::WORKING) {
@@ -137,13 +114,13 @@ void Town::learn(Person *person, double days) {
 		const String field = Rules::get_task(person->task)["field"];
 		if (!field.is_empty()) {
 			raise_field(field, get_school_percent(person, field) * days);
-		} else if (person->title == "Scholar" || person->title == "Administrator") {
+		} else if (person->is_scholar()) {
 			const Array names = fields.keys();
 			for (int i = 0; i < names.size(); i++) {
 				raise_field(names[i], get_school_percent(person, names[i]) * days);
 			}
 		}
-		if ((person->school_days -= days) <= 0) {
+		if ((person->school_days -= days * (1 + get_help("school", "study"))) <= 0) {
 			person->school_days = 0;
 			tell("Someone is back from school");
 			changed = true;
@@ -154,46 +131,39 @@ void Town::learn(Person *person, double days) {
 	if ((person->task == "idle" && !at_school) || person->stage == Person::WAITING || person->gathering || person->refusing) {
 		return;
 	}
-	const bool reads = at_school && String(Rules::get_task(person->task)["field"]).is_empty();
-	const String skill = at_school ? (reads ? "knowledge" : "") : get_trained_skill(person);
-	if (skill.is_empty()) {
+	// School is for the field, not for the person, but those without a field learn to read.
+	const Dictionary work = Rules::get_task(person->task);
+	if (at_school && !String(work["field"]).is_empty()) {
 		return;
 	}
-	const Dictionary rules = Rules::get("growing");
+	const String skill = at_school ? "knowledge" : work["skill"], activity = at_school ? "study" : work["activity"];
 	double speed = 1;
-	if (!at_school && (person->task == "patrol" || person->task == "hunt")) { // where they practise makes it faster
-		const String ground = skill == "archery" ? "archery_range" : skill == "riding" ? "stable" : "barracks";
-		for (const std::unique_ptr<Place> &place : places) {
-			if (place->built && place->node->get_kind() == ground) {
-				speed = MAX(speed, 1.25 * (double)Array(Rules::data()["level_speed"])[place->node->get_level() - 1]);
-			}
+	const bool trains = !at_school && person->task.begins_with("train_");
+	const String ground = trains ? work["workplace"] : at_school ? "" : work.get("faster_with", "");
+	for (const std::unique_ptr<Place> &place : places) { // where they practise makes it faster
+		if (place->built && place->node->get_kind() == ground) {
+			speed = MAX(speed, (double)Array(Rules::data()["level_speed"])[place->node->get_level() - 1] * (trains ? 1.0 : (double)Rules::get("growing")["near_training_ground"]));
 		}
 	}
-	if (!person->skills.has(skill)) {
-		person->skills[skill] = Array::make(0, 0);
-	}
-	const bool was_ready = is_ready_to_advance(person);
-	const Array pair = person->skills[skill];
-	if (raise(pair, 100 * speed * days / ((double)rules["skill_days"] * ((int)pair[0] + 1)))) {
+	const bool was_ready = person->ready;
+	String news;
+	if (person->practise(activity, skill, days, speed, at_school && !person->is_scholar() ? 0 : 1, random, news)) {
 		changed = true;
-		if (!was_ready && is_ready_to_advance(person)) {
-			tell("Someone can become a " + String(get_next_class(person)["name"]).to_lower());
-		}
 	}
-	const Array grows = Dictionary(Rules::get("skills")[skill])["grows"];
-	for (int i = 0; i < 4; i++) {
-		person->stat_progress[i] += (int)grows[i] * days * speed / (double)rules["stat_days"];
-		if (person->stat_progress[i] >= 1) {
-			person->stat_progress[i] -= 1;
-			person->stats[i]++;
-		}
+	if (!news.is_empty()) {
+		tell(news);
+	}
+	update_ready(person);
+	if (!was_ready && person->ready) {
+		tell("Someone can become " + Person::with_article(person->get_next_classes()[0].name));
+		changed = true;
 	}
 	if (at_school) {
 		return;
 	}
-	if (person->task == "patrol") { // the military level rises without school, but slowly
+	if (String(work["field"]) == "military") { // rises without school, but slowly
 		raise_field("military", get_school_percent(person, "military") * days);
-	} else if (person->task == "study" && person->stage == Person::WORKING && (person->title == "Scholar" || person->title == "Administrator")) {
+	} else if (person->task == "study" && person->stage == Person::WORKING && person->is_scholar()) {
 		const Array names = fields.keys();
 		for (int i = 0; i < names.size(); i++) {
 			raise_field(names[i], get_school_percent(person, names[i]) * days);
@@ -206,8 +176,9 @@ double Town::get_school_percent(const Person *person, const String &field) const
 	const Array by_level = school["percent_per_day"];
 	double percent = by_level[0]; // for scholars, who raise every field
 	if (String(work["field"]) == field) {
-		const String skill = get_trained_skill(person);
-		percent = by_level[get_skill_level(person, skill) < 2 ? 1 : 2];
+		percent = by_level[person->get_skill_level(work.get("skill", "")) < 2 ? 1 : 2];
+	} else {
+		percent *= 1 + person->get_bonus("technology");
 	}
 	if (field == "military") {
 		percent /= (double)school["military_slower"];
@@ -233,48 +204,49 @@ void Town::call_back(Person *person) {
 	decide(person);
 }
 
-Dictionary Town::get_next_class(const Person *person) {
-	Dictionary best;
-	double most = -1;
-	const auto consider = [&](const Dictionary &next) {
-		const Array pair = person->skills.get(next["skill"], Array::make(0, 0));
-		const double value = (int)pair[0] * 100 + (double)pair[1];
-		if (value > most) {
-			most = value;
-			best = next;
-		}
-	};
-	if (person->title == "Citizen") {
-		const Dictionary all = Rules::get("next_class");
-		const Array skills = person->skills.keys();
-		for (int i = 0; i < skills.size(); i++) {
-			if (all.has(skills[i])) {
-				Dictionary next = Dictionary(all[skills[i]]).duplicate();
-				next["skill"] = skills[i];
-				consider(next);
-			}
-		}
-	} else {
-		const Array all = Rules::get("later_class").get(person->title, Array());
-		for (int i = 0; i < all.size(); i++) {
-			consider(all[i]);
+double Town::get_help(const char *effect, const String &task) const {
+	double most = 0;
+	for (const std::unique_ptr<Person> &person : people) {
+		if (!person->learnt.is_empty() && (task.is_empty() || person->task == task)) {
+			most = MAX(most, person->get_bonus(effect));
 		}
 	}
-	return best;
+	return most;
 }
 
-String Town::find_class_lock(const Dictionary &next) const {
-	return next.has("building") && !has_building(next["building"]) ? "Needs a " + String(Rules::get_building(next["building"])["name"]).to_lower() : String();
+String Town::find_missing_for(const Person *person, const PersonClass &next) const {
+	const Dictionary needs = next.get_needs(), skills = Rules::get("skills");
+	const Array names = needs.keys();
+	PackedStringArray missing;
+	for (int i = 0; i < names.size(); i++) {
+		if (person->get_skill_level(names[i]) < (int)needs[names[i]]) {
+			missing.push_back(vformat("%s level %d", Dictionary(skills[names[i]])["about"], needs[names[i]]));
+		}
+	}
+	const String building = next.get_building();
+	if (!building.is_empty() && !has_building(building, next.get_building_level())) {
+		const String name = Person::with_article(Rules::get_building(building)["name"]);
+		missing.push_back(next.get_building_level() > 1 ? vformat("%s at level %d", name, next.get_building_level()) : name);
+	}
+	return String(" and ").join(missing);
 }
 
-bool Town::is_ready_to_advance(const Person *person) const {
-	const Dictionary next = get_next_class(person);
-	return !next.is_empty() && !person->gone && get_skill_level(person, next["skill"]) >= (int)next["level"] && find_class_lock(next).is_empty();
+/// Whether they can take a new class now. The map asks every frame, so it is remembered.
+void Town::update_ready(Person *person) {
+	person->ready = false;
+	for (const PersonClass &next : PersonClass::get_after(person->title)) {
+		person->ready = person->ready || (person->has_skills_for(next) && find_missing_for(person, next).is_empty());
+	}
 }
 
-void Town::advance_class(Person *person) {
-	if (is_ready_to_advance(person)) {
-		person->title = get_next_class(person)["name"];
+void Town::advance_class(Person *person, const PersonClass &next) {
+	if (!person->gone && find_missing_for(person, next).is_empty()) {
+		String news;
+		person->take_class(next, random, news);
+		if (!news.is_empty()) {
+			tell(news);
+		}
+		update_ready(person);
 		update_morale();
 	}
 }
@@ -297,7 +269,7 @@ int Town::get_morale_part(const String &part) const {
 	if (part == "administrator") {
 		int levels = 0;
 		for (const std::unique_ptr<Person> &person : people) {
-			levels += person->title == "Administrator" ? get_skill_level(person.get(), "knowledge") : 0;
+			levels += person->title == "Administrator" ? person->get_skill_level("knowledge") : 0;
 		}
 		return MIN(levels * (int)rules["administrator_per_level"], (int)rules["administrator_most"]);
 	}

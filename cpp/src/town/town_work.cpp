@@ -113,7 +113,7 @@ bool Town::advance(double delta) {
 
 void Town::move(Person *person, double delta) {
 	const Dictionary rules = Rules::get("walking");
-	double step = ((double)rules["speed"] + (double)rules["per_speed_point"] * person->stats[2]) * delta;
+	double step = ((double)rules["speed"] + (double)rules["per_speed_point"] * person->stats[2]) * (1 + person->get_bonus("walk")) * delta;
 	Vector3 place = person->node->get_position();
 	while (person->corner < person->way.size()) {
 		const Vector3 way = person->way[person->corner] - place;
@@ -348,15 +348,7 @@ Place *Town::find_store(const Vector3 &from, const String &resource) const {
 }
 
 Place *Town::find_workplace(const Person *person, const String &task) const {
-	static const struct {
-		const char *task, *kind;
-	} KINDS[] = { { "farm", "field" }, { "study", "school" }, { "forge", "blacksmith" }, { "pray", "temple" } };
-	String kind;
-	for (const auto &entry : KINDS) {
-		if (task == entry.task) {
-			kind = entry.kind;
-		}
-	}
+	const String kind = Rules::get_task(task).get("workplace", "");
 	const Dictionary school = Rules::get_building("school");
 	Place *best = nullptr;
 	float least = 1e9;
@@ -425,8 +417,7 @@ void Town::arrive(Person *person) {
 			pay(rules["cost"]);
 			person->seconds = rules["seconds"];
 		} else if (!collecting.is_empty()) {
-			const Dictionary rules = Rules::get("carrying");
-			person->seconds = (double)collecting["seconds"] * ((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]);
+			person->seconds = (double)collecting["seconds"] * get_load(person);
 		} else if (task == "patrol") {
 			person->seconds = random->randf_range(2, 5);
 		} else {
@@ -457,23 +448,29 @@ void Town::finish(Person *person) {
 		tools++;
 		changed = true;
 	} else if (person->source || person->task == "farm") {
-		const Dictionary rules = Rules::get("carrying");
-		int amount = Math::round((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]);
+		int amount = get_load(person);
 		String resource = "food";
 		if (Source *source = person->source) {
 			resource = source->kind == "stone_deposit" ? "stone" : source->kind == "iron_deposit" ? "iron" : person->task == "wood" ? "wood" : "food";
 			const bool hunted = resource == "food" && source->kind != "berry_bush"; // a wood never runs out of game
 			if (!hunted) {
 				amount = MIN(amount, (int)source->amount);
-				source->amount -= amount;
+				source->amount -= amount / (1 + person->get_bonus("spares"));
 				if (source->amount < 1) {
 					use_up(source);
 				}
 			}
 		}
-		hold(person, resource, amount);
+		const double more = person->get_bonus("yield") + (resource == "iron" ? person->get_bonus("iron") : 0);
+		hold(person, resource, Math::round(amount * (1 + more)));
 	}
 	decide(person);
+}
+
+/// How much someone takes at a time.
+int Town::get_load(const Person *person) const {
+	const Dictionary rules = Rules::get("carrying");
+	return Math::round(((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]) * (1 + person->get_bonus("carry")));
 }
 
 void Town::hold(Person *person, const String &resource, int amount) {
@@ -510,10 +507,11 @@ double Town::get_rate(const Person *person, const String &task) const {
 	const Dictionary rules = Rules::get("working"), work = Rules::get_task(task);
 	double rate = 1;
 	const String skill = work.get("skill", "");
-	rate += (double)rules["per_skill_level"] * get_skill_level(person, skill);
-	if (String(Rules::get("class_skill").get(person->title, "")) == skill) {
+	rate += (double)rules["per_skill_level"] * person->get_skill_level(skill);
+	if (person->get_class().get_fit(work.get("activity", "")) == PersonClass::OWN) {
 		rate += (double)rules["own_class"];
 	}
+	rate *= 1 + person->get_bonus("work");
 	const String field = work.get("field", "");
 	if (!field.is_empty()) {
 		rate *= 1 + (double)rules["per_field_level"] * (get_field_level(field) - 1);

@@ -65,6 +65,7 @@ Screen *make_technology_screen();
 
 // People and buildings
 Screen *make_person_screen(Person *person);
+Screen *make_class_screen(Person *person);
 Screen *make_school_days_screen(Person *person = nullptr);
 /// Barracks have a screen of their own, unless the levels are asked for.
 Screen *make_place_info_screen(Place *place, bool levels = false);

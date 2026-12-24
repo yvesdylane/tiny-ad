@@ -72,7 +72,7 @@ func print_story() -> void:
 	var story: Dictionary = file.get_var()
 	print("day %.1f, %s, morale %d, tools %.1f, religion %.1f, fields %s" % [story.day + story.day_time, story.stock, story.morale, story.tools, story.religion, story.fields])
 	for person: Dictionary in story.people:
-		print("  %s, %s, stats %s, %s, carries %d %s, at %s" % [person.name, person.task, person.stats, person.skills, person.load_amount, person.load, person.position.round()])
+		print("  %s level %d, %s, stats %s, %s, learnt %s, carries %d %s, at %s" % [person.name, person.level, person.task, person.stats, person.skills, person.learnt.keys(), person.load_amount, person.load, person.position.round()])
 	for place: Dictionary in story.places:
 		if not place.built or place.work_left > 0 or place.level > 1:
 			print("  %s level %d, built %s, %.0f of %.0f seconds left" % [place.kind, place.level, place.built, place.work_left, place.work])

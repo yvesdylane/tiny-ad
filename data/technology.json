@@ -12,6 +12,6 @@
 		"building": { "name": "Building", "icon": "calipers", "opens": [["wall_tower", "Wall tower", "Building"], ["gate", "Gate", "Building"], ["hammer", "Better hammer", "Tool"]] },
 		"hunting": { "name": "Hunting", "icon": "arrow", "opens": [["arrows", "Sharper arrows", "Equipment"], ["archery_range", "Archery range", "Building"], ["target", "Shoot and step back", "Strategy"]] },
 		"faith": { "name": "Faith", "icon": "pray", "opens": [["feast", "Feast day", "Strategy"], ["healing", "Healing", "Skill"]] },
-		"military": { "name": "Military", "icon": "spear", "note": "Battles raise it. Patrol is 4 times slower.", "opens": [["spear_wall", "Spear wall", "Strategy"], ["shield", "Round shield", "Equipment"], ["barracks", "Create footmen", "Also general level 2"]] }
+		"military": { "name": "Military", "icon": "spear", "note": "Battles raise it. Patrols and training are 4 times slower.", "opens": [["spear_wall", "Spear wall", "Strategy"], ["shield", "Round shield", "Equipment"], ["barracks", "Create footmen", "Also general level 2"]] }
 	}
 }

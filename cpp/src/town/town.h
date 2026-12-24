@@ -2,9 +2,9 @@
 
 #include "models/citizen.h"
 #include "models/world_model.h"
+#include "people/person.h"
 #include "world/town_paths.h"
 
-#include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/random_number_generator.hpp>
@@ -33,41 +33,6 @@ struct Source {
 	int variant = 1;
 	double amount = 0;
 	double days_to_grow = 0; // more than 0 when it was used up and comes back
-};
-
-/// Someone who lives in the town.
-struct Person {
-	enum Stage { RESTING, WALKING, WORKING, WAITING };
-
-	Citizen *node = nullptr;
-	String title = "Citizen"; // the class: Citizen, Woodcutter, Footman...
-	String task = "idle"; // a key of "tasks" in the data file
-	int stats[4] = {}; // health, strength, speed, defence
-	double stat_progress[4] = {}; // from 0 to 1, on the way to the next point
-	Dictionary skills; // name: [level, percent of the way to the next one]
-	String traits;
-	double school_days = 0; // more than 0 while at school
-	bool gone = false; // dead. Kept, because a screen may still show them.
-
-	// What they are doing at this moment. Not saved: people decide again.
-	Stage stage = RESTING;
-	double seconds = 0; // left of this stage
-	double rate = 1; // how fast they work
-	std::vector<Vector3> way; // the corners still ahead
-	size_t corner = 0;
-	Vector3 home, facing; // where they idle, and what they look at while working
-	bool delivering = false, gathering = false, refusing = false;
-	String load; // the resource they carry
-	int load_amount = 0;
-	Source *source = nullptr;
-	Place *place = nullptr;
-	String trouble; // why they wait
-
-	SubViewport *portrait = nullptr;
-	Citizen *model = nullptr; // in the portrait
-	Camera3D *painter = nullptr;
-
-	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone; }
 };
 
 /// Someone being recruited.
@@ -117,7 +82,7 @@ public:
 	int get_room() const;
 	int get_field_level(const String &field) const;
 	int get_field_percent(const String &field) const;
-	bool has_building(const String &kind) const;
+	bool has_building(const String &kind, int level = 1) const;
 	int count_students() const;
 	int count_school_places() const;
 	/// How much of a resource the stores can hold.
@@ -133,15 +98,9 @@ public:
 	bool is_in_revolt() const;
 
 	// Learning
-	static int get_skill_level(const Person *person, const String &skill);
-	/// The skill that this person's task trains. Soldiers train a weapon on patrol.
-	static String get_trained_skill(const Person *person);
-	/// The class someone can become: name, icon, skill, level and building. Empty when there is none yet.
-	static Dictionary get_next_class(const Person *person);
-	/// What is missing for that class. Empty when they are ready.
-	String find_class_lock(const Dictionary &next) const;
-	bool is_ready_to_advance(const Person *person) const;
-	void advance_class(Person *person);
+	/// What is missing for that class, such as "a barracks". Empty when they can take it.
+	String find_missing_for(const Person *person, const PersonClass &next) const;
+	void advance_class(Person *person, const PersonClass &next);
 	/// How many percent of a level someone adds to their field in a day at school.
 	double get_school_percent(const Person *person, const String &field) const;
 	void send_to_school(Person *person, int days);
@@ -201,6 +160,7 @@ private:
 	void hold(Person *person, const String &resource, int amount);
 	void move(Person *person, double delta);
 	double get_rate(const Person *person, const String &task) const;
+	int get_load(const Person *person) const;
 	Dictionary find_collecting(const String &task) const;
 	Source *find_source(const Person *person, const Array &kinds, bool with_amount) const;
 	Place *find_store(const Vector3 &from, const String &resource) const;
@@ -215,6 +175,9 @@ private:
 	void pass_time(double seconds);
 	void eat(double days);
 	void learn(Person *person, double days);
+	/// The best that anyone at this task can do for the whole town.
+	double get_help(const char *effect, const String &task) const;
+	void update_ready(Person *person);
 	void raise_field(const String &field, double percent);
 	void begin_day();
 	void update_morale();

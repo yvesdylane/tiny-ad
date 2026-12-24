@@ -77,7 +77,7 @@ void Screen::keep(Control *drawing) {
 
 void Screen::people_marks(Control *canvas) const {
 	for (const std::unique_ptr<Person> &person : game->town->people) {
-		const bool ready = game->town->is_ready_to_advance(person.get()), waits = person->stage == Person::WAITING;
+		const bool ready = person->ready, waits = person->stage == Person::WAITING;
 		const Vector3 head = person->node->get_position() + Vector3(0, 5.4, 0);
 		if ((!ready && !waits && !person->is_idle()) || game->camera->is_position_behind(head)) {
 			continue;
