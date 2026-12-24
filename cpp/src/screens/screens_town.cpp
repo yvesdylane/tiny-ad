@@ -140,8 +140,8 @@ public:
 		for (int i = 0; i < kinds.size(); i++) {
 			const String name = kinds[i];
 			const Dictionary other = buildings[name];
-			if ((int)other.get("tab", -1) != tab || (tab == 0 && !has_centre() != other.has("once"))) {
-				continue; // the town centre comes first, and only once
+			if ((int)other.get("tab", -1) != tab || (tab == 0 && (has_centre() ? other.has("once") : !other.has("once") && !other.has("early")))) {
+				continue; // a town has one centre, and until then only the first buildings
 			}
 			const float x = 369 + count % 4 * 106.6, y = 202 + count / 4 * 92;
 			const bool locked = !find_lock(other).is_empty();
@@ -157,7 +157,7 @@ public:
 			count++;
 		}
 		if (tab == 0 && !has_centre()) {
-			ui::paragraph(panel, "A town begins with its town centre. The other buildings open as soon as it stands.", Rect2(496, 212, 280, 70), 17);
+			ui::paragraph(panel, "The town centre opens more buildings.", Rect2(600, 304, 180, 50), 17);
 		}
 	}
 
@@ -168,7 +168,7 @@ private:
 	}
 
 	String find_lock(const Dictionary &information) const {
-		if (!information.has("once") && !game->town->has_building("town_centre")) {
+		if (!information.has("once") && !information.has("early") && !game->town->has_building("town_centre")) {
 			return "Needs a town centre";
 		}
 		if (information.has("needs")) {

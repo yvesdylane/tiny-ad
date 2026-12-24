@@ -1,19 +1,21 @@
 {
-	"about": "What each building costs, needs and holds. In levels: the text, then wood, stone and people for the upgrade.",
+	"about": "What each building costs, needs and holds. Early ones can be built before the town centre. In levels: the text, then wood, stone and people for the upgrade.",
 	"building_work": { "seconds": 12, "per_resource": 0.25, "most_builders": 5 },
 	"level_speed": [1, 1.25, 1.5],
 	"stores": { "camp": { "all": [150] }, "town_centre": { "all": [300, 500, 900] }, "storehouse": { "all": [300, 700, 1500] }, "farm": { "food": [200, 500, 1000] }, "woodcutter": { "wood": [200, 500, 1000] } },
 	"field_workers": [3, 4, 5],
 	"buildings": {
-		"house": { "name": "House", "tab": 0, "cost": { "wood": 30 }, "info": "Room for 3 more people.", "about": "A home for your people.", "room": [3, 5, 8], "plot": [16, 14],
+		"town_centre": { "name": "Town centre", "tab": 0, "once": true, "cost": { "wood": 100, "stone": 50 }, "info": "Recruits people, keeps the stock and opens more buildings.", "about": "The heart of your town.", "plot": [28, 26],
+			"levels": [["Recruits new citizens"], ["Recruits new citizens faster", 200, 150, 15], ["Recruits even faster", 500, 450, 40]] },
+		"house": { "name": "House", "tab": 0, "early": true, "cost": { "wood": 30 }, "info": "Room for 3 more people.", "about": "A home for your people.", "room": [3, 5, 8], "plot": [16, 14],
 			"levels": [["Room for 3 people"], ["Room for 5 people", 60, 30, 5], ["Room for 8 people", 120, 100, 20]] },
-		"farm": { "name": "Farm", "tab": 0, "cost": { "wood": 50 }, "info": "Farmers bring their harvest here.", "plot": [22, 20],
+		"farm": { "name": "Farm", "tab": 0, "early": true, "cost": { "wood": 50 }, "info": "Farmers bring their harvest here.", "plot": [22, 20],
 			"levels": [["Keeps the harvest"], ["Keeps a bigger harvest", 80, 40, 8], ["Keeps the biggest harvest", 200, 160, 25]] },
-		"field": { "name": "Field", "tab": 0, "cost": { "wood": 20 }, "info": "Farmers grow food here.", "plot": [24, 17],
+		"field": { "name": "Field", "tab": 0, "early": true, "cost": { "wood": 20 }, "info": "Farmers grow food here.", "plot": [24, 17],
 			"levels": [["Grows food"], ["Grows more food", 50, 10, 6], ["Grows the most food", 120, 60, 20]] },
-		"storehouse": { "name": "Storehouse", "tab": 0, "cost": { "wood": 60 }, "info": "Keeps food, wood, stone and iron.", "plot": [18, 16],
+		"storehouse": { "name": "Storehouse", "tab": 0, "early": true, "cost": { "wood": 60 }, "info": "Keeps food, wood, stone and iron.", "plot": [18, 16],
 			"levels": [["Keeps a small stock"], ["Keeps a bigger stock", 90, 40, 8], ["Keeps the biggest stock", 220, 180, 25]] },
-		"woodcutter": { "name": "Woodcutter", "tab": 0, "cost": { "wood": 40 }, "info": "Woodcutters bring their logs here.", "plot": [18, 15],
+		"woodcutter": { "name": "Woodcutter", "tab": 0, "early": true, "cost": { "wood": 40 }, "info": "Woodcutters bring their logs here.", "plot": [18, 15],
 			"levels": [["Keeps the logs"], ["Keeps more logs", 70, 30, 8], ["Keeps the most logs", 180, 120, 20]] },
 		"blacksmith": { "name": "Blacksmith", "tab": 0, "cost": { "wood": 80, "stone": 40 }, "info": "The forge. It makes iron items, and 2 to 4 people work there.", "plot": [18, 16],
 			"levels": [["Items to level 3, 2 smiths"], ["Items to level 4, 3 smiths", 120, 80, 12], ["Items to level 6, 4 smiths", 260, 220, 30]] },
@@ -35,8 +37,6 @@
 			"levels": [["Wooden tower"], ["Stone tower", 20, 60, 10], ["Strong stone tower", 40, 140, 25]] },
 		"gate": { "name": "Gate", "tab": 1, "cost": { "wood": 50 }, "info": "Lets your people through the wall.", "needs": ["building", 2], "plot": [14.7, 6],
 			"levels": [["Wooden gate"], ["Stone gate", 40, 80, 10], ["Strong stone gate", 80, 180, 25]] },
-		"town_centre": { "name": "Town centre", "tab": 0, "once": true, "cost": { "wood": 100, "stone": 50 }, "info": "Recruits people, keeps the stock and opens the other buildings.", "about": "The heart of your town.", "plot": [28, 26],
-			"levels": [["Recruits new citizens"], ["Recruits new citizens faster", 200, 150, 15], ["Recruits even faster", 500, 450, 40]] },
 		"camp": { "name": "Camp", "about": "A home for the first five people. It keeps 150 of each thing.", "room": [5], "plot": [16, 14], "levels": [["Where it began"]] }
 	}
 }

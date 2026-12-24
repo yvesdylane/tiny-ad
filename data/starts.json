@@ -3,9 +3,9 @@
 	"start_order": ["people", "village", "town"],
 	"starts": {
 		"people": {
-			"name": "Only people", "about": "Five people, a camp fire and very little else. Make the first tools at the fire, gather wood and stone, and build a town centre.",
+			"name": "Only people", "about": "Five people, a camp fire and very little else. Make the first tools at the fire, plant a field for food, and build a town centre.",
 			"scene": "res://scenes/starts/village_0.tscn", "picture": "res://assets/ui/view_camp.jpg", "map_size": 200, "view": [0, -16, 88],
-			"food": 60, "wood": 10, "stone": 10, "iron": 0, "day": 1,
+			"food": 60, "wood": 30, "stone": 10, "iron": 0, "day": 1,
 			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
 			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
 			"people_list": [
