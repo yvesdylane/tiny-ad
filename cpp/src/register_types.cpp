@@ -1,10 +1,11 @@
-#include "citizen.h"
-#include "citizen_crowd.h"
-#include "game.h"
-#include "town.h"
-#include "town_camera.h"
-#include "ui_kit.h"
-#include "world_model.h"
+#include "game/game.h"
+#include "game/town_camera.h"
+#include "models/citizen.h"
+#include "models/citizen_crowd.h"
+#include "models/world_model.h"
+#include "rules/rules.h"
+#include "screens/ui_kit.h"
+#include "town/town.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -32,7 +33,7 @@ static void uninitialize_tinyad(ModuleInitializationLevel level) {
 	}
 	Citizen::free_library();
 	WorldModel::free_library();
-	Town::free_library();
+	Rules::free_library();
 	ui::free_library();
 }
 

@@ -1,0 +1,17 @@
+{
+	"about": "The fields that the town grows better in, what they open, and learning at school.",
+	"school": { "days": [5, 10, 20], "percent_per_day": [0.5, 2, 3], "military_slower": 4,
+		"notes": ["A scholar raises every field, but slowly.", "Level 1 raises the field at a normal speed. No work until they finish.", "Level 2 raises the field faster. No work until they finish."] },
+	"field_order": ["farming", "woodcutting", "mining", "smithing", "building", "hunting", "faith", "military"],
+	"field_note": "At level 2, this work gives 10% more.",
+	"fields": {
+		"farming": { "name": "Farming", "icon": "harvest", "opens": [["plough", "Plough", "Tool"], ["crop_rotation", "Crop rotation", "Strategy"], ["stable", "Stable", "Building"]] },
+		"woodcutting": { "name": "Woodcutting", "icon": "axe", "opens": [["saw", "Two-man saw", "Tool"], ["steel_axe", "Steel axe", "Tool"]] },
+		"mining": { "name": "Mining", "icon": "mining", "opens": [["pickaxe", "Steel pickaxe", "Tool"], ["wheelbarrow", "Wheelbarrow", "Tool"]] },
+		"smithing": { "name": "Smithing", "icon": "anvil", "opens": [["sword", "Iron sword", "Equipment"], ["leather", "Leather armour", "Equipment"]] },
+		"building": { "name": "Building", "icon": "calipers", "opens": [["wall_tower", "Wall tower", "Building"], ["gate", "Gate", "Building"], ["hammer", "Better hammer", "Tool"]] },
+		"hunting": { "name": "Hunting", "icon": "arrow", "opens": [["arrows", "Sharper arrows", "Equipment"], ["archery_range", "Archery range", "Building"], ["target", "Shoot and step back", "Strategy"]] },
+		"faith": { "name": "Faith", "icon": "pray", "opens": [["feast", "Feast day", "Strategy"], ["healing", "Healing", "Skill"]] },
+		"military": { "name": "Military", "icon": "spear", "note": "Battles raise it. Patrol is 4 times slower.", "opens": [["spear_wall", "Spear wall", "Strategy"], ["shield", "Round shield", "Equipment"], ["barracks", "Create footmen", "Also general level 2"]] }
+	}
+}

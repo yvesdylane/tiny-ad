@@ -1,0 +1,33 @@
+{
+	"about": "What people do, what it teaches them, and what they are like.",
+	"growing": { "skill_days": 3, "stat_days": 12, "own_class_skill": 2 },
+	"stats": [["heart", "Health"], ["fist", "Strength"], ["boots", "Speed"], ["shield", "Defence"]],
+	"skills": {
+		"axe": { "icon": "axe", "name": "Axe", "about": "axe handling", "grows": [1, 2, 0, 0] },
+		"farming": { "icon": "grain", "name": "Farming", "about": "farming", "grows": [2, 1, 0, 0] },
+		"archery": { "icon": "arrow", "name": "Archery", "about": "archery", "grows": [0, 1, 2, 0], "with": "the bow" },
+		"mining": { "icon": "pickaxe", "name": "Mining", "about": "mining", "grows": [1, 2, 0, 0] },
+		"building": { "icon": "calipers", "name": "Building", "about": "building", "grows": [1, 2, 0, 0] },
+		"guarding": { "icon": "spear", "name": "Guarding", "about": "guarding", "grows": [0, 0, 2, 1], "with": "patrols" },
+		"knowledge": { "icon": "scroll", "name": "Knowledge", "about": "knowledge", "grows": [0, 0, 0, 0] },
+		"smithing": { "icon": "anvil", "name": "Smithing", "about": "smithing", "grows": [1, 2, 0, 0] },
+		"faith": { "icon": "pray", "name": "Faith", "about": "faith", "grows": [2, 0, 0, 1] },
+		"sword": { "icon": "sword", "name": "Sword", "about": "sword handling", "grows": [0, 2, 0, 1], "with": "the sword" },
+		"shield": { "icon": "shield", "name": "Shield", "about": "shield handling", "grows": [1, 0, 0, 2], "with": "the shield" },
+		"riding": { "icon": "boots", "name": "Riding", "about": "riding", "grows": [1, 0, 2, 0], "with": "riding" }
+	},
+	"traits": ["calm", "sharp eyes", "strong arms", "early riser", "patient", "quick feet", "careful", "brave"],
+	"task_order": ["wood", "farm", "hunt", "mine", "build", "patrol", "study", "forge", "pray"],
+	"tasks": {
+		"idle": { "name": "Idle", "list": "Idle", "field": "" },
+		"wood": { "icon": "axe", "label": "Cut wood", "name": "Cut wood", "list": "Cuts wood", "send": "cut wood", "hint": "Trains axe handling. Leads to woodcutter.", "skill": "axe", "field": "woodcutting", "animation": "work" },
+		"farm": { "icon": "harvest", "label": "Farm", "name": "Farm", "list": "Farms", "send": "farm", "hint": "Trains farming. Leads to farmer.", "skill": "farming", "field": "farming", "animation": "work" },
+		"hunt": { "icon": "arrow", "label": "Hunt", "name": "Hunt", "list": "Hunts", "send": "hunt", "hint": "Brings food, trains archery. Leads to hunter.", "skill": "archery", "field": "hunting", "animation": "idle" },
+		"mine": { "icon": "pickaxe", "label": "Mine", "name": "Mine", "list": "Mines", "send": "mine", "hint": "Brings stone and iron. Leads to no class yet.", "skill": "mining", "field": "mining", "animation": "work" },
+		"build": { "icon": "build", "label": "Build", "name": "Build", "list": "Builds", "send": "build", "hint": "Raises and upgrades buildings. Leads to builder.", "skill": "building", "field": "building", "animation": "work" },
+		"patrol": { "icon": "spear", "label": "Patrol", "name": "Patrol", "list": "Patrols", "send": "patrol", "hint": "Guards the town. Leads to footman.", "skill": "guarding", "field": "military", "animation": "idle" },
+		"study": { "icon": "scroll", "label": "Study", "name": "Study", "list": "Studies", "send": "study", "hint": "Learns at school. Leads to scholar.", "needs": "school", "locked": "Needs a school", "skill": "knowledge", "field": "", "animation": "idle" },
+		"forge": { "icon": "anvil", "label": "Forge", "name": "Forge", "list": "Forges", "send": "forge", "hint": "Makes tools from wood and iron. Leads to blacksmith.", "skill": "smithing", "field": "smithing", "needs": "blacksmith", "locked": "Needs a blacksmith", "animation": "work" },
+		"pray": { "icon": "pray", "label": "Pray", "name": "Pray", "list": "Prays", "send": "pray", "hint": "Raises religion. Leads to priest.", "skill": "faith", "field": "faith", "needs": "temple", "locked": "Needs a temple", "animation": "idle" }
+	}
+}

@@ -3,10 +3,10 @@
 
 Usage: python3 tools/build_demo_scenes.py      (from the project folder)
 
-  scenes/world_catalogue.tscn   every building at every level, and all of nature
-  scenes/village_1.tscn         a new player: five citizens and level 1 buildings
-  scenes/village_2.tscn         a grown village with level 2 buildings and a palisade
-  scenes/village_3.tscn         a walled town with level 3 buildings
+  scenes/tests/world_catalogue.tscn   every building at every level, and all of nature
+  scenes/starts/village_1.tscn       a new player: five citizens and level 1 buildings
+  scenes/starts/village_2.tscn       a grown village with level 2 buildings and a palisade
+  scenes/starts/village_3.tscn       a walled town with level 3 buildings
 """
 import math
 import random
@@ -132,7 +132,7 @@ class Scene:
                 self.building("wall_tower", level, x, z, 0 if z < z0 else 180, 6)
 
     def save(self):
-        path = f"scenes/{self.name}.tscn"
+        path = f"scenes/{'tests' if self.name == 'world_catalogue' else 'starts'}/{self.name}.tscn"
         with open(path, "w") as file:
             file.write("\n".join(self.text))
         print(path, sum(self.count.values()), "objects")

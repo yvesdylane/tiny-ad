@@ -1,0 +1,41 @@
+{
+	"about": "What people can become, and what it takes.",
+	"soldier_skills": { "Footman": ["sword", "shield", "archery"], "Cavalry": ["riding"], "Great archer": ["archery"], "Great swordsman": ["sword"], "Shield bearer": ["shield"], "Heavy rider": ["riding"], "Great rider": ["riding"], "Heavy axe soldier": ["axe"] },
+	"next_class": {
+		"axe": { "name": "Woodcutter", "icon": "axe", "level": 2 },
+		"farming": { "name": "Farmer", "icon": "harvest", "level": 2 },
+		"archery": { "name": "Hunter", "icon": "arrow", "level": 2 },
+		"building": { "name": "Builder", "icon": "calipers", "level": 2 },
+		"guarding": { "name": "Footman", "icon": "spear", "level": 2 },
+		"knowledge": { "name": "Scholar", "icon": "scroll", "level": 2 },
+		"smithing": { "name": "Blacksmith", "icon": "anvil", "level": 2 },
+		"faith": { "name": "Priest", "icon": "pray", "level": 2 }
+	},
+	"later_class": {
+		"Woodcutter": [{ "name": "Heavy axe soldier", "icon": "steel_axe", "skill": "axe", "level": 5, "building": "barracks" }],
+		"Hunter": [{ "name": "Great archer", "icon": "arrows", "skill": "archery", "level": 5, "building": "archery_range" }],
+		"Footman": [
+			{ "name": "Great swordsman", "icon": "sword", "skill": "sword", "level": 5, "building": "barracks" },
+			{ "name": "Shield bearer", "icon": "shield", "skill": "shield", "level": 5, "building": "barracks" },
+			{ "name": "Great archer", "icon": "arrows", "skill": "archery", "level": 5, "building": "archery_range" }
+		],
+		"Cavalry": [{ "name": "Great rider", "icon": "boots", "skill": "riding", "level": 5, "building": "stable" }],
+		"Scholar": [{ "name": "Administrator", "icon": "scales", "skill": "knowledge", "level": 5, "building": "town_centre" }]
+	},
+	"class_skill": { "Woodcutter": "axe", "Farmer": "farming", "Hunter": "archery", "Builder": "building", "Footman": "guarding", "Scholar": "knowledge", "Blacksmith": "smithing", "Priest": "faith", "Administrator": "knowledge", "Heavy axe soldier": "axe" },
+	"recruit_seconds": 10,
+	"recruits": [
+		{ "name": "Citizen", "icon": "people", "food": 50, "points": 20, "points_text": "20", "general": 0 },
+		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Priest", "icon": "pray", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 }
+	],
+	"soldiers": [
+		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 40, "general": 2, "military": 2, "stats": [11, 12, 14, 9], "traits": "sharp eyes, calm", "skills": { "archery": [4, 70], "sword": [1, 35], "shield": [1, 10] } },
+		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 40, "general": 3, "military": 3, "stats": [10, 10, 14, 6], "traits": "brave", "skills": { "archery": [1, 20], "sword": [2, 50], "shield": [1, 30] } }
+	]
+}
