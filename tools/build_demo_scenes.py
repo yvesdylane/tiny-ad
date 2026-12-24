@@ -4,6 +4,7 @@
 Usage: python3 tools/build_demo_scenes.py      (from the project folder)
 
   scenes/tests/world_catalogue.tscn   every building at every level, and all of nature
+  scenes/starts/village_0.tscn       only five citizens around a camp fire
   scenes/starts/village_1.tscn       a new player: five citizens and level 1 buildings
   scenes/starts/village_2.tscn       a grown village with level 2 buildings and a palisade
   scenes/starts/village_3.tscn       a walled town with level 3 buildings
@@ -164,6 +165,23 @@ def catalogue():
     s.save()
 
 
+def village_0():
+    s = Scene("village_0", (4, 40, -66), -33, seed=8)
+    s.building("camp", 1, 0, 0, 0, 10)
+    for x, z, turn in ((-3.2, -5.6, 320), (3.4, -5.4, 40), (5.5, -9, 60), (-7.5, -8.5, 300), (0.5, -10.5, 5)):
+        s.citizen(x, z, turn)
+        s.taken.append((x, z, 2))
+    s.taken.append((0, -32, 25))  # room for the town centre
+    for x, z in ((18, 12), (22, 9), (17, 7), (23, 14)):
+        s.nature("berry_bush", x, z)
+    s.nature("stone_deposit", -28, 12, 1, radius=7)
+    s.nature("iron_deposit", -44, 36, 1, radius=7)
+    s.scatter(["oak", "oak", "pine", "young_tree"], 75, 27, 105, (0, 6), 3.4)
+    s.scatter(["tree_stump", "rock"], 6, 25, 60, (0, 6))
+    s.scatter(["grass"], 90, 10, 85, (0, 0), 0.8)
+    s.save()
+
+
 def village_1():
     s = Scene("village_1", (6, 58, -88), -34)
     s.building("town_centre", 1, 0, 4, 0, 15)
@@ -247,6 +265,7 @@ def village_3():
 
 
 catalogue()
+village_0()
 village_1()
 village_2()
 village_3()

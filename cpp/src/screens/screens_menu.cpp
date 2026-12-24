@@ -59,12 +59,22 @@ public:
 		backdrop(VILLAGE_VIEW, 0);
 		Control *panel = full_panel("Adventure");
 		const Dictionary story = game->get_story();
-		ui::framed(panel, get_view("village"), Rect2(54, 72, 400, 214));
+		const Array order = Rules::data()["start_order"];
+		const bool choosing = story.is_empty() || starting_again;
+		const String shown = choosing ? order[start] : story.get("start", "village");
+		ui::framed(panel, get_view(shown), Rect2(54, 72, 400, 214));
 		ui::paragraph(panel, "The game stops when you close it and goes on from the same moment. The story is lost if all your people die.", Rect2(54, 298, 400, 60));
-		if (story.is_empty()) {
-			ui::text(panel, "A new story", Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
-			ui::paragraph(panel, "You begin with five people, a few small buildings and some food. Give everyone a task, and watch the food.", Rect2(476, 102, 314, 90), 17, ui::TEXT);
-			ui::button(panel, "Begin", Rect2(476, 314, 314, 54), ui::GOLDEN, [this] { game->play_story(true); }, 21);
+		if (choosing) {
+			ui::text(panel, "A new story, begin with", Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
+			for (int i = 0; i < order.size(); i++) {
+				const Dictionary rules = Rules::get("starts")[order[i]];
+				ui::choice(panel, rules["name"], Rect2(476, 100 + i * 46, 314, 42), start == i, [this, i] {
+					start = i;
+					game->refresh();
+				});
+			}
+			ui::paragraph(panel, Dictionary(Rules::get("starts")[shown])["about"], Rect2(476, 242, 314, 66), 15, ui::TEXT);
+			ui::button(panel, "Begin", Rect2(476, 318, 314, 50), ui::GOLDEN, [this, shown] { game->play_story(shown); }, 21);
 			return;
 		}
 		const int day = story["day"], people = story["people_count"];
@@ -76,7 +86,10 @@ public:
 				asking = false;
 				game->refresh();
 			}, 21);
-			ui::button(panel, "Erase it and start again", Rect2(476, 320, 314, 48), ui::BROWN, [this] { game->play_story(true); });
+			ui::button(panel, "Start again", Rect2(476, 320, 314, 48), ui::BROWN, [this] {
+				starting_again = true; // the old one is erased only when the new one begins
+				game->refresh();
+			});
 			return;
 		}
 		ui::text(panel, "Your story, day " + itos(day), Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
@@ -92,7 +105,7 @@ public:
 			ui::text(panel, ROWS[i].name, Rect2(528, y + 13, 150, 17), 17, ui::MUTED, ui::BODY);
 			ui::text(panel, itos(ROWS[i].value), Rect2(700, y + 13, 77, 17), 17, ui::TEXT, ui::BOLD, ui::RIGHT);
 		}
-		ui::button(panel, "Continue", Rect2(476, 256, 314, 54), ui::GOLDEN, [this] { game->play_story(false); }, 21);
+		ui::button(panel, "Continue", Rect2(476, 256, 314, 54), ui::GOLDEN, [this] { game->play_story(); }, 21);
 		ui::button(panel, "Start a new story", Rect2(476, 320, 314, 48), ui::BROWN, [this] {
 			asking = true;
 			game->refresh();
@@ -100,7 +113,8 @@ public:
 	}
 
 private:
-	bool asking = false;
+	bool asking = false, starting_again = false;
+	int start = 0; // of the start_order
 };
 
 class BattleScreen : public MenuScreen {
@@ -112,16 +126,16 @@ public:
 		const PackedStringArray maps = battle["maps"];
 		row(panel, 0, "Against", { "Computer", "Friends" }, &against);
 		row(panel, 1, "Map", maps, &map);
-		row(panel, 2, "Start with", { "Small village", "Full town" }, &size);
+		row(panel, 2, "Start with", { "Only people", "Village", "Full town" }, &size);
 		if (against == 0) {
 			row(panel, 3, "Computer", battle["levels"], &level);
 		} else {
 			ui::text(panel, "Friends", Rect2(54, 334, 100, 17), 17);
 			ui::text(panel, "You meet them on the next screen.", Rect2(160, 334, 330, 17), 16, ui::MUTED, ui::BODY);
 		}
-		const String start = size == 0 ? "village" : "town";
+		const String start = Array(Rules::data()["start_order"])[size];
 		ui::framed(panel, get_view(start), Rect2(500, 72, 290, 150));
-		ui::text(panel, String(maps[map]) + ", " + (size == 0 ? "small village" : "full town"), Rect2(500, 233, 290, 17), 17);
+		ui::text(panel, String(maps[map]) + ", " + String(Dictionary(Rules::get("starts")[start])["name"]).to_lower(), Rect2(500, 233, 290, 17), 17);
 		ui::text(panel, "You lose when all your people die.", Rect2(500, 256, 290, 16), 16, ui::MUTED, ui::BODY);
 		const Rect2 rect = Rect2(500, 314, 290, 54);
 		if (against == 0) {
@@ -141,7 +155,7 @@ private:
 		});
 	}
 
-	int against = 0, map = 0, size = 0, level = 1;
+	int against = 0, map = 0, size = 1, level = 1;
 };
 
 // Meeting friends. Nothing is sent yet, this only shows how it will look.
@@ -251,7 +265,10 @@ public:
 		ui::text(place, "Nobody is left", Rect2(232, 154, 380, 26), 24, ui::TITLE, ui::HEAD, ui::CENTER);
 		ui::text(place, "Your town lived until day " + itos(game->town->day) + ".", Rect2(232, 192, 380, 18), 17, ui::TEXT, ui::BODY, ui::CENTER);
 		if (story) {
-			ui::button(place, "Start a new story", Rect2(260, 224, 324, 48), ui::GOLDEN, [this] { game->play_story(true); }, 20);
+			ui::button(place, "Start a new story", Rect2(260, 224, 324, 48), ui::GOLDEN, [this] {
+				const String start = game->town->start_name;
+				game->play_story(start);
+			}, 20);
 		}
 		ui::button(place, "Leave", Rect2(260, 280, 324, 44), ui::BROWN, [this] { game->leave_town(); });
 	}

@@ -88,6 +88,19 @@ double Person::get_bonus(const char *effect) const {
 	return sum;
 }
 
+String Person::find_missing_for(const Item &item) const {
+	const Dictionary needs = item.get_needs();
+	const Array all = Rules::data()["stats"];
+	PackedStringArray missing;
+	for (int i = 0; i < 4; i++) {
+		const String name = String(Array(all[i])[1]).to_lower();
+		if (stats[i] < (int)needs.get(name, 0)) {
+			missing.push_back(vformat("%d %s", needs[name], name));
+		}
+	}
+	return missing.is_empty() ? String() : "Needs " + String(" and ").join(missing);
+}
+
 bool Person::practise(const String &activity, const String &skill, double days, double boost, double experience_share, const Ref<RandomNumberGenerator> &random, String &news) {
 	bool changed = false;
 	past[activity] = (double)past.get(activity, 0) + days;

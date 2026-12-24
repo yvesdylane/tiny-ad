@@ -71,6 +71,10 @@ Screen *make_school_days_screen(Person *person = nullptr);
 Screen *make_place_info_screen(Place *place, bool levels = false);
 Screen *make_recruit_screen(Place *place);
 
+// Items
+Screen *make_forge_screen(Place *place);
+Screen *make_items_screen(Person *person);
+
 // Menus
 Screen *make_home_screen();
 Screen *make_adventure_screen();

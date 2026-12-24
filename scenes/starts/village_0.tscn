@@ -1,0 +1,1159 @@
+[gd_scene format=3]
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 1
+background_color = Color(0.62, 0.72, 0.8, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.78, 0.84, 1, 1)
+ambient_light_energy = 0.32
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+albedo_color = Color(0.4, 0.45, 0.26, 1)
+
+[sub_resource type="PlaneMesh" id="Ground"]
+size = Vector2(900, 900)
+material = SubResource("GroundMaterial")
+
+[node name="village_0" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, 150, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.52
+shadow_enabled = true
+directional_shadow_max_distance = 320
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("Ground")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(4, 40, -66)
+rotation_degrees = Vector3(-33, 180, 0)
+fov = 38.0
+current = true
+
+[node name="Camp1" type="Building" parent="."]
+position = Vector3(0.00, 0.00, 0.00)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "camp"
+level = 1
+
+[node name="Citizen1" type="Citizen" parent="."]
+position = Vector3(-3.20, 0.00, -5.60)
+rotation_degrees = Vector3(0, 320, 0)
+sex = "man"
+build = "strong"
+hairstyle = "swept"
+hair_color = "brown"
+skin_color = "pale"
+clothes_color = Color(0.62, 0.38, 0.28, 1)
+animation = "idle"
+
+[node name="Citizen2" type="Citizen" parent="."]
+position = Vector3(3.40, 0.00, -5.40)
+rotation_degrees = Vector3(0, 40, 0)
+sex = "man"
+build = "tall"
+hairstyle = "receding"
+hair_color = "brown"
+skin_color = "brown"
+clothes_color = Color(0.5, 0.55, 0.34, 1)
+animation = "idle"
+
+[node name="Citizen3" type="Citizen" parent="."]
+position = Vector3(5.50, 0.00, -9.00)
+rotation_degrees = Vector3(0, 60, 0)
+sex = "man"
+build = "strong"
+hairstyle = "tied"
+hair_color = "gray"
+skin_color = "brown"
+clothes_color = Color(0.52, 0.5, 0.5, 1)
+animation = "idle"
+
+[node name="Citizen4" type="Citizen" parent="."]
+position = Vector3(-7.50, 0.00, -8.50)
+rotation_degrees = Vector3(0, 300, 0)
+sex = "man"
+build = "average"
+hairstyle = "tied"
+hair_color = "brown"
+skin_color = "pale"
+clothes_color = Color(0.52, 0.5, 0.5, 1)
+animation = "idle"
+
+[node name="Citizen5" type="Citizen" parent="."]
+position = Vector3(0.50, 0.00, -10.50)
+rotation_degrees = Vector3(0, 5, 0)
+sex = "woman"
+build = "strong"
+hairstyle = "bob"
+hair_color = "gray"
+skin_color = "pale"
+clothes_color = Color(0.7, 0.55, 0.3, 1)
+animation = "idle"
+
+[node name="BerryBush1" type="NatureObject" parent="."]
+position = Vector3(18.00, 0.00, 12.00)
+rotation_degrees = Vector3(0, 239, 0)
+kind = "berry_bush"
+variant = 1
+
+[node name="BerryBush2" type="NatureObject" parent="."]
+position = Vector3(22.00, 0.00, 9.00)
+rotation_degrees = Vector3(0, 357, 0)
+kind = "berry_bush"
+variant = 1
+
+[node name="BerryBush3" type="NatureObject" parent="."]
+position = Vector3(17.00, 0.00, 7.00)
+rotation_degrees = Vector3(0, 139, 0)
+kind = "berry_bush"
+variant = 2
+
+[node name="BerryBush4" type="NatureObject" parent="."]
+position = Vector3(23.00, 0.00, 14.00)
+rotation_degrees = Vector3(0, 39, 0)
+kind = "berry_bush"
+variant = 1
+
+[node name="StoneDeposit1" type="NatureObject" parent="."]
+position = Vector3(-28.00, 0.00, 12.00)
+rotation_degrees = Vector3(0, 122, 0)
+kind = "stone_deposit"
+variant = 1
+
+[node name="IronDeposit1" type="NatureObject" parent="."]
+position = Vector3(-44.00, 0.00, 36.00)
+rotation_degrees = Vector3(0, 249, 0)
+kind = "iron_deposit"
+variant = 1
+
+[node name="Oak1" type="NatureObject" parent="."]
+position = Vector3(-107.65, 0.00, 7.31)
+rotation_degrees = Vector3(0, 209, 0)
+kind = "oak"
+variant = 1
+
+[node name="Oak2" type="NatureObject" parent="."]
+position = Vector3(-77.65, 0.00, -43.27)
+rotation_degrees = Vector3(0, 176, 0)
+kind = "oak"
+variant = 1
+
+[node name="YoungTree1" type="NatureObject" parent="."]
+position = Vector3(73.05, 0.00, 84.56)
+rotation_degrees = Vector3(0, 262, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="YoungTree2" type="NatureObject" parent="."]
+position = Vector3(-18.42, 0.00, 70.69)
+rotation_degrees = Vector3(0, 49, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Pine1" type="NatureObject" parent="."]
+position = Vector3(-77.09, 0.00, -6.49)
+rotation_degrees = Vector3(0, 342, 0)
+kind = "pine"
+variant = 2
+
+[node name="Oak3" type="NatureObject" parent="."]
+position = Vector3(-65.70, 0.00, 4.80)
+rotation_degrees = Vector3(0, 128, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak4" type="NatureObject" parent="."]
+position = Vector3(-47.74, 0.00, 3.65)
+rotation_degrees = Vector3(0, 124, 0)
+kind = "oak"
+variant = 1
+
+[node name="Oak5" type="NatureObject" parent="."]
+position = Vector3(-19.37, 0.00, 58.46)
+rotation_degrees = Vector3(0, 152, 0)
+kind = "oak"
+variant = 2
+
+[node name="YoungTree3" type="NatureObject" parent="."]
+position = Vector3(-33.43, 0.00, 91.30)
+rotation_degrees = Vector3(0, 63, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Oak6" type="NatureObject" parent="."]
+position = Vector3(94.63, 0.00, 73.82)
+rotation_degrees = Vector3(0, 73, 0)
+kind = "oak"
+variant = 1
+
+[node name="YoungTree4" type="NatureObject" parent="."]
+position = Vector3(-11.37, 0.00, 33.97)
+rotation_degrees = Vector3(0, 123, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Oak7" type="NatureObject" parent="."]
+position = Vector3(-113.67, 0.00, -36.18)
+rotation_degrees = Vector3(0, 148, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak8" type="NatureObject" parent="."]
+position = Vector3(101.86, 0.00, 44.33)
+rotation_degrees = Vector3(0, 31, 0)
+kind = "oak"
+variant = 1
+
+[node name="Oak9" type="NatureObject" parent="."]
+position = Vector3(8.79, 0.00, -72.16)
+rotation_degrees = Vector3(0, 291, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak10" type="NatureObject" parent="."]
+position = Vector3(-59.24, 0.00, 9.51)
+rotation_degrees = Vector3(0, 68, 0)
+kind = "oak"
+variant = 1
+
+[node name="Oak11" type="NatureObject" parent="."]
+position = Vector3(-58.48, 0.00, 78.92)
+rotation_degrees = Vector3(0, 268, 0)
+kind = "oak"
+variant = 2
+
+[node name="YoungTree5" type="NatureObject" parent="."]
+position = Vector3(-38.26, 0.00, 65.67)
+rotation_degrees = Vector3(0, 76, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Oak12" type="NatureObject" parent="."]
+position = Vector3(91.15, 0.00, -60.01)
+rotation_degrees = Vector3(0, 64, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak13" type="NatureObject" parent="."]
+position = Vector3(-46.48, 0.00, 20.31)
+rotation_degrees = Vector3(0, 179, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak14" type="NatureObject" parent="."]
+position = Vector3(21.31, 0.00, -60.05)
+rotation_degrees = Vector3(0, 209, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak15" type="NatureObject" parent="."]
+position = Vector3(-67.46, 0.00, -66.27)
+rotation_degrees = Vector3(0, 258, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak16" type="NatureObject" parent="."]
+position = Vector3(51.60, 0.00, 19.11)
+rotation_degrees = Vector3(0, 261, 0)
+kind = "oak"
+variant = 3
+
+[node name="Pine2" type="NatureObject" parent="."]
+position = Vector3(-101.14, 0.00, -53.29)
+rotation_degrees = Vector3(0, 299, 0)
+kind = "pine"
+variant = 3
+
+[node name="Oak17" type="NatureObject" parent="."]
+position = Vector3(107.66, 0.00, 63.23)
+rotation_degrees = Vector3(0, 181, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak18" type="NatureObject" parent="."]
+position = Vector3(-112.99, 0.00, -8.75)
+rotation_degrees = Vector3(0, 2, 0)
+kind = "oak"
+variant = 3
+
+[node name="Pine3" type="NatureObject" parent="."]
+position = Vector3(-14.18, 0.00, 43.72)
+rotation_degrees = Vector3(0, 334, 0)
+kind = "pine"
+variant = 2
+
+[node name="YoungTree6" type="NatureObject" parent="."]
+position = Vector3(12.66, 0.00, 66.65)
+rotation_degrees = Vector3(0, 352, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Pine4" type="NatureObject" parent="."]
+position = Vector3(39.91, 0.00, -79.65)
+rotation_degrees = Vector3(0, 186, 0)
+kind = "pine"
+variant = 3
+
+[node name="Pine5" type="NatureObject" parent="."]
+position = Vector3(40.53, 0.00, -51.90)
+rotation_degrees = Vector3(0, 234, 0)
+kind = "pine"
+variant = 1
+
+[node name="Pine6" type="NatureObject" parent="."]
+position = Vector3(28.16, 0.00, 69.49)
+rotation_degrees = Vector3(0, 74, 0)
+kind = "pine"
+variant = 2
+
+[node name="Pine7" type="NatureObject" parent="."]
+position = Vector3(-91.91, 0.00, -57.23)
+rotation_degrees = Vector3(0, 296, 0)
+kind = "pine"
+variant = 3
+
+[node name="Oak19" type="NatureObject" parent="."]
+position = Vector3(-94.12, 0.00, -38.61)
+rotation_degrees = Vector3(0, 176, 0)
+kind = "oak"
+variant = 3
+
+[node name="Pine8" type="NatureObject" parent="."]
+position = Vector3(49.51, 0.00, 71.50)
+rotation_degrees = Vector3(0, 356, 0)
+kind = "pine"
+variant = 1
+
+[node name="Pine9" type="NatureObject" parent="."]
+position = Vector3(-85.12, 0.00, -61.72)
+rotation_degrees = Vector3(0, 99, 0)
+kind = "pine"
+variant = 3
+
+[node name="YoungTree7" type="NatureObject" parent="."]
+position = Vector3(-15.28, 0.00, 110.05)
+rotation_degrees = Vector3(0, 88, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="YoungTree8" type="NatureObject" parent="."]
+position = Vector3(114.93, 0.00, -14.28)
+rotation_degrees = Vector3(0, 90, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Oak20" type="NatureObject" parent="."]
+position = Vector3(-79.01, 0.00, 75.08)
+rotation_degrees = Vector3(0, 140, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak21" type="NatureObject" parent="."]
+position = Vector3(-38.79, 0.00, 21.19)
+rotation_degrees = Vector3(0, 8, 0)
+kind = "oak"
+variant = 1
+
+[node name="Pine10" type="NatureObject" parent="."]
+position = Vector3(-119.58, 0.00, 28.85)
+rotation_degrees = Vector3(0, 333, 0)
+kind = "pine"
+variant = 1
+
+[node name="Oak22" type="NatureObject" parent="."]
+position = Vector3(58.20, 0.00, 53.35)
+rotation_degrees = Vector3(0, 115, 0)
+kind = "oak"
+variant = 1
+
+[node name="Oak23" type="NatureObject" parent="."]
+position = Vector3(77.18, 0.00, 78.12)
+rotation_degrees = Vector3(0, 293, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak24" type="NatureObject" parent="."]
+position = Vector3(114.52, 0.00, 27.73)
+rotation_degrees = Vector3(0, 107, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak25" type="NatureObject" parent="."]
+position = Vector3(45.94, 0.00, -1.68)
+rotation_degrees = Vector3(0, 330, 0)
+kind = "oak"
+variant = 3
+
+[node name="Pine11" type="NatureObject" parent="."]
+position = Vector3(-35.19, 0.00, 45.76)
+rotation_degrees = Vector3(0, 322, 0)
+kind = "pine"
+variant = 1
+
+[node name="Oak26" type="NatureObject" parent="."]
+position = Vector3(-106.38, 0.00, 45.25)
+rotation_degrees = Vector3(0, 192, 0)
+kind = "oak"
+variant = 1
+
+[node name="Oak27" type="NatureObject" parent="."]
+position = Vector3(95.32, 0.00, 31.24)
+rotation_degrees = Vector3(0, 297, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak28" type="NatureObject" parent="."]
+position = Vector3(-49.07, 0.00, -41.21)
+rotation_degrees = Vector3(0, 265, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak29" type="NatureObject" parent="."]
+position = Vector3(86.38, 0.00, 63.87)
+rotation_degrees = Vector3(0, 359, 0)
+kind = "oak"
+variant = 3
+
+[node name="Pine12" type="NatureObject" parent="."]
+position = Vector3(78.12, 0.00, -47.41)
+rotation_degrees = Vector3(0, 149, 0)
+kind = "pine"
+variant = 2
+
+[node name="YoungTree9" type="NatureObject" parent="."]
+position = Vector3(97.97, 0.00, -35.38)
+rotation_degrees = Vector3(0, 313, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="YoungTree10" type="NatureObject" parent="."]
+position = Vector3(-39.70, 0.00, 87.99)
+rotation_degrees = Vector3(0, 300, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Pine13" type="NatureObject" parent="."]
+position = Vector3(-129.50, 0.00, 6.04)
+rotation_degrees = Vector3(0, 290, 0)
+kind = "pine"
+variant = 3
+
+[node name="Oak30" type="NatureObject" parent="."]
+position = Vector3(48.72, 0.00, -70.65)
+rotation_degrees = Vector3(0, 105, 0)
+kind = "oak"
+variant = 1
+
+[node name="Pine14" type="NatureObject" parent="."]
+position = Vector3(82.33, 0.00, 20.70)
+rotation_degrees = Vector3(0, 125, 0)
+kind = "pine"
+variant = 3
+
+[node name="Oak31" type="NatureObject" parent="."]
+position = Vector3(128.83, 0.00, 24.08)
+rotation_degrees = Vector3(0, 29, 0)
+kind = "oak"
+variant = 1
+
+[node name="YoungTree11" type="NatureObject" parent="."]
+position = Vector3(-121.48, 0.00, 38.31)
+rotation_degrees = Vector3(0, 203, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Pine15" type="NatureObject" parent="."]
+position = Vector3(-66.92, 0.00, 61.09)
+rotation_degrees = Vector3(0, 355, 0)
+kind = "pine"
+variant = 2
+
+[node name="Oak32" type="NatureObject" parent="."]
+position = Vector3(62.24, 0.00, 45.27)
+rotation_degrees = Vector3(0, 172, 0)
+kind = "oak"
+variant = 1
+
+[node name="Pine16" type="NatureObject" parent="."]
+position = Vector3(-56.98, 0.00, -53.67)
+rotation_degrees = Vector3(0, 336, 0)
+kind = "pine"
+variant = 2
+
+[node name="Oak33" type="NatureObject" parent="."]
+position = Vector3(-74.97, 0.00, 66.04)
+rotation_degrees = Vector3(0, 264, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak34" type="NatureObject" parent="."]
+position = Vector3(-56.00, 0.00, -67.63)
+rotation_degrees = Vector3(0, 12, 0)
+kind = "oak"
+variant = 1
+
+[node name="YoungTree12" type="NatureObject" parent="."]
+position = Vector3(-94.26, 0.00, 1.29)
+rotation_degrees = Vector3(0, 202, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Oak35" type="NatureObject" parent="."]
+position = Vector3(47.13, 0.00, 51.28)
+rotation_degrees = Vector3(0, 282, 0)
+kind = "oak"
+variant = 3
+
+[node name="YoungTree13" type="NatureObject" parent="."]
+position = Vector3(-25.94, 0.00, 91.71)
+rotation_degrees = Vector3(0, 303, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Oak36" type="NatureObject" parent="."]
+position = Vector3(-78.41, 0.00, 49.74)
+rotation_degrees = Vector3(0, 180, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak37" type="NatureObject" parent="."]
+position = Vector3(-53.44, 0.00, 23.31)
+rotation_degrees = Vector3(0, 130, 0)
+kind = "oak"
+variant = 3
+
+[node name="YoungTree14" type="NatureObject" parent="."]
+position = Vector3(-41.58, 0.00, -51.85)
+rotation_degrees = Vector3(0, 73, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Oak38" type="NatureObject" parent="."]
+position = Vector3(19.21, 0.00, -69.39)
+rotation_degrees = Vector3(0, 32, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak39" type="NatureObject" parent="."]
+position = Vector3(48.34, 0.00, -29.57)
+rotation_degrees = Vector3(0, 5, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak40" type="NatureObject" parent="."]
+position = Vector3(-51.04, 0.00, 101.50)
+rotation_degrees = Vector3(0, 266, 0)
+kind = "oak"
+variant = 3
+
+[node name="Oak41" type="NatureObject" parent="."]
+position = Vector3(-25.33, 0.00, 65.30)
+rotation_degrees = Vector3(0, 293, 0)
+kind = "oak"
+variant = 2
+
+[node name="Oak42" type="NatureObject" parent="."]
+position = Vector3(11.80, 0.00, 102.74)
+rotation_degrees = Vector3(0, 186, 0)
+kind = "oak"
+variant = 1
+
+[node name="YoungTree15" type="NatureObject" parent="."]
+position = Vector3(-129.53, 0.00, 18.08)
+rotation_degrees = Vector3(0, 326, 0)
+kind = "young_tree"
+variant = 1
+
+[node name="Pine17" type="NatureObject" parent="."]
+position = Vector3(-63.92, 0.00, -72.29)
+rotation_degrees = Vector3(0, 337, 0)
+kind = "pine"
+variant = 2
+
+[node name="Oak43" type="NatureObject" parent="."]
+position = Vector3(-39.87, 0.00, -42.13)
+rotation_degrees = Vector3(0, 357, 0)
+kind = "oak"
+variant = 2
+
+[node name="TreeStump1" type="NatureObject" parent="."]
+position = Vector3(-4.80, 0.00, 52.52)
+rotation_degrees = Vector3(0, 146, 0)
+kind = "tree_stump"
+variant = 1
+
+[node name="Rock1" type="NatureObject" parent="."]
+position = Vector3(9.39, 0.00, 36.02)
+rotation_degrees = Vector3(0, 56, 0)
+kind = "rock"
+variant = 2
+
+[node name="Rock2" type="NatureObject" parent="."]
+position = Vector3(5.03, 0.00, 63.50)
+rotation_degrees = Vector3(0, 125, 0)
+kind = "rock"
+variant = 2
+
+[node name="Rock3" type="NatureObject" parent="."]
+position = Vector3(59.57, 0.00, -24.66)
+rotation_degrees = Vector3(0, 222, 0)
+kind = "rock"
+variant = 1
+
+[node name="Rock4" type="NatureObject" parent="."]
+position = Vector3(-43.92, 0.00, 12.96)
+rotation_degrees = Vector3(0, 220, 0)
+kind = "rock"
+variant = 1
+
+[node name="Rock5" type="NatureObject" parent="."]
+position = Vector3(-68.81, 0.00, -13.92)
+rotation_degrees = Vector3(0, 260, 0)
+kind = "rock"
+variant = 1
+
+[node name="Grass1" type="NatureObject" parent="."]
+position = Vector3(-20.87, 0.00, 27.13)
+rotation_degrees = Vector3(0, 26, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass2" type="NatureObject" parent="."]
+position = Vector3(41.50, 0.00, -1.53)
+rotation_degrees = Vector3(0, 259, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass3" type="NatureObject" parent="."]
+position = Vector3(54.65, 0.00, -68.96)
+rotation_degrees = Vector3(0, 128, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass4" type="NatureObject" parent="."]
+position = Vector3(49.08, 0.00, 36.19)
+rotation_degrees = Vector3(0, 148, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass5" type="NatureObject" parent="."]
+position = Vector3(-78.85, 0.00, 4.99)
+rotation_degrees = Vector3(0, 6, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass6" type="NatureObject" parent="."]
+position = Vector3(78.20, 0.00, -22.65)
+rotation_degrees = Vector3(0, 134, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass7" type="NatureObject" parent="."]
+position = Vector3(25.77, 0.00, -20.27)
+rotation_degrees = Vector3(0, 41, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass8" type="NatureObject" parent="."]
+position = Vector3(-12.85, 0.00, 62.41)
+rotation_degrees = Vector3(0, 89, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass9" type="NatureObject" parent="."]
+position = Vector3(58.77, 0.00, 18.57)
+rotation_degrees = Vector3(0, 333, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass10" type="NatureObject" parent="."]
+position = Vector3(89.14, 0.00, -16.17)
+rotation_degrees = Vector3(0, 226, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass11" type="NatureObject" parent="."]
+position = Vector3(-72.52, 0.00, 8.25)
+rotation_degrees = Vector3(0, 317, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass12" type="NatureObject" parent="."]
+position = Vector3(-58.34, 0.00, 33.45)
+rotation_degrees = Vector3(0, 316, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass13" type="NatureObject" parent="."]
+position = Vector3(80.45, 0.00, -6.76)
+rotation_degrees = Vector3(0, 330, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass14" type="NatureObject" parent="."]
+position = Vector3(-94.79, 0.00, -33.66)
+rotation_degrees = Vector3(0, 161, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass15" type="NatureObject" parent="."]
+position = Vector3(-27.37, 0.00, 70.38)
+rotation_degrees = Vector3(0, 127, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass16" type="NatureObject" parent="."]
+position = Vector3(-36.09, 0.00, -59.91)
+rotation_degrees = Vector3(0, 25, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass17" type="NatureObject" parent="."]
+position = Vector3(-85.30, 0.00, -23.08)
+rotation_degrees = Vector3(0, 158, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass18" type="NatureObject" parent="."]
+position = Vector3(-29.55, 0.00, 3.44)
+rotation_degrees = Vector3(0, 227, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass19" type="NatureObject" parent="."]
+position = Vector3(61.36, 0.00, 22.44)
+rotation_degrees = Vector3(0, 66, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass20" type="NatureObject" parent="."]
+position = Vector3(-23.31, 0.00, 38.01)
+rotation_degrees = Vector3(0, 158, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass21" type="NatureObject" parent="."]
+position = Vector3(62.42, 0.00, 9.40)
+rotation_degrees = Vector3(0, 190, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass22" type="NatureObject" parent="."]
+position = Vector3(-73.23, 0.00, -28.69)
+rotation_degrees = Vector3(0, 262, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass23" type="NatureObject" parent="."]
+position = Vector3(-17.33, 0.00, 25.78)
+rotation_degrees = Vector3(0, 314, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass24" type="NatureObject" parent="."]
+position = Vector3(-32.53, 0.00, -11.78)
+rotation_degrees = Vector3(0, 10, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass25" type="NatureObject" parent="."]
+position = Vector3(-48.82, 0.00, -71.20)
+rotation_degrees = Vector3(0, 214, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass26" type="NatureObject" parent="."]
+position = Vector3(-86.12, 0.00, 13.10)
+rotation_degrees = Vector3(0, 300, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass27" type="NatureObject" parent="."]
+position = Vector3(25.13, 0.00, 63.38)
+rotation_degrees = Vector3(0, 76, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass28" type="NatureObject" parent="."]
+position = Vector3(24.74, 0.00, -45.66)
+rotation_degrees = Vector3(0, 31, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass29" type="NatureObject" parent="."]
+position = Vector3(-80.04, 0.00, -2.09)
+rotation_degrees = Vector3(0, 339, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass30" type="NatureObject" parent="."]
+position = Vector3(43.18, 0.00, 39.87)
+rotation_degrees = Vector3(0, 213, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass31" type="NatureObject" parent="."]
+position = Vector3(17.70, 0.00, 77.13)
+rotation_degrees = Vector3(0, 232, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass32" type="NatureObject" parent="."]
+position = Vector3(-24.44, 0.00, 79.54)
+rotation_degrees = Vector3(0, 32, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass33" type="NatureObject" parent="."]
+position = Vector3(64.26, 0.00, -14.08)
+rotation_degrees = Vector3(0, 157, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass34" type="NatureObject" parent="."]
+position = Vector3(100.55, 0.00, -10.39)
+rotation_degrees = Vector3(0, 7, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass35" type="NatureObject" parent="."]
+position = Vector3(-16.58, 0.00, -83.82)
+rotation_degrees = Vector3(0, 15, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass36" type="NatureObject" parent="."]
+position = Vector3(-56.42, 0.00, -44.14)
+rotation_degrees = Vector3(0, 181, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass37" type="NatureObject" parent="."]
+position = Vector3(62.57, 0.00, 58.46)
+rotation_degrees = Vector3(0, 304, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass38" type="NatureObject" parent="."]
+position = Vector3(27.26, 0.00, -65.92)
+rotation_degrees = Vector3(0, 302, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass39" type="NatureObject" parent="."]
+position = Vector3(98.12, 0.00, -11.89)
+rotation_degrees = Vector3(0, 183, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass40" type="NatureObject" parent="."]
+position = Vector3(83.32, 0.00, 47.08)
+rotation_degrees = Vector3(0, 69, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass41" type="NatureObject" parent="."]
+position = Vector3(-51.72, 0.00, -0.02)
+rotation_degrees = Vector3(0, 336, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass42" type="NatureObject" parent="."]
+position = Vector3(-92.72, 0.00, -5.75)
+rotation_degrees = Vector3(0, 309, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass43" type="NatureObject" parent="."]
+position = Vector3(93.44, 0.00, -12.09)
+rotation_degrees = Vector3(0, 58, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass44" type="NatureObject" parent="."]
+position = Vector3(79.17, 0.00, -5.52)
+rotation_degrees = Vector3(0, 319, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass45" type="NatureObject" parent="."]
+position = Vector3(87.66, 0.00, 12.06)
+rotation_degrees = Vector3(0, 127, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass46" type="NatureObject" parent="."]
+position = Vector3(-14.46, 0.00, -68.80)
+rotation_degrees = Vector3(0, 351, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass47" type="NatureObject" parent="."]
+position = Vector3(-20.55, 0.00, -68.52)
+rotation_degrees = Vector3(0, 165, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass48" type="NatureObject" parent="."]
+position = Vector3(4.40, 0.00, -79.89)
+rotation_degrees = Vector3(0, 297, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass49" type="NatureObject" parent="."]
+position = Vector3(89.68, 0.00, -19.38)
+rotation_degrees = Vector3(0, 313, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass50" type="NatureObject" parent="."]
+position = Vector3(28.66, 0.00, -20.22)
+rotation_degrees = Vector3(0, 0, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass51" type="NatureObject" parent="."]
+position = Vector3(-36.41, 0.00, -78.99)
+rotation_degrees = Vector3(0, 306, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass52" type="NatureObject" parent="."]
+position = Vector3(58.25, 0.00, 48.89)
+rotation_degrees = Vector3(0, 319, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass53" type="NatureObject" parent="."]
+position = Vector3(-79.01, 0.00, -24.53)
+rotation_degrees = Vector3(0, 200, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass54" type="NatureObject" parent="."]
+position = Vector3(-85.50, 0.00, 46.22)
+rotation_degrees = Vector3(0, 177, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass55" type="NatureObject" parent="."]
+position = Vector3(-86.46, 0.00, 35.11)
+rotation_degrees = Vector3(0, 217, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass56" type="NatureObject" parent="."]
+position = Vector3(92.96, 0.00, -22.00)
+rotation_degrees = Vector3(0, 289, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass57" type="NatureObject" parent="."]
+position = Vector3(-98.74, 0.00, -0.46)
+rotation_degrees = Vector3(0, 151, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass58" type="NatureObject" parent="."]
+position = Vector3(34.91, 0.00, -41.16)
+rotation_degrees = Vector3(0, 224, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass59" type="NatureObject" parent="."]
+position = Vector3(-28.48, 0.00, 28.01)
+rotation_degrees = Vector3(0, 272, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass60" type="NatureObject" parent="."]
+position = Vector3(43.18, 0.00, -75.41)
+rotation_degrees = Vector3(0, 205, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass61" type="NatureObject" parent="."]
+position = Vector3(-91.86, 0.00, -31.59)
+rotation_degrees = Vector3(0, 239, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass62" type="NatureObject" parent="."]
+position = Vector3(86.41, 0.00, 15.15)
+rotation_degrees = Vector3(0, 131, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass63" type="NatureObject" parent="."]
+position = Vector3(-59.01, 0.00, -38.99)
+rotation_degrees = Vector3(0, 279, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass64" type="NatureObject" parent="."]
+position = Vector3(-4.27, 0.00, -69.44)
+rotation_degrees = Vector3(0, 237, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass65" type="NatureObject" parent="."]
+position = Vector3(-33.62, 0.00, 36.48)
+rotation_degrees = Vector3(0, 316, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass66" type="NatureObject" parent="."]
+position = Vector3(54.81, 0.00, -38.89)
+rotation_degrees = Vector3(0, 145, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass67" type="NatureObject" parent="."]
+position = Vector3(-55.72, 0.00, 54.04)
+rotation_degrees = Vector3(0, 108, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass68" type="NatureObject" parent="."]
+position = Vector3(69.72, 0.00, 62.01)
+rotation_degrees = Vector3(0, 27, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass69" type="NatureObject" parent="."]
+position = Vector3(27.56, 0.00, 58.17)
+rotation_degrees = Vector3(0, 161, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass70" type="NatureObject" parent="."]
+position = Vector3(-21.99, 0.00, 45.78)
+rotation_degrees = Vector3(0, 147, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass71" type="NatureObject" parent="."]
+position = Vector3(93.50, 0.00, 3.96)
+rotation_degrees = Vector3(0, 235, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass72" type="NatureObject" parent="."]
+position = Vector3(-90.82, 0.00, -22.03)
+rotation_degrees = Vector3(0, 171, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass73" type="NatureObject" parent="."]
+position = Vector3(29.36, 0.00, 51.92)
+rotation_degrees = Vector3(0, 288, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass74" type="NatureObject" parent="."]
+position = Vector3(-59.80, 0.00, -1.43)
+rotation_degrees = Vector3(0, 87, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass75" type="NatureObject" parent="."]
+position = Vector3(8.79, 0.00, 47.53)
+rotation_degrees = Vector3(0, 156, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass76" type="NatureObject" parent="."]
+position = Vector3(61.49, 0.00, -53.28)
+rotation_degrees = Vector3(0, 50, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass77" type="NatureObject" parent="."]
+position = Vector3(50.47, 0.00, -57.91)
+rotation_degrees = Vector3(0, 286, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass78" type="NatureObject" parent="."]
+position = Vector3(-74.29, 0.00, 4.58)
+rotation_degrees = Vector3(0, 299, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass79" type="NatureObject" parent="."]
+position = Vector3(69.61, 0.00, 28.49)
+rotation_degrees = Vector3(0, 288, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass80" type="NatureObject" parent="."]
+position = Vector3(65.36, 0.00, -33.21)
+rotation_degrees = Vector3(0, 106, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass81" type="NatureObject" parent="."]
+position = Vector3(-23.93, 0.00, 77.14)
+rotation_degrees = Vector3(0, 175, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass82" type="NatureObject" parent="."]
+position = Vector3(79.09, 0.00, -54.92)
+rotation_degrees = Vector3(0, 10, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass83" type="NatureObject" parent="."]
+position = Vector3(103.46, 0.00, 9.25)
+rotation_degrees = Vector3(0, 198, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass84" type="NatureObject" parent="."]
+position = Vector3(-34.67, 0.00, -24.24)
+rotation_degrees = Vector3(0, 166, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass85" type="NatureObject" parent="."]
+position = Vector3(47.53, 0.00, -20.43)
+rotation_degrees = Vector3(0, 110, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass86" type="NatureObject" parent="."]
+position = Vector3(88.70, 0.00, 0.87)
+rotation_degrees = Vector3(0, 302, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass87" type="NatureObject" parent="."]
+position = Vector3(-3.83, 0.00, 18.77)
+rotation_degrees = Vector3(0, 230, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass88" type="NatureObject" parent="."]
+position = Vector3(-104.28, 0.00, -0.11)
+rotation_degrees = Vector3(0, 318, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass89" type="NatureObject" parent="."]
+position = Vector3(-8.00, 0.00, -57.16)
+rotation_degrees = Vector3(0, 169, 0)
+kind = "grass"
+variant = 1
+
+[node name="Grass90" type="NatureObject" parent="."]
+position = Vector3(-11.62, 0.00, 76.76)
+rotation_degrees = Vector3(0, 124, 0)
+kind = "grass"
+variant = 1

@@ -5,13 +5,13 @@
 	"field_order": ["farming", "woodcutting", "mining", "smithing", "building", "hunting", "faith", "military"],
 	"field_note": "At level 2, this work gives 10% more.",
 	"fields": {
-		"farming": { "name": "Farming", "icon": "harvest", "opens": [["plough", "Plough", "Tool"], ["crop_rotation", "Crop rotation", "Strategy"], ["stable", "Stable", "Building"]] },
-		"woodcutting": { "name": "Woodcutting", "icon": "axe", "opens": [["saw", "Two-man saw", "Tool"], ["steel_axe", "Steel axe", "Tool"]] },
-		"mining": { "name": "Mining", "icon": "mining", "opens": [["pickaxe", "Steel pickaxe", "Tool"], ["wheelbarrow", "Wheelbarrow", "Tool"]] },
-		"smithing": { "name": "Smithing", "icon": "anvil", "opens": [["sword", "Iron sword", "Equipment"], ["leather", "Leather armour", "Equipment"]] },
-		"building": { "name": "Building", "icon": "calipers", "opens": [["wall_tower", "Wall tower", "Building"], ["gate", "Gate", "Building"], ["hammer", "Better hammer", "Tool"]] },
-		"hunting": { "name": "Hunting", "icon": "arrow", "opens": [["arrows", "Sharper arrows", "Equipment"], ["archery_range", "Archery range", "Building"], ["target", "Shoot and step back", "Strategy"]] },
+		"farming": { "name": "Farming", "icon": "harvest", "opens": [["crop_rotation", "Crop rotation", "Strategy"], ["stable", "Stable", "Building"]] },
+		"woodcutting": { "name": "Woodcutting", "icon": "axe", "opens": [["wood", "10% more wood", "Work"]] },
+		"mining": { "name": "Mining", "icon": "mining", "opens": [["stone", "10% more stone", "Work"], ["iron", "10% more iron", "Work"]] },
+		"smithing": { "name": "Smithing", "icon": "anvil", "opens": [["anvil", "Items of level 4", "At a forge of level 2"]] },
+		"building": { "name": "Building", "icon": "calipers", "opens": [["wall_tower", "Wall tower", "Building"], ["gate", "Gate", "Building"]] },
+		"hunting": { "name": "Hunting", "icon": "arrow", "opens": [["archery_range", "Archery range", "Building"], ["target", "Shoot and step back", "Strategy"]] },
 		"faith": { "name": "Faith", "icon": "pray", "opens": [["feast", "Feast day", "Strategy"], ["healing", "Healing", "Skill"]] },
-		"military": { "name": "Military", "icon": "spear", "note": "Battles raise it. Patrols and training are 4 times slower.", "opens": [["spear_wall", "Spear wall", "Strategy"], ["shield", "Round shield", "Equipment"], ["barracks", "Create footmen", "Also general level 2"]] }
+		"military": { "name": "Military", "icon": "spear", "note": "Battles raise it. Patrols and training are 4 times slower.", "opens": [["spear_wall", "Spear wall", "Strategy"], ["barracks", "Create footmen", "Also general level 2"]] }
 	}
 }

@@ -50,9 +50,9 @@
 		"Blacksmith": { "icon": "anvil", "tier": 1, "from": ["Citizen"], "needs": { "smithing": 2 },
 			"own": ["forge"],
 			"learns_at": [3, 4], "learns": [
-				{ "name": "Toolmaker", "effect": "Tools last 25% longer", "does": { "tools": 0.25 } },
+				{ "name": "Toolmaker", "effect": "Makes tools 10% faster", "does": { "tools": 0.1 } },
 				{ "name": "Weaponsmith", "effect": "Weapons hit 10% harder" },
-				{ "name": "Saves iron", "effect": "Uses 20% less iron" },
+				{ "name": "Saves iron", "effect": "Uses 20% less iron", "does": { "saves_iron": 0.2 } },
 				{ "name": "Hot forge", "effect": "Works 20% faster", "does": { "work": 0.2 } }
 			] },
 		"Scholar": { "icon": "scroll", "tier": 1, "from": ["Citizen"], "needs": { "knowledge": 2 },

@@ -46,6 +46,11 @@ Files used:
 - art/textures/ui/session/portraits/technologies/wood_axe_02.png
 - art/textures/ui/session/portraits/technologies/arrow_accuracy.png
 - art/textures/ui/session/portraits/technologies/asclepius_rod.png
+- art/textures/ui/session/portraits/technologies/battle_axe.png
+- art/textures/ui/session/portraits/technologies/sickle_2.png
+- art/textures/ui/session/portraits/technologies/shields_generic_wood.png
+- art/textures/ui/session/portraits/technologies/shields_generic_silver.png
+- art/textures/ui/session/portraits/technologies/grain_bag.png
 - art/textures/ui/session/hud_panels.png
 - art/textures/ui/global/button/button_brown/base/center.png
 - art/textures/ui/global/button/button_brown/base/top_edge.png
@@ -60,7 +65,9 @@ Files used:
 - art/textures/ui/global/button/button_stone_selected_left_trim.png
 - art/textures/ui/global/button/button_stone_selected_right_trim.png
 
-buildings.jpg, view_village.jpg and view_town.jpg show the game's own models, on ground from 0 A.D. (see assets/ground/CREDITS.md).
+The bows in items.jpg are drawn by the same tool.
+
+buildings.jpg, view_camp.jpg, view_village.jpg and view_town.jpg show the game's own models, on ground from 0 A.D. (see assets/ground/CREDITS.md).
 
 # Fonts
 

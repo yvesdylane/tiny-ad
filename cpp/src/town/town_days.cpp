@@ -40,7 +40,6 @@ void Town::pass_time(double seconds) {
 	}
 	const Dictionary faith = Rules::get("religion");
 	religion = MAX(religion - (double)faith["lost_per_day"] * days, 0.0);
-	tools = MAX(tools - MIN(tools, (double)count_people()) / (double)Rules::get("tools")["last_days"] * days / (1 + get_help("tools", "forge")), 0.0);
 
 	int levels = 0;
 	const Array names = fields.keys();
@@ -123,7 +122,7 @@ void Town::learn(Person *person, double days) {
 		if ((person->school_days -= days * (1 + get_help("school", "study"))) <= 0) {
 			person->school_days = 0;
 			tell("Someone is back from school");
-			changed = true;
+			share_items();
 			decide(person);
 		}
 	}
@@ -144,6 +143,9 @@ void Town::learn(Person *person, double days) {
 		if (place->built && place->node->get_kind() == ground) {
 			speed = MAX(speed, (double)Array(Rules::data()["level_speed"])[place->node->get_level() - 1] * (trains ? 1.0 : (double)Rules::get("growing")["near_training_ground"]));
 		}
+	}
+	if (trains && person->held.level > 1) { // a better weapon teaches the skill faster
+		speed *= 1 + (double)Rules::get("item_rules")["skill_faster_per_level"] * (person->held.level - 1);
 	}
 	const bool was_ready = person->ready;
 	String news;
@@ -196,11 +198,14 @@ void Town::raise_field(const String &field, double percent) {
 void Town::send_to_school(Person *person, int days) {
 	person->school_days = days;
 	person->gathering = false;
+	person->keeps_item = false;
+	share_items();
 	decide(person);
 }
 
 void Town::call_back(Person *person) {
 	person->school_days = 0;
+	share_items();
 	decide(person);
 }
 
@@ -310,6 +315,7 @@ void Town::begin_day() {
 		}
 		die(weakest, "Someone died of hunger");
 	}
+	share_items(); // some have grown strong enough for better ones
 	const bool revolt = is_in_revolt();
 	if (revolt) {
 		tell("People revolt! Raise the morale", "revolt");
@@ -330,7 +336,12 @@ void Town::die(Person *person, const String &how) {
 	person->way.clear();
 	person->source = nullptr;
 	person->place = nullptr;
-	hold(person, "food", 0);
+	leave_order(person);
+	add_item(person->held); // the others can use them
+	add_item(person->worn);
+	person->held = person->worn = Item();
+	person->load_amount = 0;
+	show_items(person);
 	person->node->set_animation("death"); // and lies there until the town is opened again
 	losses += (double)Rules::get("morale")["death"] * (1 - religion / 200);
 	const auto here = std::find_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() == person; });
@@ -346,6 +357,12 @@ void Town::tell(const String &text, const String &key) {
 			return;
 		}
 		told[key] = day;
+	}
+	for (Notice &notice : notices) {
+		if (notice.text == text) {
+			notice.seconds_left = 6;
+			return;
+		}
 	}
 	notices.push_back({ text, 6 });
 	if (notices.size() > 3) {

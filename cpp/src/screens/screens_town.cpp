@@ -6,6 +6,8 @@
 #include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 
+#include <algorithm>
+
 using namespace godot;
 
 namespace {
@@ -38,6 +40,11 @@ public:
 		Button *build = ui::button(right, "", Rect2(720, 294, 84, 84), ui::BROWN, [this] { game->open(make_build_screen()); });
 		ui::image(build, ui::icon("hammer"), Rect2(18, 9, 48, 48));
 		ui::text(build, "Build", Rect2(0, 54, 84, 19), 18, ui::TEXT, ui::BOLD, ui::CENTER);
+		if (Place *camp = town->find_camp()) { // the town centre has a button of its own
+			Button *forge = ui::button(right, "", Rect2(628, 294, 84, 84), ui::BROWN, [this, camp] { game->open(make_forge_screen(camp)); });
+			ui::image(forge, ui::icon("anvil"), Rect2(18, 9, 48, 48));
+			ui::text(forge, "Forge", Rect2(0, 54, 84, 19), 18, ui::TEXT, ui::BOLD, ui::CENTER);
+		}
 	}
 
 	void draw_marks(Control *canvas) override {
@@ -96,6 +103,9 @@ public:
 		top_bar();
 		Control *panel = bottom_panel(246);
 		const Dictionary buildings = Rules::get("buildings");
+		if (kind.is_empty()) {
+			kind = has_centre() ? "blacksmith" : "town_centre";
+		}
 		const Dictionary information = buildings[kind];
 		ui::framed(panel, ui::picture(kind), Rect2(52, 154, 96, 96));
 		ui::text(panel, information["name"], Rect2(160, 153, 180, 21), 19, ui::TITLE, ui::HEAD);
@@ -121,7 +131,7 @@ public:
 			ui::text(panel, TABS[i], rect, 17, tab == i ? ui::TITLE : ui::MUTED, ui::BOLD, ui::CENTER);
 			ui::touch(panel, rect, [this, i] {
 				tab = i;
-				kind = i == 0 ? "house" : "barracks";
+				kind = i == 1 ? "barracks" : has_centre() ? "house" : "town_centre";
 				game->refresh();
 			});
 		}
@@ -130,8 +140,8 @@ public:
 		for (int i = 0; i < kinds.size(); i++) {
 			const String name = kinds[i];
 			const Dictionary other = buildings[name];
-			if ((int)other.get("tab", -1) != tab) {
-				continue;
+			if ((int)other.get("tab", -1) != tab || (tab == 0 && !has_centre() != other.has("once"))) {
+				continue; // the town centre comes first, and only once
 			}
 			const float x = 369 + count % 4 * 106.6, y = 202 + count / 4 * 92;
 			const bool locked = !find_lock(other).is_empty();
@@ -146,10 +156,21 @@ public:
 			});
 			count++;
 		}
+		if (tab == 0 && !has_centre()) {
+			ui::paragraph(panel, "A town begins with its town centre. The other buildings open as soon as it stands.", Rect2(496, 212, 280, 70), 17);
+		}
 	}
 
 private:
+	/// Also while it is a building site.
+	bool has_centre() const {
+		return std::any_of(game->town->places.begin(), game->town->places.end(), [](const std::unique_ptr<Place> &place) { return place->node->get_kind() == "town_centre"; });
+	}
+
 	String find_lock(const Dictionary &information) const {
+		if (!information.has("once") && !game->town->has_building("town_centre")) {
+			return "Needs a town centre";
+		}
 		if (information.has("needs")) {
 			const Array needs = information["needs"];
 			if (game->town->get_field_level(needs[0]) < (int)needs[1]) {
@@ -159,7 +180,7 @@ private:
 		return "";
 	}
 
-	String kind = "blacksmith";
+	String kind;
 	int tab = 0;
 };
 
@@ -326,6 +347,9 @@ public:
 				people.resize(MOST);
 			}
 			chosen.assign(people.size(), !nobody_idle);
+			if (task == "forge" && !nobody_idle && !only) { // one smith is enough to begin with
+				std::fill(chosen.begin() + 1, chosen.end(), false);
+			}
 		}
 		top_bar();
 		Control *panel = bottom_panel(218);
@@ -358,7 +382,10 @@ public:
 		const Dictionary work = tasks[task];
 		const String lock = find_lock(work);
 		String warning;
-		const String fit = lock.is_empty() ? describe_fit(work["activity"], warning) : String();
+		String fit = lock.is_empty() ? describe_fit(work["activity"], warning) : String();
+		if (lock.is_empty() && warning.is_empty() && work.has("items") && !game->town->has_item_for(task)) {
+			warning = vformat("There is no free %s. Bare hands are very slow", get_item_name(work));
+		}
 		ui::text(panel, !lock.is_empty() ? lock : !warning.is_empty() ? warning : !fit.is_empty() ? fit : String(work["hint"]), Rect2(286, 181, 330, 16), 16,
 				warning.is_empty() ? ui::MUTED : ui::BAD, warning.is_empty() ? ui::BODY : ui::BOLD);
 		// The last field goes to the weapons, and back.
@@ -425,7 +452,16 @@ private:
 	}
 
 	String find_lock(const Dictionary &work) const {
-		return work.has("needs") && !game->town->has_building(work["needs"]) ? String(work["locked"]) : String();
+		if (work.has("needs") && !game->town->has_building(work["needs"])) {
+			return work["locked"];
+		}
+		const String activity = work["activity"];
+		const bool trains = Dictionary(Rules::get("activities")[activity]).get("training", false);
+		return !trains || !work.has("items") || game->town->has_item_for("train_" + activity) ? String() : vformat("Needs %s. Order one at the forge", Person::with_article(get_item_name(work)));
+	}
+
+	static String get_item_name(const Dictionary &work) {
+		return String(Dictionary(Rules::get("items")[Dictionary(work["items"]).keys().back()])["name"]).to_lower();
 	}
 
 	/// How an activity suits those who are chosen. Opposite training gives a warning.
@@ -438,6 +474,18 @@ private:
 				warning = "Opposite to " + Person::with_article(mine.name) + ": costs " + String(stat[1]).to_lower();
 				return "";
 			}
+		}
+		int weak = 0;
+		String missing;
+		for (const Person *person : list) {
+			if (const String one = Town::find_weakness(person, task); !one.is_empty()) {
+				missing = one;
+				weak++;
+			}
+		}
+		if (weak > 0) {
+			warning = list.size() == 1 ? "Too weak for this weapon: " + missing.to_lower() : vformat("%d of them can't use the weapon yet", weak);
+			return "";
 		}
 		if (list.size() != 1 || list[0]->title == "Citizen") {
 			return "";

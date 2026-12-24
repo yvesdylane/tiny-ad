@@ -3,14 +3,15 @@
 
 Usage: python3 tools/build_ui_art.py /path/to/0ad/public      (from the project folder)
 
-Writes assets/ui (icons, panel, buttons), assets/ground, and the CREDITS.md of both.
-Needs Python with Pillow. assets/ui/buildings.jpg and the two views are not made here.
+Writes assets/ui (icons, items, panel, buttons), assets/ground, and the CREDITS.md of both.
+Needs Python with Pillow. assets/ui/buildings.jpg and the three views are not made here.
 """
 import json
+import math
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 SOURCE = Path(sys.argv[1]) / "art/textures"
 CELL, COLUMNS = 128, 8
@@ -30,6 +31,12 @@ ICONS |= {name: "portraits/technologies/" + file for name, file in {
     "crop_rotation": "crop_rotation", "saw": "wood_saw_two_man", "spear_wall": "sarissas", "target": "archery_tradition",
     "mining": "mining_metal", "wheelbarrow": "wheelbarrow_empty", "leather": "armor_leather", "steel_axe": "wood_axe_02",
     "arrows": "arrow_accuracy", "healing": "asclepius_rod"}.items()}
+ITEMS = {  # the pictures of low, medium and high items. The game's list is ITEM_ORDER in ui_kit.cpp.
+    "axe": ["wood_axe", "wood_axe", "battle_axe"], "hammer": ["repair"] * 3, "pickaxe": ["mining_pickax"] * 3,
+    "farm_tool": ["sickle_2", "sickle_2", "plow"], "lance": ["spear"] * 3, "sword": ["sword"] * 3,
+    "bow": [((120, 78, 40), (150, 150, 150), 13), ((140, 74, 34), (190, 196, 200), 17), ((92, 44, 28), (230, 236, 240), 22)],
+    "shield": ["shields_generic_wood", "shields_generic_bronze", "shields_generic_silver"],
+    "bag": ["gather_basket_empty", "grain_bag", "wheelbarrow_empty"]}
 GROUND = {"grass": "aegean_anatolia/grass_01", "grass_green": "aegean_anatolia/grass_03", "dirt": "aegean_anatolia/dirt_01"}
 
 used = []
@@ -48,6 +55,57 @@ def icons():
         sheet.paste(load("ui/session/" + file).resize((CELL, CELL), Image.LANCZOS), (i % COLUMNS * CELL, i // COLUMNS * CELL))
     sheet.save("assets/ui/icons.png")
     Path("assets/ui/icons.json").write_text(json.dumps({name: i for i, name in enumerate(ICONS)}, indent="\t") + "\n")
+
+
+def on_dark(image, shadow):
+    """A cut-out picture on the same dark ground as 0 A.D.'s portraits."""
+    ground = Image.new("RGBA", (CELL, CELL))
+    for y in range(CELL):
+        for x in range(CELL):
+            d = min(math.hypot(x - 64, y - 60) / 90, 1)
+            ground.putpixel((x, y), tuple(int(a * (1 - d) + b * d) for a, b in zip((66, 78, 82), (14, 20, 24))) + (255,))
+    dark = Image.new("RGBA", (CELL, CELL))
+    dark.paste((0, 0, 0, 170), shadow, image.split()[3])
+    ground.alpha_composite(dark.filter(ImageFilter.GaussianBlur(3)))
+    ground.alpha_composite(image)
+    return ground
+
+
+def bow(wood, tip, wide):
+    """0 A.D. has no picture of a bow alone, so this one is drawn."""
+    image = Image.new("RGBA", (512, 512))
+    draw = ImageDraw.Draw(image)
+    points = [(170 + 190 * math.sin(math.pi * t / 60) ** .8 - (26 * math.cos(math.pi * t / 30) if wide > 20 else 0), 60 + t / 60 * 392)
+              for t in range(61)]
+    light = tuple(min(255, c + 60) for c in wood)
+    for color, size, aside in ((wood, 1, 0), (light, .3, .3)):
+        for t, (x, y) in enumerate(points):
+            r = wide * size * (.45 + .55 * math.sin(math.pi * t / 60))
+            draw.ellipse((x - r + wide * aside, y - r, x + r + wide * aside, y + r), fill=color)
+    draw.line([points[0], (110, 256), points[-1]], fill=(226, 216, 190), width=6)
+    draw.rectangle((346, 226, 384, 286), fill=(92, 52, 28))
+    draw.line((110, 256, 440, 256), fill=(196, 150, 88), width=11)
+    draw.polygon([(436, 232), (496, 256), (436, 280), (450, 256)], fill=tip)
+    for s in (-1, 1):
+        draw.polygon([(112, 256), (96, 256 + s * 26), (150, 256 + s * 26), (172, 256)], fill=(150, 70, 60))
+    small = image.rotate(38, center=(256, 256), resample=Image.BICUBIC).resize((118, 118), Image.LANCZOS)
+    image = Image.new("RGBA", (CELL, CELL))
+    image.paste(small, (5, 5))
+    return on_dark(image, (3, 4))
+
+
+def items():
+    sheet = Image.new("RGB", (3 * CELL, len(ITEMS) * CELL))
+    for row, pictures in enumerate(ITEMS.values()):
+        for column, picture in enumerate(pictures):
+            if isinstance(picture, tuple):
+                image = bow(*picture)
+            elif picture == "repair":
+                image = on_dark(load("ui/session/icons/repair").resize((CELL, CELL), Image.LANCZOS), (3, 4))
+            else:
+                image = load("ui/session/portraits/technologies/" + picture).resize((CELL, CELL), Image.LANCZOS)
+            sheet.paste(image.convert("RGB"), (column * CELL, row * CELL))
+    sheet.save("assets/ui/items.jpg", quality=90)
 
 
 def panel():
@@ -102,11 +160,14 @@ Files used:
 
 
 icons()
+items()
 panel()
 brown_button()
 gold_button()
 credits("assets/ui", "Interface pictures", """
-buildings.jpg, view_village.jpg and view_town.jpg show the game's own models, on ground from 0 A.D. (see assets/ground/CREDITS.md).
+The bows in items.jpg are drawn by the same tool.
+
+buildings.jpg, view_camp.jpg, view_village.jpg and view_town.jpg show the game's own models, on ground from 0 A.D. (see assets/ground/CREDITS.md).
 
 # Fonts
 

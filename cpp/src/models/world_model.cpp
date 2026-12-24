@@ -12,15 +12,17 @@ using namespace godot;
 
 namespace {
 
-Ref<ShaderMaterial> materials[2]; // structures, foliage
+enum Kind { STRUCTURES, FOLIAGE, ITEMS, KIND_COUNT };
+Ref<ShaderMaterial> materials[KIND_COUNT];
 
-Ref<ShaderMaterial> get_material(bool foliage) {
-	Ref<ShaderMaterial> &material = materials[foliage];
+Ref<ShaderMaterial> get_material(Kind kind) {
+	Ref<ShaderMaterial> &material = materials[kind];
 	if (material.is_null()) {
-		const String name = foliage ? "foliage" : "structures";
+		static const char *NAMES[] = { "structures", "foliage", "items" };
+		const String name = NAMES[kind];
 		ResourceLoader *loader = ResourceLoader::get_singleton();
 		Ref<Shader> shader = loader->load("res://shaders/" + name + ".gdshader");
-		Ref<Texture2D> texture = loader->load("res://assets/world/" + name + ".png");
+		Ref<Texture2D> texture = loader->load(String("res://assets/world/") + NAMES[kind == ITEMS ? STRUCTURES : kind] + ".png");
 		ERR_FAIL_COND_V(shader.is_null() || texture.is_null(), material);
 		material.instantiate();
 		material->set_shader(shader);
@@ -57,7 +59,7 @@ const LocalVector<Ref<Mesh>> &WorldModel::get_meshes() const {
 			const Ref<Mesh> mesh = Object::cast_to<MeshInstance3D>(nodes[i])->get_mesh();
 			for (int surface = 0; surface < mesh->get_surface_count(); surface++) {
 				const Ref<Material> original = mesh->surface_get_material(surface);
-				mesh->surface_set_material(surface, get_material(original.is_valid() && original->get_name() == "foliage"));
+				mesh->surface_set_material(surface, get_material(original.is_valid() && original->get_name() == "foliage" ? FOLIAGE : get_folder() == "items" ? ITEMS : STRUCTURES));
 			}
 			meshes.push_back(mesh);
 		}
@@ -121,7 +123,7 @@ void Building::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_level_count"), &Building::get_level_count);
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM,
 						 "town_centre,house,farm,field,storehouse,woodcutter,blacksmith,barracks,archery_range,stable,"
-						 "temple,school,watchtower,wall,wall_tower,gate"),
+						 "temple,school,watchtower,wall,wall_tower,gate,camp"),
 			"set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "level", PROPERTY_HINT_RANGE, "1,3,1,or_greater"), "set_level", "get_level");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "team_color"), "set_team_color", "get_team_color");
@@ -135,4 +137,13 @@ void NatureObject::_bind_methods() {
 						 "oak,pine,olive,young_tree,berry_bush,rock,stone_deposit,iron_deposit,tree_stump,grass"),
 			"set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "variant", PROPERTY_HINT_RANGE, "1,3,1,or_greater"), "set_variant", "get_variant");
+}
+
+void ItemModel::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_level", "value"), &ItemModel::set_level);
+	ClassDB::bind_method(D_METHOD("get_level"), &ItemModel::get_level);
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM,
+						 "axe,hammer,pickaxe,farm_tool,lance,sword,bow,shield,small_spear,bag"),
+			"set_kind", "get_kind");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "level", PROPERTY_HINT_RANGE, "1,6,1"), "set_level", "get_level");
 }

@@ -24,6 +24,7 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 	GDREGISTER_ABSTRACT_CLASS(WorldModel);
 	GDREGISTER_CLASS(Building);
 	GDREGISTER_CLASS(NatureObject);
+	GDREGISTER_CLASS(ItemModel);
 	GDREGISTER_INTERNAL_CLASS(Town);
 	GDREGISTER_INTERNAL_CLASS(TownCamera);
 	GDREGISTER_CLASS(Game);

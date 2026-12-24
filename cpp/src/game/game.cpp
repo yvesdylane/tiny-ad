@@ -108,14 +108,14 @@ void Game::show_town(Town *value) {
 	}
 }
 
-void Game::play_story(bool from_the_start) {
+void Game::play_story(const String &new_start) {
 	back_to_start();
-	if (from_the_start) {
+	if (!new_start.is_empty()) {
 		erase_story();
 	}
 	if (!story) {
 		story = memnew(Town);
-		story->begin("village", saved_story);
+		story->begin(new_start.is_empty() ? (String)saved_story.get("start", "village") : new_start, saved_story);
 	}
 	show_town(story);
 	save_story();

@@ -1,7 +1,23 @@
 {
 	"about": "Where a story or a battle begins: the scene, the stock, the levels and the people.",
+	"start_order": ["people", "village", "town"],
 	"starts": {
+		"people": {
+			"name": "Only people", "about": "Five people, a camp fire and very little else. Make the first tools at the fire, gather wood and stone, and build a town centre.",
+			"scene": "res://scenes/starts/village_0.tscn", "picture": "res://assets/ui/view_camp.jpg", "map_size": 200, "view": [0, -16, 88],
+			"food": 60, "wood": 10, "stone": 10, "iron": 0, "day": 1,
+			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
+			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
+			"people_list": [
+				{ "task": "idle", "stats": [5, 5, 4, 6], "skills": {}, "traits": "patient" },
+				{ "task": "idle", "stats": [4, 6, 7, 3], "skills": {}, "traits": "quick feet" },
+				{ "task": "idle", "stats": [6, 5, 5, 4], "skills": {}, "traits": "careful, early riser" },
+				{ "task": "idle", "stats": [4, 8, 5, 3], "skills": {}, "traits": "strong arms, early riser" },
+				{ "task": "idle", "stats": [3, 4, 6, 7], "skills": {}, "traits": "calm" }
+			]
+		},
 		"village": {
+			"name": "Small village", "about": "Five people, a town centre, a few small buildings and some food. Order the first tools at the town centre.",
 			"scene": "res://scenes/starts/village_1.tscn", "picture": "res://assets/ui/view_village.jpg", "map_size": 200, "view": [0, -7, 90],
 			"food": 120, "wood": 90, "stone": 40, "iron": 10, "room": 6, "day": 1,
 			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
@@ -15,6 +31,7 @@
 			]
 		},
 		"town": {
+			"name": "Full town", "about": "A walled town with every building. Workers have their tools, and soldiers a weapon or a shield.", "item_level": 3,
 			"scene": "res://scenes/starts/village_3.tscn", "picture": "res://assets/ui/view_town.jpg", "map_size": 330, "view": [0, 0, 185],
 			"food": 2400, "wood": 1850, "stone": 1200, "iron": 640, "room": 110, "day": 140,
 			"morale_parts": { "food": 12, "battles": 10, "losses": -4 }, "religion": 50,

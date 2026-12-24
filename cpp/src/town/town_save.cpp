@@ -16,7 +16,9 @@ Dictionary Town::save() const {
 	saved["ration"] = ration;
 	saved["extra_meal_given"] = extra_meal_given;
 	saved["automatic_rations"] = Array::make(automatic_rations[0], automatic_rations[1], automatic_rations[2]);
-	saved["tools"] = tools;
+	saved["start"] = start_name;
+	saved["items"] = items.duplicate(true);
+	saved["orders"] = save_orders();
 	saved["religion"] = religion;
 	saved["food_part"] = food_part;
 	saved["losses"] = losses;
@@ -51,6 +53,9 @@ Dictionary Town::save() const {
 		entry["traits"] = person->traits;
 		entry["school_days"] = person->school_days;
 		entry["refusing"] = person->refusing;
+		entry["held"] = person->held.save();
+		entry["worn"] = person->worn.save();
+		entry["keeps_item"] = person->keeps_item;
 		entry["load"] = person->load;
 		entry["load_amount"] = person->load_amount;
 		list.push_back(entry);
@@ -99,7 +104,6 @@ void Town::restore(const Dictionary &saved) {
 	for (int i = 0; i < automatic.size() && i < 3; i++) {
 		automatic_rations[i] = automatic[i];
 	}
-	tools = saved.get("tools", 0);
 	religion = saved.get("religion", 0);
 	food_part = saved.get("food_part", 0);
 	losses = saved.get("losses", 0);
@@ -162,12 +166,16 @@ void Town::restore(const Dictionary &saved) {
 		} else { // from before the class system
 			person->guess_level();
 		}
+		person->held = Item::load(entry.get("held", Array()));
+		person->worn = Item::load(entry.get("worn", Array()));
+		person->keeps_item = entry.get("keeps_item", false);
 		hold(person, entry["load"], entry["load_amount"]);
 	}
 
 	for (const std::unique_ptr<Person> &person : people) {
 		update_ready(person.get());
 	}
+	restore_items(saved);
 
 	const Array recruiting = saved.get("recruit", Array());
 	if (recruiting.size() == 3 && (int)recruiting[2] < (int)places.size()) {

@@ -9,7 +9,7 @@ namespace {
 class PlaceInfoScreen : public Screen {
 public:
 	explicit PlaceInfoScreen(Place *place) :
-			place(place), seen(MIN(place->node->get_level() + 1, 3)) {}
+			place(place), seen(MIN(place->node->get_level() + 1, (int)Array(Rules::get_building(place->node->get_kind())["levels"]).size())) {}
 
 	void build() override {
 		if (place->gone) {
@@ -36,8 +36,8 @@ public:
 			if (place->needs_builders()) {
 				return builders == 0 ? String("Nobody builds. Send someone.") : itos(builders) + (builders == 1 ? " builder" : " builders") + " in the town.";
 			}
-			if (kind == "blacksmith") {
-				return itos(Math::ceil(town->tools)) + " tools for " + itos(town->count_people()) + " people. Tools make work faster.";
+			if (const Dictionary forge = town->get_forge(place); kind == "blacksmith" && !forge.is_empty()) {
+				return vformat("%d of %d smiths at work. Makes items up to level %d.", town->count_smiths(place), forge["people"], forge["level"]);
 			}
 			if (kind == "temple") {
 				return "Religion is at " + itos(town->religion) + "%. Priests raise it.";
@@ -51,11 +51,17 @@ public:
 		if (place->needs_builders()) {
 			ui::button(panel, "Send builders", Rect2(52, 324, 156, 46), town->count_working("build") == 0 ? ui::GOLDEN : ui::BROWN, [this] { game->open(make_idle_screen(nullptr, "build")); });
 		} else if (kind == "town_centre") {
-			ui::button(panel, town->recruit ? "On the way" : "Recruit", Rect2(52, 324, 156, 46), ui::BROWN, [this] { game->open(make_recruit_screen(place)); });
+			ui::button(panel, "Recruit", Rect2(52, 324, 80, 46), ui::BROWN, [this] { game->open(make_recruit_screen(place)); }, 16);
+			ui::button(panel, "Forge", Rect2(138, 324, 72, 46), ui::BROWN, [this] { game->open(make_forge_screen(place)); }, 16);
+		} else if (!town->get_forge(place).is_empty()) {
+			ui::button(panel, "Forge", Rect2(52, 324, 156, 46), ui::GOLDEN, [this] { game->open(make_forge_screen(place)); }, 18, "anvil");
 		} else if (kind == "school") {
 			ui::button(panel, "Learning", Rect2(52, 324, 156, 46), ui::BROWN, [this] { game->open(make_technology_screen()); });
 		}
 
+		if (levels.size() < 2) {
+			return; // it can't be upgraded
+		}
 		ui::divider(panel, 222, 220, 150);
 		for (int level = 1; level <= 3; level++) {
 			const float x = 238 + (level - 1) * 113;

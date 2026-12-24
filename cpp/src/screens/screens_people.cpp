@@ -36,7 +36,14 @@ public:
 		ui::text(panel, "Level " + itos(person->level), Rect2(136, 250, 60, 15), 15, ui::TITLE);
 		keep(ui::live_meter(panel, Rect2(192, 253, 32, 9), [this] { return (float)person->get_level_percent(); }));
 		ui::button(panel, "Change task", Rect2(52, 276, 170, 44), ui::BROWN, [this] { game->open(make_idle_screen(person)); }, 17);
-		ui::button(panel, "Send to school", Rect2(52, 326, 170, 44), ui::BROWN, [this] { game->open(make_school_days_screen(person)); }, 17);
+		ui::button(panel, "School", Rect2(52, 326, 82, 44), ui::BROWN, [this] { game->open(make_school_days_screen(person)); }, 17);
+		Button *items = ui::button(panel, "", Rect2(140, 326, 82, 44), ui::BROWN, [this] { game->open(make_items_screen(person)); });
+		if (person->held.is_empty()) {
+			ui::text(items, "Items", Rect2(0, 0, 82, 44), 17, ui::TEXT, ui::BOLD, ui::CENTER);
+		} else {
+			ui::framed(items, ui::item_picture(person->held.kind, person->held.level), Rect2(9, 6, 32, 32));
+			ui::text(items, itos(person->held.level), Rect2(43, 0, 34, 44), 18, ui::TITLE, ui::HEAVY, ui::CENTER);
+		}
 
 		ui::divider(panel, 234, 186, 184);
 		const Array stats = data["stats"];

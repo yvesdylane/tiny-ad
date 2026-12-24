@@ -1,10 +1,11 @@
-"""Build every building, defence and natural object of the game world.
+"""Build every building, defence, natural object and item of the game world.
 
 Usage: blender -b --factory-startup --python-exit-code 1 -P tools/build_world.py -- assets/world [NAME ...]
 
 Writes one .glb per building type with a mesh per upgrade level (level_1,
-level_2, ...), and one per plant or rock type with a mesh per variant. To add
-a level, append a function to its list in BUILDINGS; the game counts them.
+level_2, ...), one per plant or rock type with a mesh per variant, and one per
+item with a mesh for each of its six levels. To add a level to a building,
+append a function to its list in BUILDINGS; the game counts them.
 """
 import math
 import sys
@@ -16,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from world_kit import UP, WHITE, Model, export
 from world_parts import *
 
-BUILDINGS, NATURE = {}, {}
+BUILDINGS, NATURE, ITEMS = {}, {}, {}
 
 
 def building(function):
@@ -28,6 +29,28 @@ def building(function):
 def nature(function):
     NATURE.setdefault(function.__name__.rsplit("_", 1)[0], []).append(function)
     return function
+
+
+def item(function):
+    """Collect functions that draw an item at the level they are given, from 1 to 6."""
+    ITEMS[function.__name__] = [lambda m, level=level: function(m, level) for level in range(1, 7)]
+    return function
+
+
+# --- Camp: where people live before there is a town centre. Plot 7 x 7 m -----------
+
+@building
+def camp_1(m):
+    fire(m, 0, 0.9, 0.62)
+    log_seat(m, -1.45, 1.1, 1.4, 80)
+    log_seat(m, 1.45, 1.1, 1.4, -80)
+    tent(m, -1.75, -1.7, 1.9, 2.4, 1.65, 22)
+    tent(m, 1.75, -1.7, 1.9, 2.4, 1.65, -22, team=False)
+    log_pile(m, 2.75, 0.5, 1.2, 2, 0.12, 90)
+    crate(m, -2.75, 0.35, s=0.55, turn=12)
+    sack(m, -2.7, 1.1)
+    m.tube((0.75, 0, 2.1), (0.75, 0.42, 2.1), 0.22, 0.2, 7, "bark", caps="b")  # a block to hammer on
+    m.box(0.75, 0.42, 2.1, 0.24, 0.12, 0.2, "rock", taper=0.02)
 
 
 # --- Town centre: a chief's hut, a timber hall, a stone town hall. Plot 14 x 14 m -----------
@@ -1623,12 +1646,184 @@ def iron_deposit_2(m):
         rock(m, x, z, r, mat="ore", squash=q, sides=6, rings=3, tint=(1.15, 1.05, 1.0))
 
 
+# --- Items: stone at levels 1 and 2, iron at 3 and 4, steel at 5 and 6 -----------------------
+# The hand is at the origin, the shaft goes up and the edge looks to the front. All a bit big, to be seen from far.
+
+WOODS = [(1, 0.9, 0.78), (0.95, 0.84, 0.7), (0.85, 0.7, 0.55), (0.78, 0.62, 0.48), (0.62, 0.46, 0.36), (0.5, 0.36, 0.3)]
+METALS = [None, None, (0.42, 0.43, 0.46), (0.5, 0.52, 0.56), (0.72, 0.76, 0.82), (0.84, 0.88, 0.95)]
+
+
+def head_of(level):
+    """The material and tint of the part that hits."""
+    return dict(mat="rock", tint=(0.86, 0.86, 0.84)) if level < 3 else dict(mat="cloth", tint=METALS[level - 1])  # the only smooth strip
+
+
+def shaft(m, low, high, level, r=0.036):
+    m.tube((0, low, 0), (0, high, 0), r, r * 0.9, 6, "timber", caps="ab", tint=WOODS[level - 1])
+
+
+def binding(m, y, h=0.12, r=0.055):
+    m.tube((0, y, 0), (0, y + h, 0), r, r, 6, "cloth", tint=(0.6, 0.45, 0.32))
+
+
+def blade(m, outline, thick, mat, tint):
+    """A flat shape in the y-z plane with a sharp rim. outline is (z, y) around the middle of its mass."""
+    middle = (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
+    for a, b in zip(outline, outline[1:] + outline[:1]):
+        for side in (-1, 1):
+            face = [(side * thick / 2, middle[1], middle[0]), (0, a[1], a[0]), (0, b[1], b[0])]
+            way = np.cross(np.subtract(face[1], face[0]), np.subtract(face[2], face[0]))
+            m.poly(face if way[0] * side > 0 else face[::-1], mat, (0, 0, 1), tint)
+
+
+@item
+def axe(m, level):
+    head = head_of(level)
+    big = 1 + 0.07 * level
+    top = 0.62 + 0.05 * level
+    shaft(m, -0.3 - 0.03 * level, top + 0.12, level)
+    if level < 3:
+        m.box(0, top - 0.09, 0.08, 0.1, 0.2, 0.34 * big, skip="", taper=0.03, **head)
+        binding(m, top - 0.05)
+        return
+    sides = (1, -1) if level > 4 else (1,)
+    for s in sides:
+        edge = [(0.03, top - 0.07), (0.2 * big, top - 0.2 * big), (0.3 * big, top), (0.2 * big, top + 0.2 * big), (0.03, top + 0.07)]
+        blade(m, [(z * s, y) for z, y in edge], 0.09, **head)
+    m.box(0, top - 0.09, 0, 0.1, 0.18, 0.12, skip="", **head)
+    if level == 6:
+        m.tube((0, top + 0.1, 0), (0, top + 0.3, 0), 0.05, 0, 5, "gold")
+
+
+@item
+def hammer(m, level):
+    top = 0.55 + 0.03 * level
+    shaft(m, -0.25, top, level)
+    size = 0.15 + 0.014 * level
+    m.box(0, top - 0.06, 0, size, size, 0.36 + 0.03 * level, skip="", taper=0.015, **head_of(level))
+    if level < 3:
+        binding(m, top - 0.12)
+    if level == 6:
+        for s in (-1, 1):
+            m.box(0, top - 0.07, s * 0.17, size + 0.02, size + 0.02, 0.05, "gold", skip="")
+
+
+@item
+def pickaxe(m, level):
+    top = 0.66 + 0.03 * level
+    long = 0.36 + 0.03 * level
+    head = head_of(level)
+    shaft(m, -0.3, top + 0.08, level)
+    for s in (-1, 1):
+        if s < 0 and level < 3:
+            continue
+        m.tube((0, top, 0), (0, top - 0.03, s * long * 0.55), 0.07, 0.06, 5, head["mat"], tint=head["tint"])
+        m.tube((0, top - 0.03, s * long * 0.55), (0, top - 0.17, s * long), 0.06, 0, 5, head["mat"], tint=head["tint"])
+    if level < 3:
+        binding(m, top - 0.06)
+
+
+@item
+def farm_tool(m, level):
+    head = head_of(level)
+    if level < 5:  # a sickle
+        shaft(m, -0.14, 0.16, level, 0.042)
+        big = 0.9 + 0.12 * level
+        points = [(big * z, 0.16 + big * y) for z, y in ((0, 0), (0.17, 0.1), (0.27, 0.27), (0.24, 0.45), (0.1, 0.56))]
+        for (z0, y0), (z1, y1), r0, r1 in zip(points, points[1:], (0.035, 0.05, 0.05, 0.035), (0.05, 0.05, 0.035, 0.0)):
+            m.tube((0, y0, z0), (0, y1, z1), r0, r1, 4, head["mat"], tint=head["tint"])
+        return
+    # The plough is shown as its share on a pole, because the animation swings it.
+    top = 0.95
+    shaft(m, -0.35, top, level)
+    blade(m, [(0, top + 0.04), (0.28, top), (0.5, top - 0.34), (0.2, top - 0.2), (0, top - 0.14)], 0.12, **head)
+    m.box(0, top - 0.14, 0, 0.12, 0.2, 0.12, "gold" if level == 6 else "iron", skip="")
+
+
+@item
+def lance(m, level):
+    long = 1.15 + 0.07 * level
+    shaft(m, -0.85, long, level, 0.032)
+    head = head_of(level)
+    size = 0.2 + 0.025 * level
+    blade(m, [(0, long - 0.02), (0.075, long + size * 0.4), (0, long + size * 1.5), (-0.075, long + size * 0.4)], 0.09, **head)
+    if level < 3:
+        binding(m, long - 0.1, 0.12, 0.045)
+    else:
+        m.tube((0, long - 0.1, 0), (0, long + 0.06, 0), 0.045, 0.03, 6, "iron")
+    if level > 4:
+        m.tube((0, long - 0.3, 0), (0, long - 0.14, 0), 0.05, 0.06, 6, "cloth", team=True)
+
+
+@item
+def sword(m, level):
+    head = dict(mat="timber", tint=(1, 0.88, 0.7)) if level < 3 else head_of(level)
+    long = 0.75 + 0.07 * level
+    m.tube((0, -0.13, 0), (0, 0.12, 0), 0.036, 0.036, 6, "cloth", caps="ab", tint=(0.42, 0.28, 0.2))
+    trim = "timber" if level < 3 else "gold" if level > 4 else "iron"
+    m.box(0, 0.12, 0, 0.08, 0.055, 0.3, trim, skip="")
+    m.tube((0, -0.2, 0), (0, -0.12, 0), 0.05, 0.05, 6, trim, caps="ab")
+    blade(m, [(-0.06, 0.17), (0.06, 0.17), (0.05, long - 0.14), (0, long), (-0.05, long - 0.14)], 0.05, **head)
+
+
+@item
+def bow(m, level):
+    long = 0.5 + 0.05 * level
+    curve = [(0.2 * (1 - (k / 4) ** 2) - 0.2 + (0.07 if abs(k) == 4 and level > 3 else 0), long * k / 4) for k in range(-4, 5)]
+    for (z0, y0), (z1, y1) in zip(curve, curve[1:]):
+        thick = [0.045 * (1.15 - abs(y) / long * 0.75) for y in (y0, y1)]
+        m.tube((0, y0, z0), (0, y1, z1), *thick, 5, "timber", tint=WOODS[level - 1])
+    m.tube((0, -0.09, 0), (0, 0.09, 0), 0.056, 0.056, 6, "cloth", tint=(0.45, 0.28, 0.2), team=level > 4)
+    m.beam((0, -long, curve[0][0]), (0, long, curve[0][0]), 0.012, mat="cloth", tint=CREAM, ends=False)
+    if level > 4:
+        for s in (-1, 1):
+            m.tube((0, s * long * 0.94, curve[0][0]), (0, s * (long + 0.06), curve[0][0] + 0.05), 0.03, 0.01, 5, "gold")
+
+
+@item
+def shield(m, level):
+    """For the left hand. It looks away to the left, like the arm that carries it."""
+    r = 0.36 + 0.03 * level
+    rim = "timber" if level < 3 else "gold" if level == 6 else "iron"
+    face = dict(mat="planks", tint=WOODS[level - 1]) if level < 4 else dict(mat="cloth", tint=METALS[level - 1])
+    with m.at(0.1, 0, 0, turn=90):
+        m.disc((0, 0, -0.02), (0, 0, -1), r, 12, "planks", OLD)
+        m.tube((0, 0, -0.02), (0, 0, 0.04), r, r, 12, rim, tint=PALE)
+        m.tube((0, 0, 0.04), (0, 0, 0.07), r, r * 0.86, 12, rim, tint=PALE)
+        m.tube((0, 0, 0.07), (0, 0, 0.1), r * 0.86, r * 0.5, 12, "cloth" if level > 2 else face["mat"], tint=WHITE if level > 2 else face["tint"], team=level > 2)
+        m.disc((0, 0, 0.1), (0, 0, 1), r * 0.5, 12, face["mat"], face["tint"])
+        m.tube((0, 0, 0.1), (0, 0, 0.2), r * 0.25, 0.0, 6, "gold" if level > 4 else rim)
+
+
+@item
+def small_spear(m, level):
+    """Comes with the shields up to level 4."""
+    shaft(m, -0.45, 0.75, level, 0.028)
+    blade(m, [(0, 0.72), (0.055, 0.82), (0, 1.0), (-0.055, 0.82)], 0.07, **head_of(level))
+
+
+@item
+def bag(m, level):
+    """On the back. The barrow and the cart are shown as bigger baskets."""
+    if level in (2, 3, 4):
+        size = 0.85 + 0.1 * level
+        m.tube((0, -0.3 * size, -0.2), (0, 0.12 * size, -0.2), 0.22 * size, 0.2 * size, 7, "cloth", caps="ab", tint=(0.55, 0.38, 0.25))
+        m.tube((0, 0.12 * size, -0.2), (0, 0.25 * size, -0.2), 0.2 * size, 0.06, 7, "cloth", tint=(0.45, 0.3, 0.2))
+        return
+    size = 1.0 if level == 1 else 1.1 + 0.05 * level
+    m.tube((0, -0.32 * size, -0.22), (0, 0.2 * size, -0.22), 0.17 * size, 0.25 * size, 9, "wattle", caps="a", around=True)
+    m.tube((0, 0.2 * size, -0.22), (0, 0.24 * size, -0.22), 0.27 * size, 0.27 * size, 9, "wattle", around=True, tint=OLD)
+    m.disc((0, 0.15 * size, -0.22), (0, 1, 0), 0.24 * size, 9, "dark")
+
+
 # --- Output ------------------------------------------------------------------
 
 def main():
     folder, *wanted = sys.argv[sys.argv.index("--") + 1:]
     credit = "Original work for Tiny-ad, made by tools/build_world.py"
-    for group, kinds in (("buildings", BUILDINGS), ("nature", NATURE)):
+    for group in ("buildings", "nature", "items"):
+        Path(folder, group).mkdir(exist_ok=True)
+    for group, kinds in (("buildings", BUILDINGS), ("nature", NATURE), ("items", ITEMS)):
         for kind, functions in kinds.items():
             if wanted and kind not in wanted:
                 continue
@@ -1636,8 +1831,9 @@ def main():
             for number, function in enumerate(functions, 1):
                 model = Model(seed=number * 31 + len(kind))
                 function(model)
-                model.soft_shadows()
-                models[("level_" if group == "buildings" else "variant_") + str(number)] = model
+                if group != "items":  # they are held in the air
+                    model.soft_shadows()
+                models[("variant_" if group == "nature" else "level_") + str(number)] = model
             export(models, Path(folder) / group / f"{kind}.glb", credit)
             print(f"{kind}: " + ", ".join(str(model.triangles()) for model in models.values()) + " triangles")
 

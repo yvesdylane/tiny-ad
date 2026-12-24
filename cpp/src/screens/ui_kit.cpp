@@ -25,6 +25,8 @@ const int BUILDING_CELL = 240, BUILDING_COLUMNS = 8; // of buildings.jpg
 const char *BUILDING_ORDER[] = { "town_centre", "house", "farm", "field", "storehouse", "woodcutter", "blacksmith", "school",
 	"temple", "barracks", "archery_range", "stable", "watchtower", "wall", "wall_tower", "gate" };
 
+const char *ITEM_ORDER[] = { "axe", "hammer", "pickaxe", "farm_tool", "lance", "sword", "bow", "shield", "bag" }; // of items.jpg
+
 struct Library {
 	HashMap<String, Ref<Texture2D>> textures; // by path, icon name, or building kind and level
 	HashMap<int, Ref<Font>> fonts;
@@ -185,6 +187,16 @@ Ref<Texture2D> icon(const String &name) {
 	const int number = library().icon_numbers.get(name, -1);
 	ERR_FAIL_COND_V_MSG(number < 0, Ref<Texture2D>(), "No such icon: " + name);
 	return cut(name, "res://assets/ui/icons.png", Rect2(number % COLUMNS * CELL, number / COLUMNS * CELL, CELL, CELL));
+}
+
+Ref<Texture2D> item_picture(const String &kind, int level) {
+	for (size_t row = 0; row < std::size(ITEM_ORDER); row++) {
+		if (kind == ITEM_ORDER[row]) {
+			const int column = (CLAMP(level, 1, 6) - 1) / 2;
+			return cut(kind + String(" item ") + itos(column), "res://assets/ui/items.jpg", Rect2(column * CELL, row * CELL, CELL, CELL));
+		}
+	}
+	ERR_FAIL_V_MSG(Ref<Texture2D>(), "No picture of this item: " + kind);
 }
 
 Ref<Texture2D> picture(const String &name, int level) {

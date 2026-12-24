@@ -22,8 +22,10 @@ Vector2 get_plot(const Place *place) {
 	return Vector2(size[0], size[1]);
 }
 
+} // namespace
+
 /// A bundle on someone's back, so that everyone can see what they bring.
-Node3D *make_load(const String &resource) {
+Node3D *Town::make_load(const String &resource) {
 	Ref<Mesh> mesh;
 	Ref<StandardMaterial3D> material;
 	material.instantiate();
@@ -64,8 +66,6 @@ Node3D *make_load(const String &resource) {
 	holder->add_child(load);
 	return holder;
 }
-
-} // namespace
 
 bool Town::advance(double delta) {
 	if (paths_changed) {
@@ -165,6 +165,7 @@ void Town::decide(Person *person) {
 	person->place = nullptr;
 	person->delivering = false;
 	person->trouble = "";
+	leave_order(person);
 	if (person->school_days > 0) {
 		person->place = find_workplace(person, "study");
 		if (person->place) {
@@ -239,7 +240,12 @@ void Town::decide_work(Person *person) {
 		walk(person, stop->node->get_position() + corner.rotated(UP, stop->node->get_rotation().y));
 		return;
 	}
-	Place *place = find_workplace(person, task);
+	if (lacks_weapon(person)) {
+		const String weak = find_weakness(person, task);
+		wait(person, String(Rules::get_task(task)["name"]) + ": " + (weak.is_empty() ? String("there is no free weapon") : "someone " + weak.to_lower()));
+		return;
+	}
+	Place *place = task == "forge" ? find_forge_work(person) : find_workplace(person, task);
 	if (!place) {
 		if (task == "build") {
 			wait(person, "The builders have nothing to build");
@@ -247,22 +253,13 @@ void Town::decide_work(Person *person) {
 			wait(person, collecting["trouble"]);
 		} else if (task == "study") {
 			wait(person, has_building("school") ? "The school is full" : "There is no school");
+		} else if (task == "forge") {
+			const bool all_taken = std::all_of(orders.begin(), orders.end(), [](const std::unique_ptr<Order> &order) { return order->maker != nullptr; });
+			wait(person, all_taken ? "There is nothing to forge. Order something" : "The forge is full, or the order needs a better smith");
 		} else {
 			wait(person, Rules::get_task(task).get("locked", "There is no work"));
 		}
 		return;
-	}
-	if (task == "forge") {
-		const Dictionary cost = Rules::get("tools")["cost"];
-		const String missing = find_missing(cost);
-		if (tools >= count_people()) {
-			wait(person, "Everyone has a tool");
-			return;
-		}
-		if (!missing.is_empty()) {
-			wait(person, "The blacksmith " + missing.to_lower());
-			return;
-		}
 	}
 	person->place = place;
 	const Vector3 center = place->node->get_position();
@@ -288,14 +285,15 @@ void Town::decide_work(Person *person) {
 	}
 }
 
-/// The rules of a task that brings something in. Miners look at what there is less of.
+/// The rules of a task that brings something in. Miners look at what there is less of, but
+/// a camp has no use for iron.
 Dictionary Town::find_collecting(const String &task) const {
 	const Dictionary all = Rules::get("collecting");
 	if (task != "mine") {
 		return all.get(task, Dictionary());
 	}
 	const Dictionary stone = all["mine"], iron = all["mine_iron"];
-	const bool wants_iron = (int)stock["iron"] < (double)Rules::data()["iron_share"] * (int)stock["stone"];
+	const bool wants_iron = has_building("town_centre") && (int)stock["iron"] < (double)Rules::data()["iron_share"] * (int)stock["stone"];
 	const Dictionary first = wants_iron ? iron : stone, second = wants_iron ? stone : iron;
 	const auto can = [&](const Dictionary &rules) {
 		const Array kinds = rules["from"];
@@ -408,15 +406,11 @@ void Town::arrive(Person *person) {
 			decide(person);
 			return;
 		}
-		if (task == "forge") {
-			const Dictionary rules = Rules::get("tools");
-			if (!find_missing(rules["cost"]).is_empty()) {
-				decide(person);
-				return;
-			}
-			pay(rules["cost"]);
-			person->seconds = rules["seconds"];
-		} else if (!collecting.is_empty()) {
+		if (lacks_weapon(person)) { // someone took it while they were on the way
+			decide(person);
+			return;
+		}
+		if (!collecting.is_empty()) {
 			person->seconds = (double)collecting["seconds"] * get_load(person);
 		} else if (task == "patrol") {
 			person->seconds = random->randf_range(2, 5);
@@ -444,10 +438,7 @@ void Town::finish(Person *person) {
 		}
 		return;
 	}
-	if (person->task == "forge") {
-		tools++;
-		changed = true;
-	} else if (person->source || person->task == "farm") {
+	if (person->source || person->task == "farm") {
 		int amount = get_load(person);
 		String resource = "food";
 		if (Source *source = person->source) {
@@ -470,7 +461,7 @@ void Town::finish(Person *person) {
 /// How much someone takes at a time.
 int Town::get_load(const Person *person) const {
 	const Dictionary rules = Rules::get("carrying");
-	return Math::round(((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]) * (1 + person->get_bonus("carry")));
+	return Math::round(((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]) * (1 + person->get_bonus("carry") + person->worn.get_extra_load()));
 }
 
 void Town::hold(Person *person, const String &resource, int amount) {
@@ -478,7 +469,7 @@ void Town::hold(Person *person, const String &resource, int amount) {
 	person->load = resource;
 	person->load_amount = amount;
 	if (before != now) {
-		person->node->equip("back", now ? make_load(resource) : nullptr);
+		show_items(person);
 	}
 }
 
@@ -496,13 +487,17 @@ void Town::work_steadily(Person *person, double seconds) {
 		} else {
 			show_progress(place);
 		}
+	} else if (person->order && person->stage == Person::WORKING) {
+		if ((person->order->work_left -= seconds * person->rate) <= 0) {
+			finish_order(person);
+		}
 	} else if (person->task == "pray" && place) {
 		const double days = seconds / (double)Rules::data()["day_seconds"];
 		religion = MIN(religion + (double)Rules::get("religion")["per_priest_day"] * days * person->rate, 100.0);
 	}
 }
 
-/// How fast someone works at a task. 1 is a healthy citizen without experience.
+/// How fast someone works at a task. 1 is a healthy citizen without experience, with an item of level 2.
 double Town::get_rate(const Person *person, const String &task) const {
 	const Dictionary rules = Rules::get("working"), work = Rules::get_task(task);
 	double rate = 1;
@@ -516,12 +511,15 @@ double Town::get_rate(const Person *person, const String &task) const {
 	if (!field.is_empty()) {
 		rate *= 1 + (double)rules["per_field_level"] * (get_field_level(field) - 1);
 	}
-	if (person->place && task != "build") { // a better building helps
+	if (task == "forge") {
+		rate *= person->place ? (double)get_forge(person->place).get("speed", 1) : 1.0;
+		if (person->order && person->order->item.get_kind_rules().has("tool")) {
+			rate *= 1 + person->get_bonus("tools");
+		}
+	} else if (person->place && task != "build") { // a better building helps
 		rate *= (double)Array(Rules::data()["level_speed"])[CLAMP(person->place->node->get_level(), 1, 3) - 1];
 	}
-	const Dictionary tool = Rules::get("tools");
-	const double covered = MIN(tools / MAX(count_people(), 1), 1.0);
-	rate *= 1 + covered * ((double)tool["boost"] + (double)tool["per_field_level"] * (get_field_level("smithing") - 1));
+	rate *= get_pace(person, task);
 
 	const Dictionary food = Rules::get("ration");
 	const double too_long = food["too_long_days"];
@@ -557,7 +555,7 @@ void Town::finish_building(Place *place) {
 	}
 	show_progress(place);
 	for (const std::unique_ptr<Person> &person : people) {
-		if (person->place == place && person->task == "build") {
+		if ((person->place == place && person->task == "build") || (person->order && get_forge(person->place).is_empty())) { // done, or the fire is no forge any more
 			decide(person.get());
 		} else if (person->stage == Person::WAITING) {
 			person->seconds = 0; // perhaps this helps

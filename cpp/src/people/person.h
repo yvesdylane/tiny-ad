@@ -1,6 +1,7 @@
 #pragma once
 
 #include "models/citizen.h"
+#include "people/item.h"
 #include "people/person_class.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
@@ -13,6 +14,7 @@ namespace godot {
 
 struct Place;
 struct Source;
+struct Order;
 
 /// Someone who lives in the town.
 ///
@@ -35,6 +37,8 @@ struct Person {
 	Dictionary learnt; // skill of a class: that class
 	String traits;
 	double school_days = 0; // more than 0 while at school
+	Item held, worn; // in the hands, and on the back
+	bool keeps_item = false; // the player gave it to them
 	bool ready = false; // for a new class. Looked up again as time goes on.
 	bool gone = false; // dead. Kept, because a screen may still show them.
 
@@ -50,6 +54,7 @@ struct Person {
 	int load_amount = 0;
 	Source *source = nullptr;
 	Place *place = nullptr;
+	Order *order = nullptr; // that they forge
 	String trouble; // why they wait
 
 	SubViewport *portrait = nullptr;
@@ -72,6 +77,9 @@ struct Person {
 
 	/// What they learnt does this much, such as 0.15 more "work". Adds the traits that do the same.
 	double get_bonus(const char *effect) const;
+
+	/// What it takes to use an item and they don't have, such as "Needs 6 strength". Empty when they can.
+	String find_missing_for(const Item &item) const;
 
 	/// Lets them do something for a while. boost makes only the skill grow faster,
 	/// and experience_share counts for the personal level.

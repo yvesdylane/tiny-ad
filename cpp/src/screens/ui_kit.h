@@ -43,6 +43,8 @@ float width_of(const String &text, int size, FontKind kind = BOLD);
 Ref<Texture2D> icon(const String &name);
 /// An icon by its name, or else the picture of a building of that kind.
 Ref<Texture2D> picture(const String &name, int level = 1);
+/// An item in the material of its level: stone, iron or steel.
+Ref<Texture2D> item_picture(const String &kind, int level);
 Ref<Texture2D> load_texture(const String &path);
 
 /// An invisible holder. Touches pass through it.

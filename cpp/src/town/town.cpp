@@ -65,10 +65,11 @@ float get_distance_to_path(const Vector2 &point, const Vector2 &from, const Vect
 
 } // namespace
 
-void Town::begin(const String &start_name, const Dictionary &saved) {
+void Town::begin(const String &name, const Dictionary &saved) {
+	start_name = name;
 	random.instantiate();
 	random->randomize();
-	start = Rules::get("starts")[start_name];
+	start = Rules::get("starts")[name];
 	for (const char *name : { "food", "wood", "stone", "iron" }) {
 		stock[name] = (int)start[name];
 	}
@@ -127,6 +128,8 @@ void Town::begin(const String &start_name, const Dictionary &saved) {
 	}
 	if (!saved.is_empty()) {
 		restore(saved);
+	} else if (start.has("item_level")) {
+		hand_out(start["item_level"]);
 	}
 	update_morale();
 	show_ground();
@@ -209,7 +212,8 @@ void Town::find_paths() {
 	}
 	for (const std::unique_ptr<Person> &person : people) { // their way may be closed now
 		if (person->stage == Person::WALKING && !person->way.empty()) {
-			walk(person.get(), person->way.back());
+			const Vector3 goal = person->way.back(); // a copy, because walk() replaces the way
+			walk(person.get(), goal);
 		}
 	}
 }
@@ -306,11 +310,14 @@ void Town::set_task(Person *person, const String &task) {
 	person->school_days = 0;
 	person->home = person->node->get_position();
 	person->gathering = false;
+	person->keeps_item = false;
+	share_items();
 	decide(person);
 }
 
 void Town::gather(Person *person, const Vector3 &goal) {
 	if (!person->gone) {
+		leave_order(person);
 		person->gathering = true;
 		person->home = goal;
 		walk(person, goal);

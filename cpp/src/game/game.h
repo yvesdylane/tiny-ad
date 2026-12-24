@@ -41,7 +41,8 @@ public:
 	Town *story = nullptr; // the adventure, which waits while a battle is played
 	Settings settings;
 
-	void play_story(bool from_the_start);
+	/// Goes on with the story, or begins a new one from a start such as "village".
+	void play_story(const String &new_start = "");
 	void play_battle(const String &start_name);
 	void leave_town();
 	/// The saved story, or that of this moment. Empty when there is none.

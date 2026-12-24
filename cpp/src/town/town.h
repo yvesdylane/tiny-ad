@@ -35,6 +35,16 @@ struct Source {
 	double days_to_grow = 0; // more than 0 when it was used up and comes back
 };
 
+/// An item to forge.
+struct Order {
+	Item item;
+	Dictionary cost; // what was paid
+	double work_left = 0, work = 0; // seconds of a smith at normal speed
+	Person *maker = nullptr;
+
+	float get_progress() const { return 1 - work_left / work; }
+};
+
 /// Someone being recruited.
 struct Recruit {
 	Dictionary kind;
@@ -52,15 +62,17 @@ struct Notice {
 /// tasks. All numbers are in the files of data/.
 ///
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
-/// to second, town_days.cpp food, morale and learning, town_save.cpp the saved file.
+/// to second, town_days.cpp food, morale and learning, town_items.cpp
+/// tools, weapons and forging, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
 public:
 	/// Loads the scene of a start, village or town, or goes on from a saved town.
-	void begin(const String &start_name, const Dictionary &saved = Dictionary());
+	void begin(const String &name, const Dictionary &saved = Dictionary());
 	Dictionary save() const;
 
+	String start_name;
 	Dictionary start; // the values this town started with
 	Dictionary stock; // food, wood, stone, iron
 	Dictionary fields; // name: [level, percent]
@@ -69,7 +81,9 @@ public:
 	int ration = 100;
 	bool extra_meal_given = false;
 	int automatic_rations[3] = {};
-	double tools = 0, religion = 0;
+	double religion = 0;
+	Dictionary items; // free ones in the store, by kind: how many of each level
+	std::vector<std::unique_ptr<Order>> orders;
 	double good_food_days = 0, low_days = 0, generous_days = 0, hungry_days = 0;
 	std::vector<std::unique_ptr<Person>> people, dead;
 	std::vector<std::unique_ptr<Place>> places, cancelled;
@@ -87,6 +101,30 @@ public:
 	int count_school_places() const;
 	/// How much of a resource the stores can hold.
 	int get_space(const String &resource) const;
+
+	// Items
+	int count_items(const Item &item) const;
+	/// Whether the town has something to do this task with, free or in use.
+	bool has_item_for(const String &task) const;
+	/// How fast someone does a task with what they hold.
+	double get_pace(const Person *person, const String &task) const;
+	/// Whether they train with a weapon that they don't have.
+	bool lacks_weapon(const Person *person) const;
+	/// What someone lacks for even the simplest weapon of a training, such as "Needs 5 strength".
+	static String find_weakness(const Person *person, const String &task);
+	void give_item(Person *person, const Item &item);
+	/// Takes back what the player gave. They choose for themselves again.
+	void let_choose(Person *person);
+	Dictionary get_forge(const Place *place) const;
+	Place *find_camp() const;
+	int count_smiths(const Place *place) const;
+	Dictionary get_item_cost(const Item &item) const;
+	String find_missing_to_make(const Item &item, const Place *at) const;
+	void order(const Item &item);
+	void stop_order(const Order *order);
+	String find_missing_to_melt(const Item &item) const;
+	int get_iron_back(const Item &item) const;
+	void melt(const Item &item);
 
 	// Food and morale
 	int get_ration() const; // after the automatic rations
@@ -158,6 +196,7 @@ private:
 	void finish(Person *person);
 	void work_steadily(Person *person, double seconds);
 	void hold(Person *person, const String &resource, int amount);
+	static Node3D *make_load(const String &resource);
 	void move(Person *person, double delta);
 	double get_rate(const Person *person, const String &task) const;
 	int get_load(const Person *person) const;
@@ -170,6 +209,19 @@ private:
 	void show_progress(Place *place);
 	void use_up(Source *source);
 	void show_source(Source *source);
+
+	// town_items.cpp
+	void add_item(const Item &item, int count = 1);
+	Item take_best(const Person *person, const Dictionary &uses);
+	void share_items();
+	void show_items(Person *person);
+	void hand_out(int most_level);
+	bool can_forge(const Person *person, const Item &item) const;
+	Place *find_forge_work(Person *person);
+	void leave_order(Person *person);
+	void finish_order(Person *person);
+	Array save_orders() const;
+	void restore_items(const Dictionary &saved);
 
 	// town_days.cpp
 	void pass_time(double seconds);

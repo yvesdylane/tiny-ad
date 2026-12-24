@@ -75,4 +75,18 @@ protected:
 	String get_folder() const override { return "nature"; }
 };
 
+/// A tool, weapon or bag. Its origin is where the hand holds it, see Citizen::equip().
+class ItemModel : public WorldModel {
+	GDCLASS(ItemModel, WorldModel)
+
+public:
+	ItemModel() { kind = "axe"; }
+	void set_level(int value) { set_number(value); }
+	int get_level() const { return number; }
+
+protected:
+	static void _bind_methods();
+	String get_folder() const override { return "items"; }
+};
+
 } // namespace godot
