@@ -65,8 +65,10 @@ void image(Node *parent, const Ref<Texture2D> &texture, const Rect2 &rect, const
 /// A picture in a golden frame, filling it without being stretched.
 void framed(Node *parent, const Ref<Texture2D> &texture, const Rect2 &rect, bool selected = false, float brightness = 1.0);
 void meter(Node *parent, const Rect2 &rect, float percent, const Color &color = METER, float second_percent = 0);
+/// A meter that asks how full it is whenever it is drawn.
+Control *live_meter(Node *parent, const Rect2 &rect, const std::function<float()> &percent);
 /// An icon and a number, such as a cost.
-void amount(Node *parent, const String &icon_name, const String &value, Vector2 position, float size = 30, const Color &color = TEXT, int font_size = 17);
+Label *amount(Node *parent, const String &icon_name, const String &value, Vector2 position, float size = 30, const Color &color = TEXT, int font_size = 17);
 
 Button *button(Node *parent, const String &text, const Rect2 &rect, Look look, const Action &action, int size = 18, const String &icon_name = "");
 void close_button(Node *parent, Vector2 position, const Action &action);

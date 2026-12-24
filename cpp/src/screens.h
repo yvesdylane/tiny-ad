@@ -3,6 +3,7 @@
 #include "ui_kit.h"
 
 #include <functional>
+#include <vector>
 
 namespace godot {
 
@@ -27,22 +28,36 @@ public:
 
 	Game *game = nullptr;
 
+	/// Keeps texts and meters right while time passes, without building the screen again.
+	void update_live() const;
+	void forget_live() { live.clear(); }
+
 protected:
 	void top_bar();
 	/// A panel over the lower part of the town, with a close button. Returns where to put things.
 	Control *bottom_panel(float height);
 	/// A panel over the whole window, with a title and a close button.
 	Control *full_panel(const String &title);
-	void idle_marks(Control *canvas) const;
+	/// Marks over people: idle ones, those who can advance, and those who wait for something.
+	void people_marks(Control *canvas) const;
+	/// How far the builders are, over every site.
+	void building_marks(Control *canvas) const;
+	/// A text that is asked for again and again.
+	void keep(Label *label, const std::function<String()> &text);
+	/// A drawing that is made again and again.
+	void keep(Control *drawing);
 	/// The cost of something. What there is too little of is red.
 	void costs(Control *parent, const Dictionary &cost, Vector2 position, float step, float size = 30, int font_size = 17) const;
+
+private:
+	std::vector<std::function<void()>> live;
 };
 
 // The town
 Screen *make_map_screen();
 Screen *make_build_screen();
 Screen *make_place_screen(const String &kind);
-Screen *make_idle_screen(Person *only = nullptr);
+Screen *make_idle_screen(Person *only = nullptr, const String &task = "wood");
 Screen *make_gather_screen(const std::vector<Person *> &people);
 Screen *make_food_screen();
 Screen *make_morale_screen();
@@ -51,7 +66,8 @@ Screen *make_technology_screen();
 // People and buildings
 Screen *make_person_screen(Person *person);
 Screen *make_school_days_screen(Person *person = nullptr);
-Screen *make_place_info_screen(Place *place);
+/// Barracks have a screen of their own, unless the levels are asked for.
+Screen *make_place_info_screen(Place *place, bool levels = false);
 Screen *make_recruit_screen(Place *place);
 
 // Menus
@@ -61,5 +77,6 @@ Screen *make_battle_screen();
 Screen *make_friends_screen();
 Screen *make_pause_screen();
 Screen *make_settings_screen();
+Screen *make_lost_screen(bool story);
 
 } // namespace godot

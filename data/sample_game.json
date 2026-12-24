@@ -1,36 +1,68 @@
 {
-	"about": "Example values for the screens. Change any number or text here, no new build is needed. Costs use food, wood, stone and iron. Times are in real seconds.",
+	"about": "The rules of the game in numbers. Change any number or text here, no new build is needed. Costs use food, wood, stone and iron. A day lasts day_seconds real seconds, and what is called days below is counted in those.",
 	"starts": {
 		"village": {
 			"scene": "res://scenes/village_1.tscn", "picture": "res://assets/ui/view_village.jpg", "map_size": 200, "view": [0, -7, 90],
-			"food": 120, "wood": 90, "stone": 40, "iron": 10, "people": 5, "room": 6, "morale": 62, "day": 12, "general": 1,
-			"morale_parts": { "food": 12, "battles": 0, "losses": 0, "administrator": 0, "religion": 0 },
-			"fields": { "farming": [1, 60], "woodcutting": [1, 40], "mining": [1, 15], "smithing": [1, 0], "building": [1, 30], "hunting": [1, 20], "faith": [1, 5], "military": [1, 10] },
+			"food": 120, "wood": 90, "stone": 40, "iron": 10, "room": 6, "day": 1,
+			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
+			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
 			"people_list": [
-				{ "task": "idle", "stats": [5, 5, 4, 6], "skills": { "axe": [0, 10], "farming": [0, 20], "archery": [0, 5] }, "traits": "patient" },
-				{ "task": "idle", "stats": [4, 6, 7, 3], "skills": { "axe": [0, 30], "farming": [0, 10], "archery": [0, 40] }, "traits": "quick feet" },
-				{ "task": "farm", "stats": [6, 5, 5, 4], "skills": { "axe": [0, 15], "farming": [1, 60], "archery": [0, 0] }, "traits": "careful, early riser" },
-				{ "task": "wood", "stats": [6, 8, 5, 3], "skills": { "axe": [2, 22], "farming": [1, 60], "archery": [0, 8] }, "traits": "strong arms, early riser" },
-				{ "task": "idle", "stats": [3, 4, 6, 7], "skills": { "axe": [0, 5], "farming": [0, 50], "archery": [0, 10] }, "traits": "calm" }
+				{ "task": "idle", "stats": [5, 5, 4, 6], "skills": {}, "traits": "patient" },
+				{ "task": "idle", "stats": [4, 6, 7, 3], "skills": {}, "traits": "quick feet" },
+				{ "task": "farm", "stats": [6, 5, 5, 4], "skills": {}, "traits": "careful, early riser" },
+				{ "task": "wood", "stats": [4, 8, 5, 3], "skills": {}, "traits": "strong arms, early riser" },
+				{ "task": "idle", "stats": [3, 4, 6, 7], "skills": {}, "traits": "calm" }
 			]
 		},
 		"town": {
 			"scene": "res://scenes/village_3.tscn", "picture": "res://assets/ui/view_town.jpg", "map_size": 330, "view": [0, 0, 185],
-			"food": 2400, "wood": 1850, "stone": 1200, "iron": 640, "people": 92, "room": 110, "morale": 84, "day": 140, "general": 3,
-			"morale_parts": { "food": 12, "battles": 10, "losses": -4, "administrator": 6, "religion": 10 },
+			"food": 2400, "wood": 1850, "stone": 1200, "iron": 640, "room": 110, "day": 140,
+			"morale_parts": { "food": 12, "battles": 10, "losses": -4 }, "religion": 50,
 			"fields": { "farming": [3, 60], "woodcutting": [3, 40], "mining": [2, 15], "smithing": [2, 50], "building": [3, 30], "hunting": [3, 20], "faith": [2, 5], "military": [2, 10] },
 			"people_list": []
 		}
 	},
+	"day_seconds": 30,
+	"save_every_seconds": 60,
+	"walking": { "speed": 4.5, "per_speed_point": 0.2, "wander": 7, "rest": [8, 24] },
+	"carrying": { "amount": 5, "per_strength_point": 0.5 },
+	"working": {
+		"per_skill_level": 0.05, "own_class": 0.25, "per_field_level": 0.1, "unhappy": 0.6, "very_happy": 1.1,
+		"low_ration": 0.7, "lazy": 0.8, "no_food": 0.6, "extra_meal": 1.1
+	},
+	"growing": { "skill_days": 3, "stat_days": 12, "own_class_skill": 2 },
 	"ration": {
-		"food_per_day": 5, "low_under": 80, "too_much_over": 130, "extra_meal": 5,
+		"food_per_day": 1, "low_under": 80, "too_much_over": 130, "too_long_days": 3, "food_low_days": 5, "extra_meal": 1,
 		"automatic": [["laurel", "After a great victory", 150], ["skull", "After heavy losses", 120], ["grain", "When food runs low", 70]]
 	},
-	"morale": { "start": 50, "revolt_under": 25 },
+	"hunger": { "deadly_after_days": 8, "chance_of_death": 0.3 },
+	"morale": {
+		"start": 50, "revolt_under": 25, "refuse_in_revolt": 0.5,
+		"good_food": 12, "good_food_step": 1, "bad_food": -20, "bad_food_step": 2, "no_food": -40, "no_food_step": 4, "extra_meal": 2,
+		"religion_share": 0.2, "administrator_per_level": 2, "administrator_most": 20, "death": -5, "forget_deaths": 0.5
+	},
+	"religion": { "per_priest_day": 3, "lost_per_day": 1 },
+	"tools": { "cost": { "wood": 1, "iron": 2 }, "seconds": 15, "boost": 0.2, "per_field_level": 0.1, "last_days": 20 },
+	"building_work": { "seconds": 12, "per_resource": 0.25, "most_builders": 5 },
+	"level_speed": [1, 1.25, 1.5],
+	"stores": { "town_centre": { "all": [300, 500, 900] }, "storehouse": { "all": [300, 700, 1500] }, "farm": { "food": [200, 500, 1000] }, "woodcutter": { "wood": [200, 500, 1000] } },
+	"field_workers": [3, 4, 5],
+	"nature": {
+		"oak": { "amount": 60, "days": 24 }, "pine": { "amount": 50, "days": 20 }, "olive": { "amount": 40, "days": 20 }, "young_tree": { "amount": 12, "days": 16 },
+		"berry_bush": { "amount": 80, "days": 12 }, "stone_deposit": { "amount": 1500 }, "iron_deposit": { "amount": 800 }
+	},
+	"collecting": {
+		"wood": { "resource": "wood", "from": ["oak", "pine", "olive", "young_tree"], "seconds": 1.5, "trouble": "There are no trees left to cut" },
+		"hunt": { "resource": "food", "from": ["berry_bush"], "or_near": ["oak", "pine", "olive"], "seconds": 3.2, "trouble": "There is nowhere to hunt" },
+		"mine": { "resource": "stone", "from": ["stone_deposit"], "seconds": 2.2, "trouble": "The deposits are empty" },
+		"mine_iron": { "resource": "iron", "from": ["iron_deposit"], "seconds": 3, "trouble": "The deposits are empty" },
+		"farm": { "resource": "food", "seconds": 2, "trouble": "The farmers need another field" }
+	},
+	"iron_share": 0.4,
 	"buildings": {
 		"house": { "name": "House", "tab": 0, "cost": { "wood": 30 }, "info": "Room for 3 more people.", "about": "A home for your people.", "room": [3, 5, 8], "plot": [16, 14],
 			"levels": [["Room for 3 people"], ["Room for 5 people", 60, 30, 5], ["Room for 8 people", 120, 100, 20]] },
-		"farm": { "name": "Farm", "tab": 0, "cost": { "wood": 50 }, "info": "Farmers keep their harvest here.", "plot": [22, 20],
+		"farm": { "name": "Farm", "tab": 0, "cost": { "wood": 50 }, "info": "Farmers bring their harvest here.", "plot": [22, 20],
 			"levels": [["Keeps the harvest"], ["Keeps a bigger harvest", 80, 40, 8], ["Keeps the biggest harvest", 200, 160, 25]] },
 		"field": { "name": "Field", "tab": 0, "cost": { "wood": 20 }, "info": "Farmers grow food here.", "plot": [24, 17],
 			"levels": [["Grows food"], ["Grows more food", 50, 10, 6], ["Grows the most food", 120, 60, 20]] },
@@ -61,46 +93,70 @@
 		"town_centre": { "name": "Town centre", "about": "The heart of your town.", "plot": [28, 26],
 			"levels": [["Recruits new citizens"], ["Recruits new citizens faster", 200, 150, 15], ["Recruits even faster", 500, 450, 40]] }
 	},
-	"upgrade_seconds": 20,
 	"stats": [["heart", "Health"], ["fist", "Strength"], ["boots", "Speed"], ["shield", "Defence"]],
-	"skills": { "axe": ["axe", "Axe", "axe handling"], "farming": ["grain", "Farming", "farming"], "archery": ["arrow", "Archery", "archery"], "sword": ["sword", "Sword", "sword"], "shield": ["shield", "Shield", "shield"] },
+	"skills": {
+		"axe": { "icon": "axe", "name": "Axe", "about": "axe handling", "grows": [1, 2, 0, 0] },
+		"farming": { "icon": "grain", "name": "Farming", "about": "farming", "grows": [2, 1, 0, 0] },
+		"archery": { "icon": "arrow", "name": "Archery", "about": "archery", "grows": [0, 1, 2, 0], "with": "the bow" },
+		"mining": { "icon": "pickaxe", "name": "Mining", "about": "mining", "grows": [1, 2, 0, 0] },
+		"building": { "icon": "calipers", "name": "Building", "about": "building", "grows": [1, 2, 0, 0] },
+		"guarding": { "icon": "spear", "name": "Guarding", "about": "guarding", "grows": [0, 0, 2, 1], "with": "patrols" },
+		"knowledge": { "icon": "scroll", "name": "Knowledge", "about": "knowledge", "grows": [0, 0, 0, 0] },
+		"smithing": { "icon": "anvil", "name": "Smithing", "about": "smithing", "grows": [1, 2, 0, 0] },
+		"faith": { "icon": "pray", "name": "Faith", "about": "faith", "grows": [2, 0, 0, 1] },
+		"sword": { "icon": "sword", "name": "Sword", "about": "sword handling", "grows": [0, 2, 0, 1], "with": "the sword" },
+		"shield": { "icon": "shield", "name": "Shield", "about": "shield handling", "grows": [1, 0, 0, 2], "with": "the shield" },
+		"riding": { "icon": "boots", "name": "Riding", "about": "riding", "grows": [1, 0, 2, 0], "with": "riding" }
+	},
+	"soldier_skills": { "Footman": ["sword", "shield", "archery"], "Cavalry": ["riding"], "Great archer": ["archery"], "Great swordsman": ["sword"], "Shield bearer": ["shield"], "Heavy rider": ["riding"], "Great rider": ["riding"], "Heavy axe soldier": ["axe"] },
 	"traits": ["calm", "sharp eyes", "strong arms", "early riser", "patient", "quick feet", "careful", "brave"],
 	"task_order": ["wood", "farm", "hunt", "mine", "build", "patrol", "study", "forge", "pray"],
 	"tasks": {
-		"idle": { "name": "Idle", "list": "Idle", "field": "", "grows": [0, 0, 0, 0] },
-		"wood": { "icon": "axe", "label": "Cut wood", "name": "Cut wood", "list": "Cuts wood", "send": "cut wood", "hint": "Trains axe handling. Leads to woodcutter.", "skill": "axe", "field": "woodcutting", "grows": [1, 2, 0, 0], "goal": ["oak", "pine", "olive"], "animation": "work" },
-		"farm": { "icon": "harvest", "label": "Farm", "name": "Farm", "list": "Farms", "send": "farm", "hint": "Trains farming. Leads to farmer.", "skill": "farming", "field": "farming", "grows": [2, 1, 0, 0], "goal": ["field"], "animation": "work" },
-		"hunt": { "icon": "arrow", "label": "Hunt", "name": "Hunt", "list": "Hunts", "send": "hunt", "hint": "Trains archery. Leads to hunter.", "skill": "archery", "field": "hunting", "grows": [0, 1, 2, 0], "goal": ["berry_bush"], "animation": "idle" },
-		"mine": { "icon": "pickaxe", "label": "Mine", "name": "Mine", "list": "Mines", "send": "mine", "hint": "Brings stone and iron.", "skill": "axe", "field": "mining", "grows": [0, 2, 0, 1], "goal": ["stone_deposit", "iron_deposit"], "animation": "work" },
-		"build": { "icon": "build", "label": "Build", "name": "Build", "list": "Builds", "send": "build", "hint": "Raises and upgrades buildings. Leads to builder.", "skill": "axe", "field": "building", "grows": [1, 1, 0, 0], "goal": ["town_centre"], "animation": "work" },
-		"patrol": { "icon": "spear", "label": "Patrol", "name": "Patrol", "list": "Patrols", "send": "patrol", "hint": "Guards the town. Leads to footman.", "skill": "archery", "field": "military", "grows": [0, 1, 2, 0], "grows_with": "the bow", "goal": ["house", "storehouse", "woodcutter", "town_centre"], "animation": "idle" },
-		"study": { "icon": "scroll", "label": "Study", "name": "Study", "list": "Studies", "send": "study", "hint": "Learns at school. Leads to scholar.", "skill": "farming", "field": "", "grows": [0, 0, 0, 0], "goal": ["school"], "animation": "idle" },
-		"forge": { "icon": "anvil", "label": "Forge", "name": "Forge", "list": "Forges", "send": "forge", "hint": "Makes tools and weapons.", "skill": "axe", "field": "smithing", "grows": [0, 2, 0, 1], "goal": ["blacksmith"], "needs": "blacksmith", "locked": "Needs a blacksmith", "animation": "work" },
-		"pray": { "icon": "pray", "label": "Pray", "name": "Pray", "list": "Prays", "send": "pray", "hint": "Raises religion. Leads to priest.", "skill": "farming", "field": "faith", "grows": [1, 0, 0, 0], "goal": ["temple"], "needs": "temple", "locked": "Needs a temple", "animation": "idle" }
+		"idle": { "name": "Idle", "list": "Idle", "field": "" },
+		"wood": { "icon": "axe", "label": "Cut wood", "name": "Cut wood", "list": "Cuts wood", "send": "cut wood", "hint": "Trains axe handling. Leads to woodcutter.", "skill": "axe", "field": "woodcutting", "animation": "work" },
+		"farm": { "icon": "harvest", "label": "Farm", "name": "Farm", "list": "Farms", "send": "farm", "hint": "Trains farming. Leads to farmer.", "skill": "farming", "field": "farming", "animation": "work" },
+		"hunt": { "icon": "arrow", "label": "Hunt", "name": "Hunt", "list": "Hunts", "send": "hunt", "hint": "Brings food, trains archery. Leads to hunter.", "skill": "archery", "field": "hunting", "animation": "idle" },
+		"mine": { "icon": "pickaxe", "label": "Mine", "name": "Mine", "list": "Mines", "send": "mine", "hint": "Brings stone and iron. Leads to no class yet.", "skill": "mining", "field": "mining", "animation": "work" },
+		"build": { "icon": "build", "label": "Build", "name": "Build", "list": "Builds", "send": "build", "hint": "Raises and upgrades buildings. Leads to builder.", "skill": "building", "field": "building", "animation": "work" },
+		"patrol": { "icon": "spear", "label": "Patrol", "name": "Patrol", "list": "Patrols", "send": "patrol", "hint": "Guards the town. Leads to footman.", "skill": "guarding", "field": "military", "animation": "idle" },
+		"study": { "icon": "scroll", "label": "Study", "name": "Study", "list": "Studies", "send": "study", "hint": "Learns at school. Leads to scholar.", "needs": "school", "locked": "Needs a school", "skill": "knowledge", "field": "", "animation": "idle" },
+		"forge": { "icon": "anvil", "label": "Forge", "name": "Forge", "list": "Forges", "send": "forge", "hint": "Makes tools from wood and iron. Leads to blacksmith.", "skill": "smithing", "field": "smithing", "needs": "blacksmith", "locked": "Needs a blacksmith", "animation": "work" },
+		"pray": { "icon": "pray", "label": "Pray", "name": "Pray", "list": "Prays", "send": "pray", "hint": "Raises religion. Leads to priest.", "skill": "faith", "field": "faith", "needs": "temple", "locked": "Needs a temple", "animation": "idle" }
 	},
-	"school": { "days": [5, 10, 20], "percent_per_day": [0.5, 2, 3], "all_fields_percent": 22,
+	"school": { "days": [5, 10, 20], "percent_per_day": [0.5, 2, 3], "military_slower": 4,
 		"notes": ["A scholar raises every field, but slowly.", "Level 1 raises the field at a normal speed. No work until they finish.", "Level 2 raises the field faster. No work until they finish."] },
 	"next_class": {
 		"axe": { "name": "Woodcutter", "icon": "axe", "level": 2 },
 		"farming": { "name": "Farmer", "icon": "harvest", "level": 2 },
-		"archery": { "name": "Hunter", "icon": "arrow", "level": 2 }
+		"archery": { "name": "Hunter", "icon": "arrow", "level": 2 },
+		"building": { "name": "Builder", "icon": "calipers", "level": 2 },
+		"guarding": { "name": "Footman", "icon": "spear", "level": 2 },
+		"knowledge": { "name": "Scholar", "icon": "scroll", "level": 2 },
+		"smithing": { "name": "Blacksmith", "icon": "anvil", "level": 2 },
+		"faith": { "name": "Priest", "icon": "pray", "level": 2 }
 	},
 	"later_class": {
-		"Woodcutter": { "name": "Heavy axe soldier", "icon": "steel_axe", "needs": "Needs axe handling level 5 and a barracks" },
-		"Farmer": { "name": "Rider", "building": "stable", "needs": "Needs farming level 5 and a stable" },
-		"Hunter": { "name": "Archer", "building": "archery_range", "needs": "Needs archery level 5 and an archery range" },
-		"Footman": { "name": "Great archer", "building": "archery_range", "needs": "Needs archery level 5" }
+		"Woodcutter": [{ "name": "Heavy axe soldier", "icon": "steel_axe", "skill": "axe", "level": 5, "building": "barracks" }],
+		"Hunter": [{ "name": "Great archer", "icon": "arrows", "skill": "archery", "level": 5, "building": "archery_range" }],
+		"Footman": [
+			{ "name": "Great swordsman", "icon": "sword", "skill": "sword", "level": 5, "building": "barracks" },
+			{ "name": "Shield bearer", "icon": "shield", "skill": "shield", "level": 5, "building": "barracks" },
+			{ "name": "Great archer", "icon": "arrows", "skill": "archery", "level": 5, "building": "archery_range" }
+		],
+		"Cavalry": [{ "name": "Great rider", "icon": "boots", "skill": "riding", "level": 5, "building": "stable" }],
+		"Scholar": [{ "name": "Administrator", "icon": "scales", "skill": "knowledge", "level": 5, "building": "town_centre" }]
 	},
+	"class_skill": { "Woodcutter": "axe", "Farmer": "farming", "Hunter": "archery", "Builder": "building", "Footman": "guarding", "Scholar": "knowledge", "Blacksmith": "smithing", "Priest": "faith", "Administrator": "knowledge", "Heavy axe soldier": "axe" },
 	"recruit_seconds": 10,
 	"recruits": [
 		{ "name": "Citizen", "icon": "people", "food": 50, "points": 20, "points_text": "20", "general": 0 },
-		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Priest", "icon": "pray", "food": 80, "points": 27, "points_text": "25 to 30", "general": 2 }
+		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
+		{ "name": "Priest", "icon": "pray", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 }
 	],
 	"soldiers": [
 		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 40, "general": 2, "military": 2, "stats": [11, 12, 14, 9], "traits": "sharp eyes, calm", "skills": { "archery": [4, 70], "sword": [1, 35], "shield": [1, 10] } },

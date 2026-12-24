@@ -2,8 +2,11 @@
 
 #include <godot_cpp/classes/audio_server.hpp>
 #include <godot_cpp/classes/config_file.hpp>
+#include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_mouse.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -14,6 +17,8 @@ using namespace godot;
 namespace {
 
 const char *SETTINGS_FILE = "user://settings.cfg";
+const char *STORY_FILE = "user://story.save", *NEW_STORY_FILE = "user://story.new";
+const int STORY_VERSION = 1;
 const Vector2 DESIGN = Vector2(844, 390);
 const float MARGIN = 40; // the design keeps this far from the left and right edges
 
@@ -104,19 +109,50 @@ void Game::show_town(Town *value) {
 
 void Game::play_story(bool from_the_start) {
 	back_to_start();
-	if (from_the_start && story) {
-		story->queue_free();
-		story = nullptr;
+	if (from_the_start) {
+		erase_story();
 	}
 	if (!story) {
 		story = memnew(Town);
-		story->begin("village");
-		if (from_the_start) {
-			story->day = 1;
-		}
+		story->begin("village", saved_story);
 	}
 	show_town(story);
+	save_story();
 	open(make_map_screen());
+}
+
+Dictionary Game::get_story() const {
+	return story ? story->save() : saved_story;
+}
+
+/// Writes a new file first, so that a phone that stops halfway leaves the old one whole.
+void Game::save_story() {
+	unsaved = 0;
+	if (!story || story->people.empty()) {
+		return;
+	}
+	saved_story = story->save();
+	saved_story["version"] = STORY_VERSION;
+	const Ref<FileAccess> file = FileAccess::open(NEW_STORY_FILE, FileAccess::WRITE);
+	ERR_FAIL_COND_MSG(file.is_null(), "The story can't be saved.");
+	const bool written = file->store_var(saved_story);
+	file->close();
+	ERR_FAIL_COND_MSG(!written, "The story can't be saved.");
+	DirAccess::rename_absolute(NEW_STORY_FILE, STORY_FILE);
+}
+
+void Game::erase_story() {
+	saved_story = Dictionary();
+	if (story) {
+		if (story == town) {
+			show_town(nullptr);
+		}
+		story->queue_free();
+		story = nullptr;
+	}
+	if (FileAccess::file_exists(STORY_FILE)) {
+		DirAccess::remove_absolute(STORY_FILE);
+	}
 }
 
 void Game::play_battle(const String &start_name) {
@@ -128,8 +164,26 @@ void Game::play_battle(const String &start_name) {
 }
 
 void Game::leave_town() {
+	if (town == story) {
+		if (story->people.empty()) {
+			erase_story();
+		} else {
+			save_story();
+		}
+	}
 	back_to_start();
 	show_town(nullptr);
+}
+
+/// What the town has to tell, below the top bar.
+void Game::draw_notices(Control *canvas) const {
+	float y = 98;
+	for (const Notice &notice : town->notices) {
+		const float seen = MIN(notice.seconds_left, 1.0), width = ui::width_of(notice.text, 17), middle = get_window_size().x / 2;
+		canvas->draw_rect(Rect2(middle - width / 2 - 12, y - 17, width + 24, 24), Color(0, 0, 0, 0.55 * seen));
+		canvas->draw_string(ui::font(ui::BOLD), Vector2(middle - width / 2, y), notice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(ui::TITLE, seen));
+		y += 27;
+	}
 }
 
 void Game::change_settings(const Settings &value) {
@@ -177,6 +231,9 @@ void Game::_notification(int what) {
 		overlay = ui::drawing(this, Rect2(), [this](Control *canvas) {
 			if (camera && !screens.empty()) {
 				screens.back()->draw_marks(canvas);
+				if (screens.back()->is_town_running()) {
+					draw_notices(canvas);
+				}
 			}
 		});
 		content = ui::group(this, Rect2());
@@ -189,6 +246,14 @@ void Game::_notification(int what) {
 		apply_settings();
 		get_tree()->set_quit_on_go_back(false);
 		get_viewport()->connect("size_changed", callable_mp(this, &Game::refresh));
+		if (FileAccess::file_exists(STORY_FILE)) {
+			const Variant saved = FileAccess::open(STORY_FILE, FileAccess::READ)->get_var();
+			if (saved.get_type() == Variant::DICTIONARY && (int)Dictionary(saved).get("version", 0) == STORY_VERSION) {
+				saved_story = saved;
+			} else {
+				WARN_PRINT("The saved story can't be read.");
+			}
+		}
 		open(make_home_screen());
 		set_process(true);
 		set_process_unhandled_input(true);
@@ -200,26 +265,44 @@ void Game::_notification(int what) {
 		}
 		if (town && !screens.empty() && screens.back()->is_town_running()) {
 			if (town->advance(delta)) {
-				needs_refresh = true;
+				needs_update = true;
 			}
 			camera->glide(delta);
+			if (town == story && (unsaved += delta) > (double)Town::data()["save_every_seconds"]) {
+				save_story();
+			}
+			if (town->people.empty()) {
+				const bool was_story = town == story;
+				back_to_start();
+				open(make_lost_screen(was_story));
+			}
+		}
+		if (needs_update && !Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) {
+			needs_refresh = true;
 		}
 		if (needs_refresh) {
-			needs_refresh = false;
+			needs_refresh = needs_update = false;
 			content->hide(); // freed only after the button that asked for this is done
 			content->queue_free();
 			content = ui::group(this, Rect2(Vector2(), get_window_size()));
+			screens.back()->forget_live();
 			screens.back()->build();
+		} else if ((texts_age += delta) > 0.2) {
+			texts_age = 0;
+			screens.back()->update_live();
 		}
 		overlay->queue_redraw();
 	} else if (what == NOTIFICATION_WM_GO_BACK_REQUEST && !screens.empty()) { // Android's back gesture
 		if (screens.size() == 1) {
+			save_story();
 			get_tree()->quit();
 		} else if (town && screens.size() == 2) {
 			open(make_pause_screen());
 		} else {
 			back();
 		}
+	} else if (what == NOTIFICATION_WM_CLOSE_REQUEST || what == NOTIFICATION_APPLICATION_PAUSED) { // phones stop a game without asking
+		save_story();
 	} else if (what == NOTIFICATION_PREDELETE) {
 		if (story && story != town) {
 			memdelete(story);

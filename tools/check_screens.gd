@@ -1,7 +1,8 @@
 extends SceneTree
 # Goes through the game by touching it, and saves a picture of every screen.
 # Usage: godot --path . --script tools/check_screens.gd -- FOLDER [STEPS]
-# STEPS are "x,y" to touch, "x,y>x,y" to drag, "name" to save a picture, "wait:SECONDS".
+# STEPS are "x,y" to touch, "x,y>x,y" to drag, "name" to save a picture, "wait:SECONDS",
+# "speed:TIMES" to make time go faster, "story" to print the saved story.
 # Positions are those of the design, 844 by 390.
 
 const TOUR := "wait:1.5 home 400,333 adventure 630,344 adventure_ask 630,283 630,283 wait:1.5 map 218,353 idle 716,265 gather 420,250 708,350 wait:1 762,336 build 580,170 build_army 475,170 639,325 194,347 place 251,350 251,350 420,330>470,340 place_turned 92,350"
@@ -19,7 +20,11 @@ func run() -> void:
 	await create_timer(0.5).timeout
 	for step: String in steps.split(" ", false):
 		if step.begins_with("wait:"):
-			await create_timer(step.trim_prefix("wait:").to_float()).timeout
+			await create_timer(step.trim_prefix("wait:").to_float(), true, false, true).timeout
+		elif step.begins_with("speed:"):
+			Engine.time_scale = step.trim_prefix("speed:").to_float()
+		elif step == "story":
+			print_story()
 		elif "," in step:
 			var points := step.split(">")
 			var from := to_point(points[0])
@@ -34,7 +39,9 @@ func run() -> void:
 					Input.parse_input_event(motion)
 					await process_frame
 			touch(to_point(points[-1]), false)
-			await create_timer(0.25).timeout
+			await create_timer(0.25, true, false, true).timeout
+			await process_frame
+			await process_frame
 		else:
 			await process_frame
 			await RenderingServer.frame_post_draw
@@ -54,3 +61,18 @@ func touch(point: Vector2, pressed: bool) -> void:
 	event.position = point
 	event.pressed = pressed
 	Input.parse_input_event(event)
+
+
+func print_story() -> void:
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED) # the game saves
+	var file := FileAccess.open("user://story.save", FileAccess.READ)
+	if not file:
+		print("no story")
+		return
+	var story: Dictionary = file.get_var()
+	print("day %.1f, %s, morale %d, tools %.1f, religion %.1f, fields %s" % [story.day + story.day_time, story.stock, story.morale, story.tools, story.religion, story.fields])
+	for person: Dictionary in story.people:
+		print("  %s, %s, stats %s, %s, carries %d %s, at %s" % [person.name, person.task, person.stats, person.skills, person.load_amount, person.load, person.position.round()])
+	for place: Dictionary in story.places:
+		if not place.built or place.work_left > 0 or place.level > 1:
+			print("  %s level %d, built %s, %.0f of %.0f seconds left" % [place.kind, place.level, place.built, place.work_left, place.work])

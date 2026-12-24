@@ -309,9 +309,18 @@ void meter(Node *parent, const Rect2 &rect, float percent, const Color &color, f
 	});
 }
 
-void amount(Node *parent, const String &icon_name, const String &value, Vector2 position, float size, const Color &color, int font_size) {
+Control *live_meter(Node *parent, const Rect2 &rect, const std::function<float()> &percent) {
+	return drawing(parent, rect, [percent](Control *c) {
+		const Rect2 area = Rect2(Vector2(), c->get_size()), inside = area.grow(-1);
+		c->draw_rect(area, Color::hex(0x8A7340FF));
+		c->draw_rect(inside, Color::hex(0x0E0B07FF));
+		c->draw_rect(Rect2(inside.position, Vector2(inside.size.x * CLAMP(percent(), 0, 100) / 100, inside.size.y)), METER);
+	});
+}
+
+Label *amount(Node *parent, const String &icon_name, const String &value, Vector2 position, float size, const Color &color, int font_size) {
 	image(parent, icon(icon_name), Rect2(position, Vector2(size, size)));
-	text(parent, value, Rect2(position.x + size + 3, position.y, 60, size), font_size, color);
+	return text(parent, value, Rect2(position.x + size + 3, position.y, 60, size), font_size, color);
 }
 
 Button *button(Node *parent, const String &value, const Rect2 &rect, Look look, const Action &action, int size, const String &icon_name) {

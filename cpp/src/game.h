@@ -44,6 +44,8 @@ public:
 	void play_story(bool from_the_start);
 	void play_battle(const String &start_name);
 	void leave_town();
+	/// The saved story, or that of this moment. Empty when there is none.
+	Dictionary get_story() const;
 	void change_settings(const Settings &value);
 
 	void _unhandled_input(const Ref<InputEvent> &event) override;
@@ -56,11 +58,17 @@ private:
 	void show_town(Town *value);
 	void close(size_t count);
 	void apply_settings();
+	void save_story();
+	void erase_story();
+	void draw_notices(Control *canvas) const;
 
 	Control *overlay = nullptr; // marks drawn over the town
 	Control *content = nullptr;
 	std::vector<std::unique_ptr<Screen>> screens, closed;
-	bool needs_refresh = false;
+	bool needs_refresh = false; // because of the player
+	bool needs_update = false; // because time went on. Waits while a finger is down.
+	double unsaved = 0, texts_age = 0; // seconds
+	Dictionary saved_story;
 };
 
 } // namespace godot

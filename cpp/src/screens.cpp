@@ -27,11 +27,13 @@ void Screen::top_bar() {
 	const float step = longest > 999 ? 82 : 68; // bigger numbers need more room
 	int i = 0;
 	for (const char *name : { "food", "wood", "stone", "iron" }) {
-		ui::amount(left, name, itos(town->stock[name]), Vector2(40 + step * i++, 4), 36, ui::TEXT, 18);
+		const String resource = name;
+		keep(ui::amount(left, name, itos(town->stock[name]), Vector2(40 + step * i++, 4), 36, ui::TEXT, 18), [town, resource] { return itos(town->stock[resource]); });
 	}
 	ui::touch(left, Rect2(40, 0, step, 44), [this] { game->open(make_food_screen()); });
-	ui::amount(middle, "people", itos(town->people_count) + "/" + itos(town->room), Vector2(474, 4), 36, ui::TEXT, 18);
-	ui::amount(middle, "morale", itos(town->morale), Vector2(town->room > 99 ? 580 : 560, 4), 36, ui::TEXT, 18);
+	const int room = town->get_room();
+	ui::amount(middle, "people", itos(town->count_people()) + "/" + itos(room), Vector2(474, 4), 36, ui::TEXT, 18);
+	keep(ui::amount(middle, "morale", itos(town->morale), Vector2(room > 99 ? 580 : 560, 4), 36, ui::TEXT, 18), [town] { return itos(town->morale); });
 	ui::touch(middle, Rect2(556, 0, 90, 44), [this] { game->open(make_morale_screen()); });
 	ui::button(right, "Menu", Rect2(694, 0, 110, 42), ui::BROWN, [this] { game->open(make_pause_screen()); });
 	ui::image(middle, ui::icon("emblem"), Rect2(386, 1, 72, 72));
@@ -55,18 +57,53 @@ Control *Screen::full_panel(const String &title) {
 	return place;
 }
 
-void Screen::idle_marks(Control *canvas) const {
-	for (const Person *person : game->town->get_idle()) {
+void Screen::update_live() const {
+	for (const std::function<void()> &update : live) {
+		update();
+	}
+}
+
+void Screen::keep(Label *label, const std::function<String()> &text) {
+	live.push_back([label, text] {
+		const String now = text();
+		if (label->get_text() != now) {
+			label->set_text(now);
+		}
+	});
+}
+
+void Screen::keep(Control *drawing) {
+	live.push_back([drawing] { drawing->queue_redraw(); });
+}
+
+void Screen::people_marks(Control *canvas) const {
+	for (const std::unique_ptr<Person> &person : game->town->people) {
+		const bool ready = game->town->is_ready_to_advance(person.get()), waits = person->stage == Person::WAITING;
 		const Vector3 head = person->node->get_position() + Vector3(0, 5.4, 0);
-		if (person->walking || game->camera->is_position_behind(head)) {
+		if ((!ready && !waits && !person->is_idle()) || game->camera->is_position_behind(head)) {
 			continue;
 		}
-		const Vector2 tip = game->camera->get_screen(head);
-		const PackedVector2Array shape = { tip, tip + Vector2(-8, -13), tip + Vector2(8, -13) };
+		// An arrow up for a new class, else one that points at the person.
+		const Vector2 tip = game->camera->get_screen(head) - Vector2(0, ready ? 14 : 0);
+		const float side = ready ? 14 : -14;
+		const PackedVector2Array shape = { tip, tip + Vector2(-8, side), tip + Vector2(8, side) };
 		PackedVector2Array line = shape;
 		line.push_back(tip);
-		canvas->draw_colored_polygon(shape, Color::hex(0xFFF3C4FF));
+		canvas->draw_colored_polygon(shape, ready ? ui::SELECTED : waits ? Color::hex(0xE8803CFF) : Color::hex(0xFFF3C4FF));
 		canvas->draw_polyline(line, Color::hex(0x1A1208FF), 2, true);
+	}
+}
+
+void Screen::building_marks(Control *canvas) const {
+	for (const std::unique_ptr<Place> &place : game->town->places) {
+		const Vector3 above = place->node->get_position() + Vector3(0, place->built ? 9 : 5, 0);
+		if (!place->needs_builders() || game->camera->is_position_behind(above)) {
+			continue;
+		}
+		const Rect2 bar = Rect2(game->camera->get_screen(above) - Vector2(26, 5), Vector2(52, 9));
+		canvas->draw_rect(bar.grow(1.5), Color(0, 0, 0));
+		canvas->draw_rect(bar, Color::hex(0x3A3222FF));
+		canvas->draw_rect(Rect2(bar.position, Vector2(bar.size.x * place->get_progress(), bar.size.y)), ui::METER);
 	}
 }
 

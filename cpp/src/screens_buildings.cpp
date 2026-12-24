@@ -11,6 +11,10 @@ public:
 			place(place), seen(MIN(place->node->get_level() + 1, 3)) {}
 
 	void build() override {
+		if (place->gone) {
+			game->back();
+			return;
+		}
 		top_bar();
 		Control *panel = bottom_panel(178);
 		Town *town = game->town;
@@ -18,11 +22,34 @@ public:
 		const Dictionary information = Dictionary(Town::data()["buildings"])[kind];
 		const Array levels = information["levels"];
 		const int now = place->node->get_level();
-		const bool busy = place->upgrade_left > 0;
+		const bool busy = place->built && place->needs_builders();
 		ui::text(panel, information["name"], Rect2(52, 219, 168, 21), 19, ui::TITLE, ui::HEAD);
-		ui::text(panel, busy ? "Upgrading to level " + itos(now + 1) : "Level " + itos(now), Rect2(52, 247, 168, 17), 17);
-		ui::paragraph(panel, information.get("about", information.get("info", "")), Rect2(52, 272, 160, 50));
-		if (kind == "town_centre") {
+		if (place->needs_builders()) {
+			const auto get_progress = [this] { return String(place->built ? "Upgrading, " : "Building, ") + itos(place->get_progress() * 100) + "%"; };
+			keep(ui::text(panel, get_progress(), Rect2(52, 247, 168, 17), 17), get_progress);
+		} else {
+			ui::text(panel, "Level " + itos(now), Rect2(52, 247, 168, 17), 17);
+		}
+		const auto get_about = [=, this]() -> String {
+			const int builders = town->count_working("build");
+			if (place->needs_builders()) {
+				return builders == 0 ? String("Nobody builds. Send someone.") : itos(builders) + (builders == 1 ? " builder" : " builders") + " in the town.";
+			}
+			if (kind == "blacksmith") {
+				return itos(Math::ceil(town->tools)) + " tools for " + itos(town->count_people()) + " people. Tools make work faster.";
+			}
+			if (kind == "temple") {
+				return "Religion is at " + itos(town->religion) + "%. Priests raise it.";
+			}
+			if (kind == "storehouse") {
+				return "The town can keep " + itos(town->get_space("stone")) + " of each, and more food and wood.";
+			}
+			return information.get("about", information.get("info", ""));
+		};
+		keep(ui::paragraph(panel, get_about(), Rect2(52, 270, 164, 54), 15), get_about);
+		if (place->needs_builders()) {
+			ui::button(panel, "Send builders", Rect2(52, 324, 156, 46), town->count_working("build") == 0 ? ui::GOLDEN : ui::BROWN, [this] { game->open(make_idle_screen(nullptr, "build")); });
+		} else if (kind == "town_centre") {
 			ui::button(panel, town->recruit ? "On the way" : "Recruit", Rect2(52, 324, 156, 46), ui::BROWN, [this] { game->open(make_recruit_screen(place)); });
 		} else if (kind == "school") {
 			ui::button(panel, "Learning", Rect2(52, 324, 156, 46), ui::BROWN, [this] { game->open(make_technology_screen()); });
@@ -48,9 +75,9 @@ public:
 		const Array level = levels[seen - 1];
 		ui::text(panel, level[0], Rect2(586, 221, 212, 17), 17);
 		const Rect2 rect = Rect2(586, 320, 206, 50);
-		if (busy && seen == now + 1) {
-			ui::button(panel, "Stop the upgrade", rect, ui::BROWN, [this] {
-				game->town->stop_upgrade(place);
+		if (!place->built || (busy && seen == now + 1)) {
+			ui::button(panel, place->built ? "Stop the upgrade" : "Take it away", rect, ui::BROWN, [this] {
+				game->town->stop_work(place);
 				game->refresh();
 			});
 			return;
@@ -63,9 +90,9 @@ public:
 			cost["stone"] = stone;
 			ui::amount(panel, "wood", itos(wood), Vector2(586, 266), 30, wood > (int)town->stock["wood"] ? ui::BAD : ui::TEXT);
 			ui::amount(panel, "stone", itos(stone), Vector2(650, 266), 30, stone > (int)town->stock["stone"] ? ui::BAD : ui::TEXT);
-			ui::amount(panel, "people", itos(town->people_count) + "/" + itos(people), Vector2(714, 266), 30, people > town->people_count ? ui::BAD : ui::TEXT);
-			if (missing.is_empty() && people > town->people_count) {
-				missing = "Needs " + itos(people - town->people_count) + " more people";
+			ui::amount(panel, "people", itos(town->count_people()) + "/" + itos(people), Vector2(714, 266), 30, people > town->count_people() ? ui::BAD : ui::TEXT);
+			if (missing.is_empty() && people > town->count_people()) {
+				missing = "Needs " + itos(people - town->count_people()) + " more people";
 			}
 			if (missing.is_empty()) {
 				missing = town->find_missing(cost);
@@ -97,7 +124,7 @@ public:
 		Control *panel = bottom_panel(234);
 		Town *town = game->town;
 		const Array kinds = Town::data()["recruits"];
-		const int space = MAX(town->room - town->people_count, 0);
+		const int space = MAX(town->get_room() - town->count_people(), 0);
 		ui::text(panel, "Recruit", Rect2(52, 164, 200, 21), 19, ui::TITLE, ui::HEAD);
 		ui::text(panel, space > 0 ? "Room for " + itos(space) + " more" : String("No room, build a house"), Rect2(290, 167, 206, 16), 16, ui::MUTED, ui::BODY, ui::RIGHT);
 		for (int i = 0; i < kinds.size(); i++) {
@@ -164,6 +191,10 @@ public:
 		Town *town = game->town;
 		const Array kinds = Town::data()["soldiers"];
 		ui::text(panel, "Barracks", Rect2(52, 198, 200, 21), 19, ui::TITLE, ui::HEAD);
+		const int now = place->node->get_level();
+		if (now < 3) { // the same screen as for other buildings has the upgrade
+			ui::button(panel, "Upgrade", Rect2(176, 192, 90, 30), ui::BROWN, [this] { game->open(make_place_info_screen(place, true)); }, 15);
+		}
 		ui::text(panel, "Create a soldier directly", Rect2(52, 224, 214, 16), 16, ui::MUTED, ui::BODY);
 		for (int i = 0; i < kinds.size() && i < 2; i++) {
 			const Dictionary kind = kinds[i];
@@ -206,7 +237,7 @@ public:
 		}
 		String missing = town->general_level < general ? "Needs general level " + itos(general) : have < military ? "Needs military level " + itos(military) : "";
 		if (missing.is_empty()) {
-			missing = town->people_count >= town->room ? String("Needs another house") : town->find_missing(cost);
+			missing = town->count_people() >= town->get_room() ? String("Needs another house") : town->find_missing(cost);
 		}
 		if (missing.is_empty()) {
 			ui::button(panel, "Create", rect, ui::GOLDEN, [this, kind] {
@@ -227,8 +258,8 @@ private:
 
 namespace godot {
 
-Screen *make_place_info_screen(Place *place) {
-	if (place->node->get_kind() == "barracks") {
+Screen *make_place_info_screen(Place *place, bool levels) {
+	if (!levels && place->node->get_kind() == "barracks" && place->built) {
 		return new BarracksScreen(place);
 	}
 	return new PlaceInfoScreen(place);

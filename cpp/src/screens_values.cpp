@@ -16,7 +16,7 @@ public:
 		ui::framed(panel, ui::icon("feast"), Rect2(54, 72, 68, 68));
 		percent = ui::text(panel, "", Rect2(134, 71, 110, 45), 40, ui::TITLE, ui::HEAD);
 		beside = ui::text(panel, "of the normal ration", Rect2(242, 95, 170, 16), 16, ui::MUTED, ui::BODY);
-		lasts = ui::text(panel, "", Rect2(134, 119, 260, 17), 17);
+		lasts = ui::text(panel, "", Rect2(134, 119, 284, 17), 17);
 		ui::slider(panel, Rect2(54, 182, 357, 48), 50, 200, 5, town->ration, [this](float value) {
 			game->town->ration = value;
 			show_ration();
@@ -45,14 +45,11 @@ public:
 		ui::box(panel, Rect2(433, 72, 357, 62));
 		ui::framed(panel, ui::icon("basket"), Rect2(440, 79, 48, 48));
 		ui::text(panel, "Extra meal", Rect2(498, 84, 140, 19), 18);
-		const int meal = rules["extra_meal"];
-		ui::text(panel, town->extra_meal_given ? String("Handed out") : "Uses " + itos(meal) + " food", Rect2(498, 106, 140, 15), 15, ui::MUTED, ui::BODY);
+		const int meal = town->get_extra_meal();
+		ui::text(panel, town->extra_meal_given ? String("Handed out today") : "Uses " + itos(meal) + " food", Rect2(498, 106, 140, 15), 15, ui::MUTED, ui::BODY);
 		if (!town->extra_meal_given && (int)town->stock["food"] >= meal) {
-			ui::button(panel, "Hand out", Rect2(648, 80, 135, 46), ui::GOLDEN, [this, meal] {
-				Dictionary cost;
-				cost["food"] = meal;
-				game->town->pay(cost);
-				game->town->extra_meal_given = true;
+			ui::button(panel, "Hand out", Rect2(648, 80, 135, 46), ui::GOLDEN, [this] {
+				game->town->give_extra_meal();
 				game->refresh();
 			});
 		} else {
@@ -89,11 +86,11 @@ private:
 		static const char *SHORT[] = { "no problem.", "people work normally.", "no problem." };
 		static const char *LONG[] = { "people slow down, then revolt.", "people work normally.", "people get lazy and slow down." };
 		const Town *town = game->town;
-		const float per_day = (float)Dictionary(Town::data()["ration"])["food_per_day"] * town->people_count / 5 * town->ration / 100;
+		const float per_day = MAX(town->get_food_per_day(), 0.1);
 		const String value = itos(town->ration) + "%";
 		percent->set_text(value);
 		beside->set_position(Vector2(142 + ui::width_of(value, 40, ui::HEAD), beside->get_position().y));
-		lasts->set_text(String(town->stock["food"]) + " food, lasts " + itos((int)town->stock["food"] / per_day) + " days");
+		lasts->set_text(String(town->stock["food"]) + " food, lasts " + itos((int)town->stock["food"] / per_day) + " days" + (town->get_ration() < town->ration ? ", now " + itos(town->get_ration()) + "%" : String()));
 		effects[0]->set_text(SHORT[get_zone()]);
 		effects[1]->set_text(LONG[get_zone()]);
 		zones->queue_redraw();
@@ -111,7 +108,7 @@ public:
 	void build() override {
 		Town *town = game->town;
 		Control *panel = full_panel("Town morale");
-		const Dictionary rules = Town::data()["morale"], parts = town->start["morale_parts"];
+		const Dictionary rules = Town::data()["morale"];
 		const int revolt = rules["revolt_under"];
 		ui::image(panel, ui::icon("morale"), Rect2(109, 101, 150, 150));
 		ui::text(panel, itos(town->morale), Rect2(109, 146, 150, 56), 50, ui::TITLE, ui::HEAD, ui::CENTER);
@@ -125,14 +122,15 @@ public:
 		});
 		ui::text(panel, "Under " + itos(revolt) + ", people revolt", Rect2(54, 322, 260, 15), 15, ui::MUTED, ui::BODY, ui::CENTER);
 
-		const int food = parts["food"], battles = parts["battles"], losses = parts["losses"], leader = parts["administrator"], faith = parts["religion"];
+		const int food = town->get_morale_part("food"), battles = town->get_morale_part("battles"), losses = town->get_morale_part("losses");
+		const int leader = town->get_morale_part("administrator"), faith = town->get_morale_part("religion"), good_days = town->good_food_days;
 		const bool temple = town->has_building("temple");
 		row(panel, 0, "town_centre", "Starting point", "Every town you found starts here", rules["start"], false);
-		row(panel, 1, "grain", "Food", "Good ration for 12 days", food, true, [this] { game->open(make_food_screen()); });
+		row(panel, 1, "grain", "Food", town->hungry_days > 0 ? String("There is no food") : good_days == 0 ? String("The ration is too small") : "Well fed for " + itos(good_days) + (good_days == 1 ? " day" : " days"), food, true, [this] { game->open(make_food_screen()); });
 		row(panel, 2, "spear", "Battles", battles > 0 ? "Won battles make people proud" : "None yet", battles, true);
 		row(panel, 3, "skull", "Losses", losses < 0 ? "People miss the dead" : "Nobody has died", losses, true);
 		row(panel, 4, "scales", "Administrator", leader > 0 ? "Keeps the town in order" : "None yet", leader, true);
-		row(panel, 5, "temple", "Religion", temple ? "The temple raises morale" : "No temple yet. Build one to raise morale", faith, true,
+		row(panel, 5, "temple", "Religion", temple ? faith > 0 ? "Priests in the temple raise it" : "Nobody prays in the temple" : "No temple yet. Build one to raise morale", faith, true,
 				temple ? ui::Action() : [this] { game->open(make_build_screen()); });
 	}
 

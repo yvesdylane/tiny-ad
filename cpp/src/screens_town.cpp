@@ -26,6 +26,9 @@ public:
 		const int idle = game->town->get_idle().size();
 		Control *left = game->at(Game::BOTTOM_LEFT), *right = game->at(Game::BOTTOM_RIGHT);
 		small_map(left);
+		Town *town = game->town;
+		const auto get_day = [town] { return "Day " + itos(town->day); };
+		keep(ui::text(left, get_day(), Rect2(44, 50, 100, 20), 18, ui::TITLE), get_day);
 		if (idle > 0) {
 			const String label = itos(idle) + " idle";
 			ui::button(left, label, Rect2(172, 328, 92 + ui::width_of(label, 19), 50), ui::GOLDEN,
@@ -37,7 +40,8 @@ public:
 	}
 
 	void draw_marks(Control *canvas) override {
-		idle_marks(canvas);
+		building_marks(canvas);
+		people_marks(canvas);
 		if (marks) {
 			marks->queue_redraw();
 		}
@@ -58,7 +62,7 @@ private:
 		marks = ui::drawing(disc, Rect2(0, 0, SIZE, SIZE), [this, SIZE](Control *c) {
 			const float scale = SIZE / game->town->get_map_size();
 			const auto spot = [&](const Vector3 &place) { return Vector2(SIZE / 2 - place.x * scale, SIZE / 2 - place.z * scale); };
-			const float dot = game->town->people.size() > 30 ? 0.9 : 1.8;
+			const float dot = game->town->count_people() > 30 ? 0.9 : 1.8;
 			for (const std::unique_ptr<Person> &person : game->town->people) {
 				c->draw_circle(spot(person->node->get_position()), dot + 0.6, Color(0, 0, 0));
 				c->draw_circle(spot(person->node->get_position()), dot, Color::hex(0x4A72E8FF));
@@ -194,6 +198,7 @@ public:
 		if (free) {
 			ui::button(right, "Build here", Rect2(645, 324, 159, 54), ui::GOLDEN, [this] {
 				Town *town = game->town;
+				const String kind = this->kind;
 				const Vector3 position = ghost->get_position();
 				const float turn = ghost->get_rotation().y;
 				game->back_to_start();
@@ -299,13 +304,19 @@ private:
 // Giving work to those who have none.
 class IdleScreen : public Screen {
 public:
-	explicit IdleScreen(Person *only) :
-			only(only) {}
+	IdleScreen(Person *only, const String &task) :
+			only(only), task(task) {}
 
 	void build() override {
 		if (people.empty()) {
 			people = game->town->get_idle();
 			total = people.size();
+			nobody_idle = people.empty() && !only;
+			if (nobody_idle) { // then someone has to leave their work
+				for (const std::unique_ptr<Person> &person : game->town->people) {
+					people.push_back(person.get());
+				}
+			}
 			if (only) { // someone may change work too
 				people = { only };
 				total = 1;
@@ -313,11 +324,11 @@ public:
 			if (people.size() > MOST) {
 				people.resize(MOST);
 			}
-			chosen.assign(people.size(), true);
+			chosen.assign(people.size(), !nobody_idle);
 		}
 		top_bar();
 		Control *panel = bottom_panel(218);
-		const String title = only ? String("Change task") : itos(total) + (total == 1 ? " idle citizen" : " idle citizens");
+		const String title = only ? String("Change task") : nobody_idle ? String("Nobody is idle") : itos(total) + (total == 1 ? " idle citizen" : " idle citizens");
 		ui::text(panel, title, Rect2(52, 179, 210, 20), 18, ui::TITLE, ui::HEAD);
 		const bool few = people.size() <= 3;
 		const int columns = few ? 3 : 4;
@@ -338,7 +349,7 @@ public:
 				chosen.assign(people.size(), !all);
 				game->refresh();
 			}, 17);
-			ui::text(panel, "Tap a face to leave them out", Rect2(52, 353, 210, 15), 15, ui::MUTED, ui::BODY);
+			ui::text(panel, nobody_idle ? "Tap who should change work" : "Tap a face to leave them out", Rect2(52, 353, 210, 15), 15, ui::MUTED, ui::BODY);
 		}
 
 		ui::divider(panel, 270, 180, 190);
@@ -355,6 +366,11 @@ public:
 			ui::framed(panel, ui::icon(other["icon"]), Rect2(x + 5.5, y, 54, 54), task == name, locked ? 0.35 : 1);
 			if (locked) {
 				ui::image(panel, ui::icon("lock"), Rect2(x + 16, y + 11, 32, 32));
+			}
+			const int busy = game->town->count_working(name);
+			if (busy > 0) {
+				ui::shade(panel, Rect2(x + 39, y + 34, 18, 17), Color(0, 0, 0, 0.75));
+				ui::text(panel, itos(busy), Rect2(x + 39, y + 34, 18, 17), 15, ui::TITLE, ui::HEAVY, ui::CENTER);
 			}
 			ui::text(panel, other["label"], Rect2(x, y + 58, 65, 15), 15, locked ? ui::MUTED : ui::TEXT, ui::BOLD, ui::CENTER);
 			ui::touch(panel, Rect2(x, y, 65, 76), [this, name] {
@@ -377,7 +393,10 @@ public:
 		}, 19);
 	}
 
-	void draw_marks(Control *canvas) override { idle_marks(canvas); }
+	void draw_marks(Control *canvas) override {
+		people_marks(canvas);
+		building_marks(canvas);
+	}
 
 private:
 	static constexpr size_t MOST = 8;
@@ -385,7 +404,7 @@ private:
 	std::vector<Person *> get_chosen() const {
 		std::vector<Person *> list;
 		for (size_t i = 0; i < people.size(); i++) {
-			if (chosen[i]) {
+			if (chosen[i] && !people[i]->gone) {
 				list.push_back(people[i]);
 			}
 		}
@@ -400,7 +419,8 @@ private:
 	std::vector<Person *> people;
 	std::vector<bool> chosen;
 	int total = 0;
-	String task = "wood";
+	bool nobody_idle = false;
+	String task;
 };
 
 // Choosing where people should meet.
@@ -421,7 +441,7 @@ public:
 		ui::button(game->at(Game::BOTTOM_RIGHT), "Gather " + itos(people.size()) + " here", Rect2(612, 324, 192, 54), ui::GOLDEN, [this] {
 			for (size_t i = 0; i < people.size(); i++) { // side by side, in a ring
 				const Vector3 beside = people.size() == 1 ? Vector3() : Vector3(3, 0, 0).rotated(Vector3(0, 1, 0), i * Math::TAU / people.size());
-				game->town->walk_to(people[i], flag + beside);
+				game->town->gather(people[i], flag + beside);
 			}
 			game->back_to_start();
 			game->open(make_map_screen());
@@ -431,7 +451,7 @@ public:
 	void tap(const Vector2 &point) override { flag = game->camera->get_ground(point); }
 
 	void draw_marks(Control *canvas) override {
-		idle_marks(canvas);
+		people_marks(canvas);
 		if (!placed || game->camera->is_position_behind(flag)) {
 			return;
 		}
@@ -472,8 +492,8 @@ Screen *make_build_screen() {
 Screen *make_place_screen(const String &kind) {
 	return new PlaceScreen(kind);
 }
-Screen *make_idle_screen(Person *only) {
-	return new IdleScreen(only);
+Screen *make_idle_screen(Person *only, const String &task) {
+	return new IdleScreen(only, task);
 }
 Screen *make_gather_screen(const std::vector<Person *> &people) {
 	return new GatherScreen(people);

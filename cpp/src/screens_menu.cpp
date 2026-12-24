@@ -57,11 +57,16 @@ public:
 	void build() override {
 		backdrop(VILLAGE_VIEW, 0);
 		Control *panel = full_panel("Adventure");
-		const Town *story = game->story;
-		const Dictionary start = Dictionary(Town::data()["starts"])["village"];
-		const int day = story ? story->day : (int)start["day"], people = story ? story->people_count : (int)start["people"];
+		const Dictionary story = game->get_story();
 		ui::framed(panel, get_view("village"), Rect2(54, 72, 400, 214));
 		ui::paragraph(panel, "The game stops when you close it and goes on from the same moment. The story is lost if all your people die.", Rect2(54, 298, 400, 60));
+		if (story.is_empty()) {
+			ui::text(panel, "A new story", Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
+			ui::paragraph(panel, "You begin with five people, a few small buildings and some food. Give everyone a task, and watch the food.", Rect2(476, 102, 314, 90), 17, ui::TEXT);
+			ui::button(panel, "Begin", Rect2(476, 314, 314, 54), ui::GOLDEN, [this] { game->play_story(true); }, 21);
+			return;
+		}
+		const int day = story["day"], people = story["people_count"];
 		if (asking) {
 			ui::text(panel, "Start a new story?", Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
 			ui::paragraph(panel, vformat("There is only one story at a time. Your town of day %d and its %d people will be erased for good.", day, people),
@@ -77,8 +82,8 @@ public:
 		const struct {
 			const char *icon, *name;
 			int value;
-		} ROWS[] = { { "people", "People", people }, { "scroll", "General level", story ? story->general_level : (int)start["general"] },
-			{ "morale", "Morale", story ? story->morale : (int)start["morale"] } };
+		} ROWS[] = { { "people", "People", people }, { "scroll", "General level", (int)story["general_level"] },
+			{ "morale", "Morale", (int)story["morale"] } };
 		for (int i = 0; i < 3; i++) {
 			const float y = 101 + i * 50;
 			ui::box(panel, Rect2(476, y, 314, 44));
@@ -230,6 +235,30 @@ public:
 	}
 };
 
+// Everyone is dead.
+class LostScreen : public MenuScreen {
+public:
+	explicit LostScreen(bool story) :
+			story(story) {}
+
+	void build() override {
+		const Vector2 size = game->get_window_size();
+		Control *place = game->at(Game::MIDDLE);
+		ui::shade(place, Rect2((Vector2(844, 390) - size) / 2, size), Color(0, 0, 0, 0.5));
+		ui::panel(place, Rect2(232, 48, 380, 294));
+		ui::image(place, ui::icon("skull"), Rect2(382, 66, 80, 80));
+		ui::text(place, "Nobody is left", Rect2(232, 154, 380, 26), 24, ui::TITLE, ui::HEAD, ui::CENTER);
+		ui::text(place, "Your town lived until day " + itos(game->town->day) + ".", Rect2(232, 192, 380, 18), 17, ui::TEXT, ui::BODY, ui::CENTER);
+		if (story) {
+			ui::button(place, "Start a new story", Rect2(260, 224, 324, 48), ui::GOLDEN, [this] { game->play_story(true); }, 20);
+		}
+		ui::button(place, "Leave", Rect2(260, 280, 324, 44), ui::BROWN, [this] { game->leave_town(); });
+	}
+
+private:
+	bool story;
+};
+
 class SettingsScreen : public MenuScreen {
 public:
 	void build() override {
@@ -277,6 +306,9 @@ Screen *make_pause_screen() {
 }
 Screen *make_settings_screen() {
 	return new SettingsScreen;
+}
+Screen *make_lost_screen(bool story) {
+	return new LostScreen(story);
 }
 
 } // namespace godot

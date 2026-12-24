@@ -18,7 +18,6 @@ using namespace godot;
 
 namespace {
 
-const float WALK_SPEED = 5.5;
 const int MASK_SIZE = 256;
 
 std::unique_ptr<Dictionary> shared_data;
@@ -100,18 +99,20 @@ void Town::free_library() {
 	shared_data.reset();
 }
 
-void Town::begin(const String &start_name) {
+
+void Town::begin(const String &start_name, const Dictionary &saved) {
 	random.instantiate();
-	random->set_seed(7);
+	random->randomize();
 	start = Dictionary(data()["starts"])[start_name];
 	for (const char *name : { "food", "wood", "stone", "iron" }) {
 		stock[name] = (int)start[name];
 	}
-	people_count = start["people"];
-	room = start["room"];
-	morale = start["morale"];
+	fields = Dictionary(start["fields"]).duplicate(true);
 	day = start["day"];
-	general_level = start["general"];
+	religion = start["religion"];
+	const Dictionary parts = start["morale_parts"];
+	food_part = good_food_days = parts["food"];
+	losses = parts["losses"];
 	const Array automatic = Dictionary(data()["ration"])["automatic"];
 	for (int i = 0; i < 3; i++) {
 		automatic_rations[i] = Array(automatic[i])[2];
@@ -128,30 +129,50 @@ void Town::begin(const String &start_name) {
 	const Array list = start["people_list"];
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
-		if (Building *building = Object::cast_to<Building>(nodes[i])) {
-			places.push_back(std::make_unique<Place>());
-			places.back()->node = building;
-		} else if (Citizen *citizen = Object::cast_to<Citizen>(nodes[i])) {
+		if (NatureObject *nature = Object::cast_to<NatureObject>(nodes[i])) {
+			add_source(nature);
+			continue;
+		}
+		Building *building = Object::cast_to<Building>(nodes[i]);
+		Citizen *citizen = Object::cast_to<Citizen>(nodes[i]);
+		if ((building || citizen) && !saved.is_empty()) { // the saved ones come instead
+			world->remove_child(Object::cast_to<Node>(nodes[i]));
+			memdelete(Object::cast_to<Node>(nodes[i]));
+		} else if (building) {
+			add_place(building);
+		} else if (citizen) {
 			Dictionary source;
 			if (people.size() < (size_t)list.size()) {
 				source = list[people.size()];
 			} else if (citizen->get_animation() == "walk") {
 				source = Dictionary(Array(data()["soldiers"])[0]).duplicate();
 				source["task"] = "patrol";
-			} else if (citizen->get_animation() == "work") {
-				source["task"] = random->randf() < 0.5 ? "farm" : "wood";
+			} else { // the scene of the full town only says who works
+				static const char *WORK[] = { "farm", "farm", "wood", "wood", "mine", "build" };
+				const String task = citizen->get_animation() == "work" ? WORK[random->randi() % 6] : "idle";
+				source["task"] = task;
+				if (task != "idle") {
+					Dictionary skills;
+					skills[Dictionary(Dictionary(data()["tasks"])[task])["skill"]] = Array::make(random->randi_range(0, 2), random->randi_range(0, 90));
+					source["skills"] = skills;
+				}
 			}
 			add_person(citizen, source);
 		}
 	}
+	if (!saved.is_empty()) {
+		restore(saved);
+	}
+	update_morale();
 	show_ground();
 	show_map();
 }
 
-void Town::add_person(Citizen *node, const Dictionary &source) {
+Person *Town::add_person(Citizen *node, const Dictionary &source) {
 	people.push_back(std::make_unique<Person>());
 	Person *person = people.back().get();
 	person->node = node;
+	person->home = node->get_position();
 	person->title = source.get("name", "Citizen");
 	person->task = source.get("task", "idle");
 	if (source.has("stats")) {
@@ -159,57 +180,136 @@ void Town::add_person(Citizen *node, const Dictionary &source) {
 		for (int i = 0; i < 4; i++) {
 			person->stats[i] = stats[i];
 		}
-	} else { // points spread randomly over the four stats
-		for (int left = source.get("points", 20); left > 0; left--) {
+	} else { // points spread randomly over the four stats, with at least one in each
+		const int least = source.get("points", 20);
+		for (int &stat : person->stats) {
+			stat = 1;
+		}
+		for (int left = random->randi_range(least, source.get("points_most", least)) - 4; left > 0; left--) {
 			person->stats[random->randi() % 4]++;
 		}
 	}
 	if (source.has("skills")) {
 		person->skills = Dictionary(source["skills"]).duplicate(true);
-	} else {
-		for (const char *name : { "axe", "farming", "archery" }) {
-			person->skills[name] = Array::make(0, random->randi_range(0, 60));
-		}
+	} else if (person->title != "Citizen") { // came with a class, so with its skill
+		person->skills[Dictionary(data()["class_skill"])[person->title]] = Array::make(Dictionary(data()["growing"])["own_class_skill"], 0);
 	}
 	const Array traits = data()["traits"];
 	person->traits = source.get("traits", traits[random->randi() % traits.size()]);
-	if (person->task == "idle") {
-		node->set_animation("idle");
+	person->node->set_animation("idle");
+	person->seconds = random->randf_range(0, 2); // not everyone at the same moment
+	return person;
+}
+
+Place *Town::add_place(Building *node) {
+	places.push_back(std::make_unique<Place>());
+	places.back()->node = node;
+	return places.back().get();
+}
+
+void Town::add_source(NatureObject *node) {
+	const Dictionary rules = Dictionary(data()["nature"]).get(node->get_kind(), Dictionary());
+	if (rules.is_empty()) {
+		return;
+	}
+	sources.push_back(std::make_unique<Source>());
+	Source *source = sources.back().get();
+	source->node = node;
+	source->kind = node->get_kind();
+	source->variant = node->get_variant();
+	source->amount = rules["amount"];
+}
+
+/// Buildings and thick things are in the way, fields and gates are not.
+void Town::find_paths() {
+	paths_changed = false;
+	paths.begin(get_map_size());
+	const TypedArray<Node> nodes = world->get_children();
+	for (int i = 0; i < nodes.size(); i++) {
+		const WorldModel *model = Object::cast_to<WorldModel>(nodes[i]);
+		if (!model || !model->is_visible()) {
+			continue;
+		}
+		const String kind = model->get_kind();
+		if (kind == "field" || kind == "gate" || kind == "grass" || kind == "berry_bush" || kind == "tree_stump") {
+			continue;
+		}
+		if (Object::cast_to<Building>(model) || kind.ends_with("deposit") || kind == "rock") {
+			paths.close(model->get_transform(), model->get_bounds());
+		} else {
+			paths.close_spot(model->get_position());
+		}
+	}
+	for (const std::unique_ptr<Person> &person : people) { // their way may be closed now
+		if (person->stage == Person::WALKING && !person->way.empty()) {
+			walk(person.get(), person->way.back());
+		}
 	}
 }
 
 std::vector<Person *> Town::get_idle() const {
 	std::vector<Person *> idle;
 	for (const std::unique_ptr<Person> &person : people) {
-		if (person->task == "idle" && person->school_days == 0) {
+		if (person->is_idle()) {
 			idle.push_back(person.get());
 		}
 	}
 	return idle;
 }
 
+int Town::count_working(const String &task) const {
+	return std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->task == task && person->school_days <= 0; });
+}
+
+int Town::get_by_level(const Place *place, const Array &by_level) const {
+	return by_level[CLAMP(place->node->get_level(), 1, (int)by_level.size()) - 1];
+}
+
+int Town::get_room() const {
+	int room = 0;
+	for (const std::unique_ptr<Place> &place : places) {
+		const Dictionary information = Dictionary(data()["buildings"])[place->node->get_kind()];
+		if (place->built && information.has("room")) {
+			room += get_by_level(place.get(), information["room"]);
+		}
+	}
+	return room;
+}
+
+int Town::get_space(const String &resource) const {
+	const Dictionary stores = data()["stores"];
+	int space = 0;
+	for (const std::unique_ptr<Place> &place : places) {
+		const Dictionary store = stores.get(place->node->get_kind(), Dictionary());
+		if (place->built && (store.has(resource) || store.has("all"))) {
+			space += get_by_level(place.get(), store.has("all") ? store["all"] : store[resource]);
+		}
+	}
+	return space;
+}
+
 int Town::get_field_level(const String &field) const {
-	return Array(Dictionary(start["fields"]).get(field, Array::make(1, 0)))[0];
+	return Array(fields.get(field, Array::make(1, 0)))[0];
 }
 
 int Town::get_field_percent(const String &field) const {
-	return Array(Dictionary(start["fields"]).get(field, Array::make(1, 0)))[1];
+	return Array(fields.get(field, Array::make(1, 0)))[1];
 }
 
 bool Town::has_building(const String &kind) const {
-	return std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->node->get_kind() == kind; });
+	return std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->built && place->node->get_kind() == kind; });
 }
 
 int Town::count_students() const {
-	return std::count_if(people.begin(), people.end(), [](const std::unique_ptr<Person> &person) { return person->school_days > 0; });
+	return std::count_if(people.begin(), people.end(), [](const std::unique_ptr<Person> &person) { return person->school_days > 0 || person->task == "study"; });
 }
 
 int Town::count_school_places() const {
 	const Array by_level = Dictionary(Dictionary(data()["buildings"])["school"])["places"];
 	int count = 0;
 	for (const std::unique_ptr<Place> &place : places) {
-		if (place->node->get_kind() == "school") {
-			count += (int)by_level[place->node->get_level() - 1];
+		if (place->built && place->node->get_kind() == "school") {
+			count += get_by_level(place.get(), by_level);
 		}
 	}
 	return count;
@@ -231,46 +331,23 @@ void Town::pay(const Dictionary &cost, int sign) {
 	}
 }
 
-Vector3 Town::find_goal(const String &task) {
-	const Array kinds = Dictionary(Dictionary(data()["tasks"])[task]).get("goal", Array());
-	std::vector<Node3D *> goals;
-	const TypedArray<Node> nodes = world->get_children();
-	for (int i = 0; i < nodes.size(); i++) {
-		WorldModel *model = Object::cast_to<WorldModel>(nodes[i]);
-		if (model && kinds.has(model->get_kind())) {
-			goals.push_back(model);
-		}
-	}
-	if (goals.empty()) {
-		return Vector3(random->randf_range(-8, 8), 0, -18);
-	}
-	// One of the nearest few, so that people spread out.
-	std::sort(goals.begin(), goals.end(), [](Node3D *a, Node3D *b) { return a->get_position().length_squared() < b->get_position().length_squared(); });
-	Node3D *goal = goals[random->randi() % MIN(goals.size(), (size_t)5)];
-	const Vector3 place = goal->get_position();
-	Building *building = Object::cast_to<Building>(goal);
-	if (building && building->get_kind() == "field") {
-		return place + Vector3(random->randf_range(-7, 7), 0, random->randf_range(-4, 4));
-	}
-	const float distance = building ? get_plot(building->get_kind()).y / 2 + 1.5 : 2.5;
-	const Vector3 front = building ? Vector3(0, 0, -1).rotated(Vector3(0, 1, 0), goal->get_rotation().y) : -place.normalized();
-	return place + front * distance + Vector3(random->randf_range(-2.5, 2.5), 0, 0);
-}
-
 void Town::set_task(Person *person, const String &task) {
-	person->task = task;
-	if (task == "idle") {
-		person->walking = false;
-		person->node->set_animation("idle");
-	} else {
-		walk_to(person, find_goal(task));
+	if (person->gone) {
+		return;
 	}
+	person->task = task;
+	person->school_days = 0;
+	person->home = person->node->get_position();
+	person->gathering = false;
+	decide(person);
 }
 
-void Town::walk_to(Person *person, const Vector3 &goal) {
-	person->goal = goal;
-	person->walking = true;
-	person->node->set_animation("walk");
+void Town::gather(Person *person, const Vector3 &goal) {
+	if (!person->gone) {
+		person->gathering = true;
+		person->home = goal;
+		walk(person, goal);
+	}
 }
 
 Dictionary Town::get_upgrade_cost(const Place *place) {
@@ -291,21 +368,51 @@ Dictionary Town::get_recruit_cost(const Dictionary &kind) {
 	return cost;
 }
 
-void Town::start_upgrade(Place *place) {
-	pay(get_upgrade_cost(place));
-	place->upgrade_left = data()["upgrade_seconds"];
+namespace {
+
+/// More work for what costs more.
+double get_work(const Dictionary &cost) {
+	const Dictionary rules = Town::data()["building_work"];
+	return (double)rules["seconds"] + (double)rules["per_resource"] * ((int)cost.get("wood", 0) + (int)cost.get("stone", 0));
 }
 
-void Town::stop_upgrade(Place *place) {
-	pay(get_upgrade_cost(place), -1);
-	place->upgrade_left = 0;
+} // namespace
+
+void Town::start_upgrade(Place *place) {
+	const Dictionary cost = get_upgrade_cost(place);
+	pay(cost);
+	place->work = place->work_left = get_work(cost);
+}
+
+void Town::stop_work(Place *place) {
+	place->work = place->work_left = 0;
+	if (place->built) {
+		pay(get_upgrade_cost(place), -1);
+	} else {
+		pay(Dictionary(Dictionary(data()["buildings"])[place->node->get_kind()])["cost"], -1);
+		place->gone = true;
+		place->node->set_visible(false);
+		world->remove_child(place->node);
+		add_child(place->node); // out of the way, until the town goes
+		const auto here = std::find_if(places.begin(), places.end(), [&](const std::unique_ptr<Place> &other) { return other.get() == place; });
+		cancelled.push_back(std::move(*here));
+		places.erase(here);
+		paths_changed = true;
+		show_ground();
+		show_map();
+	}
+	for (const std::unique_ptr<Person> &person : people) {
+		if (person->place == place) {
+			decide(person.get());
+		}
+	}
 }
 
 void Town::start_recruit(const Dictionary &kind, Place *at) {
 	pay(get_recruit_cost(kind));
 	recruit = std::make_unique<Recruit>();
 	recruit->kind = kind;
-	recruit->seconds_left = data()["recruit_seconds"];
+	recruit->seconds_left = (double)data()["recruit_seconds"] / (double)Array(data()["level_speed"])[at->node->get_level() - 1];
 	recruit->at = at;
 }
 
@@ -343,66 +450,34 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn) cons
 }
 
 Place *Town::build(const String &kind, const Vector3 &position, float turn) {
-	const Dictionary information = Dictionary(data()["buildings"])[kind];
-	pay(information["cost"]);
+	const Dictionary cost = Dictionary(Dictionary(data()["buildings"])[kind])["cost"];
+	pay(cost);
 	Building *building = memnew(Building);
 	building->set_kind(kind);
 	building->set_position(position);
 	building->set_rotation(Vector3(0, turn, 0));
 	world->add_child(building);
-	places.push_back(std::make_unique<Place>());
-	places.back()->node = building;
-	if (information.has("room")) {
-		room += (int)Array(information["room"])[0];
-	}
+	Place *place = add_place(building);
+	place->built = false;
+	place->work = place->work_left = get_work(cost);
+	show_progress(place);
+	paths_changed = true;
 	show_ground();
 	show_map();
-	return places.back().get();
+	if (count_working("build") == 0) {
+		tell("Nobody builds yet. Give someone the Build task");
+	}
+	for (const std::unique_ptr<Person> &person : people) { // builders without work come at once
+		if (person->task == "build" && person->stage == Person::WAITING) {
+			person->seconds = 0;
+		}
+	}
+	return place;
 }
 
-bool Town::advance(double delta) {
-	bool changed = false;
-	for (const std::unique_ptr<Person> &person : people) {
-		if (!person->walking) {
-			continue;
-		}
-		const Vector3 way = person->goal - person->node->get_position();
-		const float step = WALK_SPEED * delta;
-		if (way.length() > step) {
-			person->node->set_position(person->node->get_position() + way.normalized() * step);
-			person->node->set_rotation(Vector3(0, Math::atan2(-way.x, -way.z), 0));
-		} else {
-			person->walking = false;
-			person->node->set_animation(Dictionary(Dictionary(data()["tasks"])[person->task]).get("animation", "idle"));
-		}
-	}
-	for (const std::unique_ptr<Place> &place : places) {
-		if (place->upgrade_left > 0 && (place->upgrade_left -= delta) <= 0) {
-			place->upgrade_left = 0;
-			place->node->set_level(place->node->get_level() + 1);
-			const Dictionary information = Dictionary(data()["buildings"])[place->node->get_kind()];
-			if (information.has("room")) {
-				const Array by_level = information["room"];
-				room += (int)by_level[place->node->get_level() - 1] - (int)by_level[place->node->get_level() - 2];
-			}
-			show_map();
-			changed = true;
-		}
-	}
-	if (recruit && (recruit->seconds_left -= delta) <= 0) {
-		Citizen *citizen = memnew(Citizen);
-		citizen->randomize_look(random);
-		const Building *door = recruit->at->node;
-		const Vector3 front = Vector3(0, 0, -1).rotated(Vector3(0, 1, 0), door->get_rotation().y);
-		citizen->set_position(door->get_position() + front * (get_plot(door->get_kind()).y / 2));
-		world->add_child(citizen);
-		add_person(citizen, recruit->kind);
-		walk_to(people.back().get(), citizen->get_position() + front * 5 + Vector3(random->randf_range(-6, 6), 0, 0));
-		people_count++;
-		recruit.reset();
-		changed = true;
-	}
-	return changed;
+/// A site grows out of the ground.
+void Town::show_progress(Place *place) {
+	place->node->set_scale(place->built ? Vector3(1, 1, 1) : Vector3(1, 0.12 + 0.88 * place->get_progress(), 1));
 }
 
 void Town::draw_portraits() {
