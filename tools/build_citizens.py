@@ -4,10 +4,12 @@ Usage: blender -b --factory-startup --python-exit-code 1 \
            -P tools/build_citizens.py -- men|women OUTPUT.glb
 
 Each file holds five bodies and six hairstyles on one skeleton. Skin, hair,
-clothes and team colours are chosen in the game (see scripts/citizen.gd), so
+clothes and team colours are chosen in the game (see cpp/src/models/citizen.cpp), so
 the texture stores only their shading. Bones named grip_l, grip_r, back and
 belt carry no skin: they are the places where equipment is attached.
-Everything here is original.
+The models and the painting (paint_citizens.py) are original. The five movements made
+here are only for looking at the models: run borrow_movements.py afterwards, which
+replaces them with those of 0 A.D.
 """
 import math
 import sys
@@ -18,20 +20,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_kit
 from model_kit import Part, TINTS, build_light, mix, oval, set_materials, tube
+from paint_citizens import painter
 
 model_kit.TEXTURE_SIZE = 1024
 
-set_materials({
-    "skin": ((0.80, 0.78, 0.76), (0.97, 0.96, 0.95), (3, 3, 3), 0.1, True),
-    "hair": ((0.24, 0.24, 0.24), (1.0, 1.0, 1.0), (22, 2.5, 22), 0.3, True),
-    "garment": ((0.62, 0.62, 0.62), (0.95, 0.95, 0.95), (12, 3, 12), 0.4, True),
-    "team": ((0.60, 0.60, 0.60), (0.92, 0.92, 0.92), (12, 3, 12), 0.4, True),
-    "linen": ((0.36, 0.31, 0.23), (0.53, 0.47, 0.37), (12, 4, 12), 0.4, False),
-    "leather": ((0.10, 0.052, 0.027), (0.22, 0.125, 0.065), (8, 8, 8), 0.8, False),
-    "trousers": ((0.075, 0.062, 0.052), (0.15, 0.125, 0.10), (12, 5, 12), 0.4, False),
-    "lining": ((0.10, 0.085, 0.07), (0.17, 0.145, 0.12), (12, 4, 12), 0.2, False),
-    "brass": ((0.38, 0.22, 0.05), (0.75, 0.50, 0.14), (8, 8, 8), 1.2, False),
-})
+GREY = (0.5, 0.5, 0.5)
+set_materials({  # only creases and worn edges are baked; paint_citizens.py mixes the colours
+    name: (GREY, GREY, (1, 1, 1), edge, tinted) for name, edge, tinted in (
+        ("skin", 0.1, True), ("hair", 0.2, True), ("garment", 0.3, True), ("team", 0.3, True), ("linen", 0.3, False),
+        ("leather", 0.6, False), ("trousers", 0.3, False), ("lining", 0.1, False), ("brass", 0.9, False))})
 TINTS.update({"skin": (1, 0, 0, 0), "hair": (0, 1, 0, 0), "garment": (0, 0, 1, 0), "team": (0, 0, 0, 1)})
 
 WHO, OUTPUT = sys.argv[sys.argv.index("--") + 1:]
@@ -102,8 +99,8 @@ def skirt_weights(p):
     x, y, _ = p
     if y >= 2.2:
         return torso_weights(p)
-    follow = min((2.2 - y) / .7, 1.0) * .88
-    left = min(max(.5 + x / .44, 0), 1)
+    follow = min((2.2 - y) / .4, 1.0) * .97
+    left = min(max(.5 + x / .32, 0), 1)
     low = min(max((1.25 - y) / .8, 0), 1) * .55
     weights = {"pelvis": 1 - follow}
     for side, share in (("l", left), ("r", 1 - left)):
@@ -208,7 +205,7 @@ def apron(part, who, hem, material):
     """A cloth hanging down the front, from the chest or the waist."""
     rows = []
     for y, half in ((3.12, .16), (2.80, .19), (2.46, .24), (2.20, .28), ((2.2 + hem) / 2, .31), (hem, .32)):
-        width, front, _ = torso_ring(who, max(y, 2.22), .055 if y > 2.4 else .085)
+        width, front, _ = torso_ring(who, max(y, 2.22), .07 if y > 2.4 else .12)
         front += max(2.22 - y, 0) * (.17 if hem < 1.2 else .22)
         width += max(2.22 - y, 0) * .17
         rows.append((y, half, width, front))
@@ -254,7 +251,8 @@ def build_arm(body, who, side, s, sleeve):
     else:
         rows += [((x + .275, 2.47, .035), .084, {lower: 1.0}, "linen" if cloth == "garment" else "leather"), ((x + .29, 2.41, .045), .088, {lower: 1.0}, "linen" if cloth == "garment" else "leather"),
                  ((x + .292, 2.415, .045), .055, mix(**{lower: 1, hand: 1}), "skin")]
-    body.loft(tube([((px + push) * s, y, z) for (px, y, z), *_ in rows], [r[1] * k for r in rows], 7), [r[3] for r in rows[:-1]], [r[2] for r in rows], caps=(False, False))
+    rows += [((x + .308, 2.32, .06), .046, {hand: 1.0}, "skin")]  # reaches into the hand, so that no gap opens when it bends
+    body.loft(tube([((px + push) * s, y, z) for (px, y, z), *_ in rows], [r[1] * k for r in rows], 8), [r[3] for r in rows[:-1]], [r[2] for r in rows], caps=(False, False))
 
     h = (1 + (who["limb"] - 1) * .5) * (1 if MALE else .87)
 
@@ -274,6 +272,8 @@ def build_leg(body, who, side, s, boots, hidden):
     rows = [  # y, x, radius, z, weights, material up to the next row
         (2.10, .175, .185, 0, mix(pelvis=1, **{thigh: 1}), leg), (1.85, .195, .19, 0, {thigh: 1.0}, leg), (1.50, .215, .155, .012, {thigh: 1.0}, leg),
         (1.30, .224, .132, .018, mix(**{thigh: .75, calf: .25}), leg), (1.10, .232, .122, .018, mix(**{thigh: .25, calf: .75}), leg)]
+    room = torso_ring(who, 2.22)[0] / k  # stout thighs would come out of the skirt at the hip
+    rows = [(y, x, min(r, room - (x - .02) / k), *more) for y, x, r, *more in rows]
     if hidden:
         rows = rows[3:]
     if boots == "high":
@@ -295,7 +295,7 @@ def build_leg(body, who, side, s, boots, hidden):
 
 # --- Head --------------------------------------------------------------------
 
-HEAD_AT, HEAD_SCALE = (0, 3.82, .015), (1.17 if MALE else 1.14)
+HEAD_AT, HEAD_SCALE = (0, 3.82, .015), (1.09 if MALE else 1.07)
 SKULL = np.array([  # y, half width, front, back
     (-.170, .045, .130, .02), (-.150, .080, .188, .06), (-.110, .112, .212, .12), (-.060, .140, .222, .165), (-.010, .158, .228, .20), (.050, .174, .232, .235),
     (.145, .188, .231, .262), (.200, .193, .232, .272), (.270, .192, .222, .275), (.340, .176, .190, .255), (.410, .135, .135, .205), (.460, .075, .075, .125)])
@@ -561,91 +561,6 @@ def build_person(name, who):
     return body
 
 
-# --- Faces, painted into the texture -----------------------------------------
-
-def paint_faces(rgb, alpha, position):
-    """Eyes, brows and lips drawn into the skin's shading. Pixels with alpha 0 are
-    later multiplied by the skin colour; the eyes keep their own colours."""
-    for number, who in enumerate(PEOPLE.values()):
-        jaw, chin, nose, eye, brow, lips = who["face"]
-        local = (position - np.array(HEAD_AT) - np.array((number * 3.0, 0, 0))) / HEAD_SCALE
-        x, y, z = (local[:, :, i] for i in range(3))
-        here = (np.abs(x) < .20) & (y > -.2) & (y < .40) & (z > .06) & (alpha < .5)
-        u = np.abs(x)
-        soft = .0022
-
-        def inside(distance, blur=soft):
-            """1 where distance is negative, fading over blur."""
-            return np.clip(.5 - distance / (2 * blur), 0, 1) * here
-
-        def tint(amount, colour):
-            for i in range(3):
-                rgb[:, :, i] *= 1 - amount * (1 - colour[i])
-
-        def cover(amount, colour):
-            for i in range(3):
-                rgb[:, :, i] += (colour[i] - rgb[:, :, i]) * amount
-            alpha[:] = np.maximum(alpha, amount)
-
-        def spot(cx, cy, sx, sy):
-            return np.exp(-((u - cx) / sx) ** 2 - ((y - cy) / sy) ** 2) * here
-        # Warm cheeks, a shaded socket, the sides and underside of the nose, under the lip.
-        tint(.30 * spot(.105, .035, .045, .035), (1, .62, .55))
-        tint(.34 * spot(EYE[0] - .004, EYE[1] + .022, .050, .022), (.70, .50, .45))
-        tint(.35 * spot(.026, .020, .022, .010), (.55, .34, .30))
-        tint(.22 * spot(0, -.080, .040, .010), (.62, .45, .42))
-        tint(.40 * inside(.285 - y, .05), (.72, .60, .56))  # shadow of the hair
-
-        # The eye: an almond, its outer corner slightly raised.
-        half, up, down = .0375 * eye, (.0205 if MALE else .0235) * eye, .0135 * eye
-        ex = (u - EYE[0]) / half
-        ey = y - EYE[1] - .0035 * ex
-        arch = np.clip(1 - ex ** 2, 0, 1)
-        lid, floor = up * arch ** .75, -down * arch ** .85
-        almond = np.maximum(ey - lid, floor - ey)
-        almond = np.where(np.abs(ex) > 1, np.maximum(almond, (np.abs(ex) - 1) * half), almond)
-        white = inside(almond)
-        shade = np.clip((lid - ey) / (.018 * eye), 0, 1)  # the lid's shadow on the eye
-        cover(white, (.90, .87, .84))
-        tint(white * (1 - shade) * .55, (.55, .48, .48))
-        ring = np.hypot(u - EYE[0] + .001, (ey - .0035)) - .0168 * eye
-        iris = np.minimum(inside(ring), white)
-        cover(iris, (.33, .22, .14))
-        glow = np.clip((.004 - ey) / (.018 * eye), 0, 1)
-        cover(iris * glow * .7, (.56, .40, .25))
-        cover(np.minimum(inside(np.abs(ring + .001) - .0016), white) * .7, (.13, .08, .06))
-        tint(iris * (1 - shade) * .6, (.35, .30, .30))
-        cover(np.minimum(inside(np.hypot(u - EYE[0] + .001, ey - .0035) - .0075 * eye), white), (.05, .035, .035))
-        cover(np.minimum(inside(np.hypot(x - np.sign(x) * EYE[0] - .006, ey - .0095) - .0036 * eye), white), (.97, .97, .97))
-        # Lash line along the upper lid, thicker towards the outer corner; crease above; faint lower lid.
-        reach = np.clip((1.10 - np.abs(ex - .04)) * 6, 0, 1)
-        thick = (.0030 if MALE else .0044) * (1 + .45 * np.clip(ex, -1, 1.1))
-        cover(inside(np.abs(ey - lid - thick * .4) - thick) * reach * .92, (.12, .075, .06))
-        crease = up * 1.05 * np.clip(1 - (ex / 1.15) ** 2, 0, 1) ** .6 + .0105
-        tint(inside(np.abs(ey - crease) - .0012, .003) * np.clip((1.1 - np.abs(ex)) * 4, 0, 1) * .45, (.50, .32, .28))
-        tint(inside(np.abs(ey - floor + .001) - .0010, .0025) * np.clip((1 - np.abs(ex)) * 5, 0, 1) * .50, (.45, .28, .25))
-
-        # Brows: soft, tapering outwards.
-        bx = (u - .030) / .092
-        by = y - (.190 + .020 * np.sin(np.clip(bx, 0, 1) * 2.3) - .010 * bx)
-        weight = (.0085 if MALE else .0055) * brow * np.clip(1.15 - bx * .85, .1, 1)
-        tint(inside(np.abs(by) - weight, .0035) * inside(np.abs(bx - .5) - .5, .05) * .80, (.30, .20, .16))
-
-        # Lips: colour, then the line between them with softly raised corners.
-        width = .046 if MALE else .042
-        my = y + .0415 - .10 * u ** 2 / width
-        bow = np.clip(1 - (u / width) ** 2, 0, 1)
-        upper = .0125 * bow ** .7 * (1 - .22 * np.exp(-(u / .008) ** 2))
-        lower = .0165 * bow ** .6
-        mouth = inside(np.maximum(my - upper, -lower - my), .0035) * inside(u - width * .97, .003)
-        tint(mouth * lips, (.86, .47, .45))
-        tint(np.minimum(mouth, inside(-my, .003)) * .22, (.62, .45, .45))
-        tint(inside(np.abs(my) - .0016 * np.clip(1.2 - u / width, .2, 1), .0022) * inside(u - width * 1.04, .006) * .85, (.34, .17, .16))
-    # Godot's importer repaints pixels whose alpha is near 0, so store 0 as 0.1.
-    # The shader undoes this.
-    alpha[:] = .1 + .9 * alpha
-
-
 # --- Animations: turns are degrees about X, Y, Z. -X swings a limb forwards. --
 
 def WAVE(t, shift=0.0):
@@ -733,7 +648,7 @@ def main():
     build_light(f"citizens_{WHO}", parts, SKELETON, {
         "idle-loop": (4.0, idle), "walk-loop": (1.0, stride(step, 40, .045, 2, step * .8, 16)), "run-loop": (0.64, stride(step * 1.6, 80, .10, 11, 40, 74)),
         "work-loop": (1.5, work), "death": (1.5, death)},
-        {part.name: [part.name] for part in parts}, far_triangles=lambda name, count: 90 if name.startswith("hair_") else 520, paint=paint_faces, planar_detail=5.6)
+        {part.name: [part.name] for part in parts}, far_triangles=lambda name, count: 90 if name.startswith("hair_") else 520, paint=painter(PEOPLE, MALE, HEAD_AT, HEAD_SCALE, EYE), planar_detail=5.6)
 
 
 if __name__ == "__main__":

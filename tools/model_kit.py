@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from actor_to_glb import Glb, Mesh, compiled, inverse_matrix, local_pose, read_animation, read_skeleton, relative_to
 
 TEXTURE_SIZE = 1024
-POSITION_SHIFT = 20.0
+UNPAINTED = 0.735  # how the grey (0.5, 0.5, 0.5) of a material that is painted later is stored
 MATERIALS = {}  # filled by the build script, see make_material()
 MATERIAL_NAMES = []
 TINTS = {}  # material: which instance colour tints it, as an RGBA vertex colour
@@ -189,14 +189,6 @@ def make_material(name):
     mask = nodes.new("ShaderNodeEmission")
     mask.name = "mask"
     mask.inputs[0].default_value = (0, 0, 0, 1) if team else (1, 1, 1, 1)
-    place = nodes.new("ShaderNodeEmission")
-    place.name = "position"
-    # Shifted so that no coordinate is negative, which emission can't hold.
-    shifted = nodes.new("ShaderNodeVectorMath")
-    shifted.operation = "ADD"
-    shifted.inputs[1].default_value = (POSITION_SHIFT,) * 3
-    link(geometry.outputs["Position"], shifted.inputs[0])
-    link(shifted.outputs[0], place.inputs[0])
     output = nodes.new("ShaderNodeOutputMaterial")
     link(emission.outputs[0], output.inputs[0])
     target = nodes.new("ShaderNodeTexImage")
@@ -283,38 +275,74 @@ def unwrap(obj, head_parts, by_material=False, planar_detail=0.0):
     bpy.ops.object.mode_set(mode="OBJECT")
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
     mesh.set_sharp_from_angle(angle=math.radians(48))
+    if "hair" in MATERIAL_NAMES:  # hair is soft: no hard edges between its strands
+        sharp = mesh.attributes["sharp_edge"].data
+        for polygon in mesh.polygons:
+            if polygon.material_index == MATERIAL_NAMES.index("hair"):
+                for loop in polygon.loop_indices:
+                    sharp[mesh.loops[loop].edge_index].value = False
 
 
-def sharpen_positions(obj, baked):
-    """Baked positions are only half precision. Planar faces are unwrapped straight
-    from the front, so work out x and y for their pixels exactly.
-    """
-    mesh = obj.data
-    planar, owner, uv = mesh.attributes["planar"].data, mesh.attributes["part"].data, mesh.uv_layers.active.data
-    known = {}
-    for polygon in mesh.polygons:
-        if planar[polygon.index].value:
-            for loop in polygon.loop_indices:
-                known.setdefault(owner[polygon.index].value, []).append((*uv[loop].uv, 1.0, *mesh.vertices[mesh.loops[loop].vertex_index].co[:2]))
-    size = baked.shape[0]
-    v, u = 1 - (np.mgrid[:size, :size] + 0.5) / size
-    pixels = np.stack([1 - u, v, np.ones_like(u)], axis=-1)
-    for rows in known.values():
-        rows = np.array(rows)
-        exact = pixels @ np.linalg.lstsq(rows[:, :3], rows[:, 3:], rcond=None)[0] + POSITION_SHIFT
-        near = np.hypot(*(exact - baked[:, :, :2]).transpose(2, 0, 1)) < 0.02
-        baked[near, :2] = exact[near]
+class Surface:
+    """What each used pixel of the texture shows: part, material, position and normal."""
 
 
-def bake(obj, paint=None):
-    """paint(rgb, alpha, position) may change the colours, given each pixel's place on the model."""
+def survey(obj, parts, offsets):
+    """Work out the surface behind every pixel. pixels are the rows and columns in use."""
+    mesh, size = obj.data, TEXTURE_SIZE
+    mesh.calc_loop_triangles()
+    uv, owner, normals = mesh.uv_layers.active.data, mesh.attributes["part"].data, mesh.corner_normals
+    found = []
+    for triangle in mesh.loop_triangles:
+        part = owner[triangle.polygon_index].value
+        corners = np.array([(uv[loop].uv.x * size - .5, (1 - uv[loop].uv.y) * size - .5) for loop in triangle.loops])
+        low, high = np.floor(corners.min(0)).astype(int), np.ceil(corners.max(0)).astype(int) + 1
+        columns, rows = (axis.ravel() for axis in np.meshgrid(np.arange(low[0], high[0]), np.arange(low[1], high[1])))
+        edges = np.column_stack([corners, np.ones(3)])
+        if abs(np.linalg.det(edges)) < 1e-9:
+            continue
+        share = np.column_stack([columns, rows, np.ones(len(rows))]) @ np.linalg.inv(edges)
+        # Take in pixels which the triangle only touches, or thin ones would be missed.
+        used = (share > -.7 / max(np.ptp(corners, axis=0).max(), 1)).all(1) & (rows >= 0) & (rows < size) & (columns >= 0) & (columns < size)
+        share = np.clip(share[used], 0, 1)
+        share /= share.sum(1, keepdims=True)
+        places = np.array([parts[part].verts[mesh.loops[loop].vertex_index - offsets[part]] for loop in triangle.loops])
+        turns = np.array([normals[loop].vector for loop in triangle.loops])
+        count = len(share)
+        found.append((rows[used] * size + columns[used], share @ places, share @ turns, np.full(count, part), np.full(count, mesh.polygons[triangle.polygon_index].material_index)))
+    pixels, position, normal, part, material = (np.concatenate(column) for column in zip(*found))
+    pixels, first = np.unique(pixels, return_index=True)
+    surface = Surface()
+    surface.pixels = np.divmod(pixels, size)
+    surface.position, surface.normal = position[first].astype(np.float32), normal[first].astype(np.float32)
+    surface.normal /= np.maximum(np.linalg.norm(surface.normal, axis=1, keepdims=True), 1e-6)
+    surface.part, surface.material = part[first], np.array(MATERIAL_NAMES)[material[first]]
+    return surface
+
+
+def spread(layers, used, distance=8):
+    """Carry the colours past the edge of each island, so that no seam shows from afar."""
+    for _ in range(distance):
+        total, count = np.zeros_like(layers), np.zeros(used.shape, dtype=np.float32)
+        for axis, way in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near = np.roll(used, way, axis)
+            total += np.roll(layers, way, axis) * near[:, :, None]
+            count += near
+        new = ~used & (count > 0)
+        layers[new] = total[new] / count[new][:, None]
+        used = used | new
+
+
+def bake(obj, paint=None, parts=(), offsets=()):
+    """paint(light, surface) may choose the colours. It gets the creases and edges baked here,
+    as a brightness for each used pixel, and returns colours and alpha."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device, scene.cycles.samples = "CPU", 24
     scene.cycles.use_denoising = False
     layers = {}
-    for name in ("colour", "mask", "position") if paint else ("colour", "mask"):
-        image = bpy.data.images.new(name, TEXTURE_SIZE, TEXTURE_SIZE, alpha=False, float_buffer=name == "position")
+    for name in ("colour",) if paint else ("colour", "mask"):
+        image = bpy.data.images.new(name, TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
         image.colorspace_settings.name = "sRGB" if name == "colour" else "Non-Color"
         for material in obj.data.materials:
             nodes = material.node_tree.nodes
@@ -327,9 +355,14 @@ def bake(obj, paint=None):
         image.pixels.foreach_get(pixels)
         layers[name] = pixels.reshape(TEXTURE_SIZE, TEXTURE_SIZE, 4)[::-1]
     if paint:
-        sharpen_positions(obj, layers["position"])
-        paint(layers["colour"][:, :, :3], layers["mask"][:, :, 0], layers["position"][:, :, :3] - POSITION_SHIFT)
-    result = np.dstack([layers["colour"][:, :, :3], layers["mask"][:, :, :1]])
+        surface = survey(obj, parts, offsets)
+        result, used = np.zeros((TEXTURE_SIZE, TEXTURE_SIZE, 4), dtype=np.float32), np.zeros((TEXTURE_SIZE, TEXTURE_SIZE), dtype=bool)
+        result[:, :, 3] = 1
+        colours, alpha = paint(layers["colour"][surface.pixels][:, 0] / UNPAINTED, surface)
+        result[surface.pixels], used[surface.pixels] = np.column_stack([colours, alpha]), True
+        spread(result, used)
+    else:
+        result = np.dstack([layers["colour"][:, :, :3], layers["mask"][:, :, :1]])
     return Image.fromarray((np.clip(result, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
@@ -532,7 +565,7 @@ def build_light(name, parts, skeleton, clips, outfits, detailed=(), outline=0.0,
     bpy.ops.wm.read_factory_settings(use_empty=True)
     obj, offsets = assemble(parts)
     unwrap(obj, {i for i, p in enumerate(parts) if p.name in detailed}, by_material=bool(TINTS), planar_detail=planar_detail)
-    texture = bake(obj, paint)
+    texture = bake(obj, paint, parts, offsets)
     by_name = {part.name: (extract(obj, i, part, offsets[i], bone_index), part, bone_index.get(part.bone))
                for i, part in enumerate(parts)}
     if outline:

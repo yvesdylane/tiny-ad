@@ -2,11 +2,6 @@
 #include "town/town.h"
 #include "rules/rules.h"
 
-#include <godot_cpp/classes/box_mesh.hpp>
-#include <godot_cpp/classes/cylinder_mesh.hpp>
-#include <godot_cpp/classes/sphere_mesh.hpp>
-#include <godot_cpp/classes/standard_material3d.hpp>
-
 #include <algorithm>
 
 using namespace godot;
@@ -24,47 +19,23 @@ Vector2 get_plot(const Place *place) {
 
 } // namespace
 
-/// A bundle on someone's back, so that everyone can see what they bring.
+/// What someone brings, as others see it.
 Node3D *Town::make_load(const String &resource) {
-	Ref<Mesh> mesh;
-	Ref<StandardMaterial3D> material;
-	material.instantiate();
-	Vector3 turn;
-	if (resource == "wood") {
-		Ref<CylinderMesh> log;
-		log.instantiate();
-		log->set_top_radius(0.2);
-		log->set_bottom_radius(0.24);
-		log->set_height(2.6);
-		log->set_radial_segments(8);
-		log->set_rings(1);
-		mesh = log;
-		turn = Vector3(0, 0, Math::PI / 2);
-		material->set_albedo(Color(0.42, 0.28, 0.16));
-	} else if (resource == "food") {
-		Ref<SphereMesh> sack;
-		sack.instantiate();
-		sack->set_radius(0.55);
-		sack->set_height(1.3);
-		sack->set_radial_segments(10);
-		sack->set_rings(5);
-		mesh = sack;
-		material->set_albedo(Color(0.80, 0.68, 0.42));
-	} else {
-		Ref<BoxMesh> block;
-		block.instantiate();
-		block->set_size(Vector3(1.0, 0.75, 0.7));
-		mesh = block;
-		material->set_albedo(resource == "iron" ? Color(0.42, 0.27, 0.22) : Color(0.62, 0.61, 0.58));
+	ItemModel *load = memnew(ItemModel);
+	load->set_kind("load_" + resource);
+	return load;
+}
+
+/// How someone's work looks. It depends on what they work on and with.
+String Town::find_work_animation(const Person *person) const {
+	if (person->task == "hunt") {
+		const bool game = person->source && person->source->kind != "berry_bush";
+		return game && person->held.kind == "bow" ? "shoot" : game && person->held.kind == "lance" ? "stab" : "pick_berries";
 	}
-	MeshInstance3D *load = memnew(MeshInstance3D);
-	load->set_mesh(mesh);
-	load->set_material_override(material);
-	load->set_position(Vector3(0, 0.1, 0.35));
-	load->set_rotation(turn);
-	Node3D *holder = memnew(Node3D);
-	holder->add_child(load);
-	return holder;
+	if (person->task == "wood" && person->held.is_empty()) {
+		return "pick_berries"; // fallen branches
+	}
+	return Rules::get_task(person->task).get("animation", "idle");
 }
 
 bool Town::advance(double delta) {
@@ -452,7 +423,7 @@ void Town::arrive(Person *person) {
 		person->stage = Person::RESTING;
 		person->seconds = 12;
 		person->facing = SQUARE;
-		person->node->set_animation(random->randi() % 2 ? "work" : "idle");
+		person->node->set_animation(random->randi() % 2 ? "quarrel" : "idle");
 	} else if (person->school_days > 0) {
 		person->stage = Person::WORKING;
 		person->seconds = 1e9; // learn() says when it is over
@@ -481,7 +452,7 @@ void Town::arrive(Person *person) {
 		}
 		person->stage = Person::WORKING;
 		person->rate = get_rate(person, task);
-		person->node->set_animation(Rules::get_task(task).get("animation", "idle"));
+		person->node->set_animation(find_work_animation(person));
 	}
 	set_inside(person, person->stage == Person::WORKING && works_indoors(person));
 	const Vector3 look = person->facing - person->node->get_position();

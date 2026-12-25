@@ -223,6 +223,7 @@ private:
 	void work_steadily(Person *person, double seconds);
 	void hold(Person *person, const String &resource, int amount);
 	static Node3D *make_load(const String &resource);
+	String find_work_animation(const Person *person) const;
 	void move(Person *person, double delta);
 	double get_rate(const Person *person, const String &task) const;
 	int get_load(const Person *person) const;

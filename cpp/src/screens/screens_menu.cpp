@@ -296,7 +296,7 @@ public:
 		ui::text(panel, "Credits", Rect2(435, 72, 200, 19), 17, ui::TITLE, ui::HEAD);
 		ui::box(panel, Rect2(435, 101, 355, 172));
 		ui::paragraph(panel,
-				"Panels, buttons, icons and ground come from 0 A.D. by Wildfire Games (wildfiregames.com), under the licence CC BY-SA 3.0 "
+				"Panels, buttons, icons, ground, tools, weapons and people's movements come from 0 A.D. by Wildfire Games (wildfiregames.com), under the licence CC BY-SA 3.0 "
 				"(creativecommons.org/licenses/by-sa/3.0). Some were changed.\n\nFonts: Alegreya Sans by Juan Pablo del Peral, and Cinzel by "
 				"Natanael Gama, under the SIL Open Font License.",
 				Rect2(450, 113, 326, 150), 16, ui::TEXT);

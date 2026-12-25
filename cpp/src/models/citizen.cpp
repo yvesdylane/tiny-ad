@@ -1,9 +1,14 @@
 #include "models/citizen.h"
 
+#include <godot_cpp/classes/animation.hpp>
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/bone_attachment3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+#include <algorithm>
+#include <iterator>
 
 using namespace godot;
 
@@ -51,6 +56,9 @@ const Color CLOTHES_COLORS[] = {
 const char *SLOTS[][2] = {
 	{ "right_hand", "grip_r" }, { "left_hand", "grip_l" }, { "back", "back" }, { "belt", "belt" }, { "head", "Head" },
 };
+
+/// Work for which people put down what they hold.
+const char *EMPTY_HANDED[] = { "pick_berries", "pray", "quarrel" };
 
 template <int N>
 Color find_color(const NamedColor (&colors)[N], const String &name) {
@@ -126,8 +134,35 @@ void Citizen::set_team_color(const Color &value) {
 
 void Citizen::set_animation(const String &value) {
 	animation = value;
-	if (player) {
-		player->play(animation, 0.2);
+	show_animation(0.2);
+}
+
+void Citizen::set_manner(const String &value) {
+	if (manner != value) {
+		manner = value;
+		show_animation(0.2);
+	}
+}
+
+void Citizen::show_animation(double blend) {
+	if (!player) {
+		return;
+	}
+	const String special = animation + "_" + manner;
+	const String name = player->has_animation(special) ? special : animation;
+	if (player->get_current_animation() != name) {
+		player->play(name, blend);
+		const Ref<Animation> shown = player->get_animation(name);
+		if (shown.is_valid() && shown->get_loop_mode() != Animation::LOOP_NONE) { // so that a crowd doesn't move as one
+			player->seek(UtilityFunctions::randf() * shown->get_length());
+		}
+	}
+	const bool empty = std::any_of(std::begin(EMPTY_HANDED), std::end(EMPTY_HANDED), [&](const char *work) { return animation == work; });
+	for (const char *slot : { "right_hand", "left_hand" }) {
+		const ObjectID *id = equipment.getptr(slot);
+		if (Node3D *item = id ? Object::cast_to<Node3D>(ObjectDB::get_instance(*id)) : nullptr) {
+			item->set_visible(!empty);
+		}
 	}
 }
 
@@ -168,6 +203,7 @@ void Citizen::equip(const String &slot, Node3D *item) {
 	if (item) {
 		equipment[slot] = item->get_instance_id();
 		attach(slot);
+		show_animation(0);
 	}
 }
 
@@ -231,7 +267,7 @@ void Citizen::rebuild() {
 	for (const KeyValue<String, ObjectID> &entry : equipment) {
 		attach(entry.key);
 	}
-	player->play(animation);
+	show_animation(0);
 }
 
 void Citizen::show_meshes() {
@@ -324,7 +360,9 @@ void Citizen::_bind_methods() {
 	BIND_CITIZEN_PROPERTY(Variant::STRING, skin_color, PROPERTY_HINT_ENUM, "pale,light,tan,brown,dark");
 	BIND_CITIZEN_PROPERTY(Variant::COLOR, clothes_color, PROPERTY_HINT_NONE, "");
 	BIND_CITIZEN_PROPERTY(Variant::COLOR, team_color, PROPERTY_HINT_NONE, "");
-	BIND_CITIZEN_PROPERTY(Variant::STRING, animation, PROPERTY_HINT_ENUM, "idle,walk,run,work,death");
+	BIND_CITIZEN_PROPERTY(Variant::STRING, animation, PROPERTY_HINT_ENUM,
+			"idle,walk,run,chop,mine,farm,pick_berries,build,forge,pray,stab,strike,swing_axe,bash,shoot,quarrel,death");
+	BIND_CITIZEN_PROPERTY(Variant::STRING, manner, PROPERTY_HINT_ENUM_SUGGESTION, "axe,pickaxe,farm_tool,lance,sword,shield,bow,wood,food,stone");
 	BIND_CITIZEN_PROPERTY(Variant::FLOAT, far_distance, PROPERTY_HINT_RANGE, "0,200,0.5,or_greater,suffix:m");
 #undef BIND_CITIZEN_PROPERTY
 }

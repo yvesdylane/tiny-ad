@@ -116,7 +116,7 @@ void Town::begin(const String &name, const Dictionary &saved) {
 				source["task"] = "patrol";
 			} else { // the scene of the full town only says who works
 				static const char *WORK[] = { "farm", "farm", "wood", "wood", "mine", "build" };
-				const String task = citizen->get_animation() == "work" ? WORK[random->randi() % 6] : "idle";
+				const String task = citizen->get_animation() == "build" ? WORK[random->randi() % 6] : "idle";
 				source["task"] = task;
 				if (task != "idle") {
 					Dictionary skills;

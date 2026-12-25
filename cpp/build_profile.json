@@ -1,6 +1,6 @@
 {
 	"enabled_classes": [
-		"AStarGrid2D", "AnimationPlayer", "ArrayMesh", "AtlasTexture", "AudioServer", "BaseMaterial3D", "BoneAttachment3D",
+		"AStarGrid2D", "Animation", "AnimationPlayer", "ArrayMesh", "AtlasTexture", "AudioServer", "BaseMaterial3D", "BoneAttachment3D",
 		"BoxMesh", "Button",
 		"Camera3D", "CanvasLayer", "ConfigFile", "Control", "CylinderMesh", "DirAccess", "DirectionalLight3D", "DisplayServer", "Engine",
 		"Environment", "FileAccess", "Font", "FontVariation", "Image", "ImageTexture", "Input", "InputEvent",

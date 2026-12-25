@@ -577,7 +577,7 @@ hairstyle = "tied"
 hair_color = "brown"
 skin_color = "light"
 clothes_color = Color(0.72, 0.6, 0.42, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen3" type="Citizen" parent="."]
 position = Vector3(-74.14, 0.00, 52.05)
@@ -665,7 +665,7 @@ hairstyle = "tied"
 hair_color = "yellow"
 skin_color = "light"
 clothes_color = Color(0.72, 0.6, 0.42, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen11" type="Citizen" parent="."]
 position = Vector3(66.93, 0.00, 22.17)
@@ -676,7 +676,7 @@ hairstyle = "short"
 hair_color = "gray"
 skin_color = "tan"
 clothes_color = Color(0.5, 0.55, 0.34, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen12" type="Citizen" parent="."]
 position = Vector3(-53.39, 0.00, 58.33)
@@ -742,7 +742,7 @@ hairstyle = "ponytail"
 hair_color = "gray"
 skin_color = "tan"
 clothes_color = Color(0.42, 0.5, 0.52, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen18" type="Citizen" parent="."]
 position = Vector3(18.41, 0.00, 40.06)
@@ -874,7 +874,7 @@ hairstyle = "tied"
 hair_color = "gray"
 skin_color = "dark"
 clothes_color = Color(0.42, 0.5, 0.52, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen30" type="Citizen" parent="."]
 position = Vector3(19.68, 0.00, 3.75)
@@ -885,7 +885,7 @@ hairstyle = "bun"
 hair_color = "gray"
 skin_color = "pale"
 clothes_color = Color(0.52, 0.5, 0.5, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen31" type="Citizen" parent="."]
 position = Vector3(-29.22, 0.00, -55.60)
@@ -896,7 +896,7 @@ hairstyle = "ponytail"
 hair_color = "brown"
 skin_color = "brown"
 clothes_color = Color(0.42, 0.5, 0.52, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen32" type="Citizen" parent="."]
 position = Vector3(-65.04, 0.00, 60.83)
@@ -973,7 +973,7 @@ hairstyle = "long"
 hair_color = "gray"
 skin_color = "pale"
 clothes_color = Color(0.62, 0.38, 0.28, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen39" type="Citizen" parent="."]
 position = Vector3(37.14, 0.00, -45.61)
@@ -984,7 +984,7 @@ hairstyle = "messy"
 hair_color = "brown"
 skin_color = "tan"
 clothes_color = Color(0.5, 0.55, 0.34, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen40" type="Citizen" parent="."]
 position = Vector3(-22.52, 0.00, -8.17)
@@ -1006,7 +1006,7 @@ hairstyle = "braid"
 hair_color = "gray"
 skin_color = "tan"
 clothes_color = Color(0.72, 0.6, 0.42, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen42" type="Citizen" parent="."]
 position = Vector3(-18.65, 0.00, -8.18)
@@ -1017,7 +1017,7 @@ hairstyle = "swept"
 hair_color = "yellow"
 skin_color = "light"
 clothes_color = Color(0.7, 0.55, 0.3, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen43" type="Citizen" parent="."]
 position = Vector3(-69.47, 0.00, 55.15)
@@ -1039,7 +1039,7 @@ hairstyle = "swept"
 hair_color = "black"
 skin_color = "dark"
 clothes_color = Color(0.42, 0.5, 0.52, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen45" type="Citizen" parent="."]
 position = Vector3(-20.20, 0.00, -17.33)
@@ -1050,7 +1050,7 @@ hairstyle = "ponytail"
 hair_color = "brown"
 skin_color = "light"
 clothes_color = Color(0.62, 0.38, 0.28, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen46" type="Citizen" parent="."]
 position = Vector3(21.71, 0.00, -2.60)
@@ -1072,7 +1072,7 @@ hairstyle = "tied"
 hair_color = "gray"
 skin_color = "pale"
 clothes_color = Color(0.42, 0.5, 0.52, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen48" type="Citizen" parent="."]
 position = Vector3(20.91, 0.00, -32.68)
@@ -1149,7 +1149,7 @@ hairstyle = "short"
 hair_color = "brown"
 skin_color = "dark"
 clothes_color = Color(0.62, 0.38, 0.28, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen55" type="Citizen" parent="."]
 position = Vector3(17.74, 0.00, -35.77)
@@ -1270,7 +1270,7 @@ hairstyle = "swept"
 hair_color = "yellow"
 skin_color = "brown"
 clothes_color = Color(0.52, 0.5, 0.5, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen66" type="Citizen" parent="."]
 position = Vector3(-47.04, 0.00, -32.40)
@@ -1292,7 +1292,7 @@ hairstyle = "short"
 hair_color = "black"
 skin_color = "tan"
 clothes_color = Color(0.72, 0.6, 0.42, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen68" type="Citizen" parent="."]
 position = Vector3(35.15, 0.00, 45.23)

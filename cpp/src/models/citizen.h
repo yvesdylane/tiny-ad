@@ -36,8 +36,14 @@ public:
 	Color get_clothes_color() const { return clothes_color; }
 	void set_team_color(const Color &value);
 	Color get_team_color() const { return team_color; }
+	/// idle, walk, run, death or a kind of work: chop, mine, farm, pick_berries, build,
+	/// forge, pray, stab, strike, swing_axe, bash, shoot, quarrel.
 	void set_animation(const String &value);
 	String get_animation() const { return animation; }
+	/// What changes the way someone stands and walks: an item in the hands (axe, pickaxe,
+	/// farm_tool, lance, sword, shield, bow) or a load (wood, food, stone). Empty for nothing.
+	void set_manner(const String &value);
+	String get_manner() const { return manner; }
 	/// Beyond this distance from the camera, a citizen shows simplified meshes.
 	void set_far_distance(float value);
 	float get_far_distance() const { return far_distance; }
@@ -78,6 +84,7 @@ private:
 	void rebuild();
 	void show_meshes();
 	void show_colors();
+	void show_animation(double blend);
 	void attach(const String &slot);
 	void detach_all();
 
@@ -87,6 +94,7 @@ private:
 	String hair_color = "brown";
 	String skin_color = "light";
 	String animation = "idle";
+	String manner;
 	Color clothes_color = Color(0.72, 0.60, 0.42);
 	Color team_color = Color(0.1, 0.25, 0.75);
 	float far_distance = 30.0;

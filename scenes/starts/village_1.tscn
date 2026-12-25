@@ -102,7 +102,7 @@ hairstyle = "braid"
 hair_color = "black"
 skin_color = "dark"
 clothes_color = Color(0.5, 0.55, 0.34, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen4" type="Citizen" parent="."]
 position = Vector3(44.00, 0.00, -7.00)
@@ -113,7 +113,7 @@ hairstyle = "tied"
 hair_color = "yellow"
 skin_color = "light"
 clothes_color = Color(0.72, 0.6, 0.42, 1)
-animation = "work"
+animation = "build"
 
 [node name="Citizen5" type="Citizen" parent="."]
 position = Vector3(16.00, 0.00, -18.00)

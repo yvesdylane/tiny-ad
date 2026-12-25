@@ -113,7 +113,7 @@ class Scene:
             for _ in range(40):
                 x, z = centre[0] + self.random.uniform(-reach, reach) * 1.2, centre[1] + self.random.uniform(-reach, reach)
                 if self.free(x, z, 1.0):
-                    self.citizen(x, z, animation=self.random.choice(["idle", "walk", "walk", "work"]))
+                    self.citizen(x, z, animation=self.random.choice(["idle", "walk", "walk", "build"]))
                     self.taken.append((x, z, 1.5))
                     break
 
@@ -190,7 +190,7 @@ def village_1():
     s.building("storehouse", 1, 24, -12, 60, 8)
     s.building("field", 1, -27, -12, 0, 12)
     s.building("woodcutter", 1, 46, 2, 20, 10)
-    for x, z, turn, action in ((4, -14, 160, "idle"), (-6, -13, 200, "idle"), (-27, -10, 90, "work"), (44, -7, 0, "work"), (16, -18, 100, "walk")):
+    for x, z, turn, action in ((4, -14, 160, "idle"), (-6, -13, 200, "idle"), (-27, -10, 90, "build"), (44, -7, 0, "build"), (16, -18, 100, "walk")):
         s.citizen(x, z, turn, action)
         s.taken.append((x, z, 2))
     for x, z in ((20, -34), (25, -36), (17, -38)):

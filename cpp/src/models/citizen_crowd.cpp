@@ -20,7 +20,7 @@ void CitizenCrowd::set_count(int value) {
 }
 
 void CitizenCrowd::fill() {
-	static const char *ANIMATIONS[] = { "idle", "walk", "work", "idle", "run" };
+	static const char *ANIMATIONS[] = { "idle", "walk", "chop", "idle", "farm" };
 
 	if (people) {
 		memdelete(people); // at once, so that two crowds never exist together

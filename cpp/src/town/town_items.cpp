@@ -142,9 +142,10 @@ void Town::share_items() {
 	changed = true;
 }
 
-/// Puts what someone has into their hands and on their back, where the load is too.
+/// Puts what someone has into their hands and on their back. Whoever carries a load has
+/// no hands left for a tool. Food goes on the back, in the bag if they have one.
 void Town::show_items(Person *person) {
-	for (const char *slot : { "right_hand", "left_hand" }) {
+	for (const char *slot : { "right_hand", "left_hand", "back" }) {
 		person->node->equip(slot, nullptr);
 	}
 	const auto make = [](const String &kind, int level) {
@@ -153,6 +154,18 @@ void Town::show_items(Person *person) {
 		model->set_level(level);
 		return model;
 	};
+	if (!person->worn.is_empty()) {
+		person->node->equip("back", make(person->worn.kind, person->worn.level));
+	}
+	if (person->load_amount > 0) {
+		if (person->load != "food") {
+			person->node->equip("right_hand", make_load(person->load));
+		} else if (person->worn.is_empty()) {
+			person->node->equip("back", make_load(person->load));
+		}
+		person->node->set_manner(person->load == "iron" ? String("stone") : person->load);
+		return;
+	}
 	if (const Item &held = person->held; !held.is_empty()) {
 		const Dictionary rules = held.get_kind_rules();
 		person->node->equip(rules["hand"], make(held.kind, held.level));
@@ -160,20 +173,7 @@ void Town::show_items(Person *person) {
 			person->node->equip("right_hand", make(rules["with"], held.level));
 		}
 	}
-	Node3D *back = nullptr;
-	if (!person->worn.is_empty()) {
-		back = make(person->worn.kind, person->worn.level);
-	}
-	if (person->load_amount > 0) {
-		Node3D *load = make_load(person->load);
-		if (back) { // in the basket
-			load->set_position(Vector3(0, 0.55, 0.15));
-			back->add_child(load);
-		} else {
-			back = load;
-		}
-	}
-	person->node->equip("back", back);
+	person->node->set_manner(person->held.kind);
 }
 
 /// People who start with their items, or come from a story older than the items.
