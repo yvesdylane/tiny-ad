@@ -54,7 +54,8 @@ bool Town::has_item_for(const String &task) const {
 /// 1 is an item of level 2, and also work that needs none.
 double Town::get_pace(const Person *person, const String &task) const {
 	const Dictionary uses = get_uses(task);
-	return uses.is_empty() ? 1 : MAX(person->held.get_use(uses), (double)Rules::get("item_rules")["bare_hands"]);
+	const double use = task.begins_with("train_") ? person->held.get_use(uses) : person->get_use(uses); // beginners learn as fast
+	return uses.is_empty() ? 1 : MAX(use, (double)Rules::get("item_rules")["bare_hands"]);
 }
 
 bool Town::lacks_weapon(const Person *person) const {
@@ -228,14 +229,15 @@ Dictionary Town::get_forge(const Place *place) const {
 	return levels[CLAMP(place->node->get_level(), 1, (int)levels.size()) - 1];
 }
 
-/// The camp, while people forge at its fire.
-Place *Town::find_camp() const {
+Place *Town::find_forge() const {
+	Place *best = nullptr;
 	for (const std::unique_ptr<Place> &place : places) {
-		if (place->node->get_kind() == "camp" && !get_forge(place.get()).is_empty()) {
-			return place.get();
+		const Dictionary forge = get_forge(place.get());
+		if (!forge.is_empty() && (!best || (int)forge["level"] > (int)get_forge(best)["level"])) {
+			best = place.get();
 		}
 	}
-	return nullptr;
+	return best;
 }
 
 int Town::count_smiths(const Place *place) const {
@@ -297,13 +299,38 @@ void Town::order(const Item &item) {
 	order->cost = get_item_cost(item);
 	order->work = order->work_left = Array(Rules::get("forging")["seconds"])[item.level - 1];
 	pay(order->cost);
-	if (count_working("forge") == 0) {
-		tell("Nobody forges yet. Give someone the Forge task");
-	}
 	for (const std::unique_ptr<Person> &person : people) { // smiths without work come at once
 		if (person->task == "forge" && person->stage == Person::WAITING) {
 			person->seconds = 0;
 		}
+	}
+}
+
+void Town::order(const Item &item, const std::vector<Person *> &group) {
+	order(item);
+	// Not more smiths than there are orders, or places at the forges.
+	int needed = 0, room = 0;
+	for (const std::unique_ptr<Order> &order : orders) {
+		needed += order->maker == nullptr;
+	}
+	for (const std::unique_ptr<Place> &place : places) {
+		room += (int)get_forge(place.get()).get("people", 0);
+	}
+	const int smiths = count_working("forge");
+	const int coming = std::count_if(people.begin(), people.end(), [](const std::unique_ptr<Person> &person) { return person->task == "forge" && !person->order; });
+	needed = MIN(needed - coming, room - smiths);
+	std::vector<Person *> able;
+	for (Person *person : group) {
+		if (!person->gone && person->task != "forge" && can_forge(person, item)) {
+			able.push_back(person);
+		}
+	}
+	std::stable_sort(able.begin(), able.end(), [](const Person *a, const Person *b) { return a->get_skill_level("smithing") > b->get_skill_level("smithing"); });
+	if (needed > 0 && !able.empty()) {
+		able.resize(MIN(able.size(), (size_t)needed));
+		send(able, nullptr, find_forge());
+	} else if (smiths == 0) {
+		tell("None of them can forge this. Choose someone with more smithing");
 	}
 }
 

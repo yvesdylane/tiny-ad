@@ -1,6 +1,8 @@
 #include "screens/screens.h"
 #include "game/game.h"
 
+#include <godot_cpp/templates/hash_map.hpp>
+
 using namespace godot;
 
 void Screen::tap(const Vector2 &point) {
@@ -77,6 +79,9 @@ void Screen::keep(Control *drawing) {
 
 void Screen::people_marks(Control *canvas) const {
 	for (const std::unique_ptr<Person> &person : game->town->people) {
+		if (person->inside) {
+			continue;
+		}
 		const bool ready = person->ready, waits = person->stage == Person::WAITING;
 		const Vector3 head = person->node->get_position() + Vector3(0, 5.4, 0);
 		if ((!ready && !waits && !person->is_idle()) || game->camera->is_position_behind(head)) {
@@ -103,6 +108,34 @@ void Screen::building_marks(Control *canvas) const {
 		canvas->draw_rect(bar.grow(1.5), Color(0, 0, 0));
 		canvas->draw_rect(bar, Color::hex(0x3A3222FF));
 		canvas->draw_rect(Rect2(bar.position, Vector2(bar.size.x * place->get_progress(), bar.size.y)), ui::METER);
+	}
+	HashMap<const Place *, int> inside;
+	for (const std::unique_ptr<Person> &person : game->town->people) {
+		if (person->inside) {
+			inside[person->place]++;
+		}
+	}
+	for (const KeyValue<const Place *, int> &entry : inside) {
+		const Vector3 above = entry.key->node->get_position() + Vector3(0, 5, 0);
+		if (!game->camera->is_position_behind(above)) {
+			const String count = itos(entry.value);
+			const float width = 25 + ui::width_of(count, 16);
+			const Rect2 sign = Rect2(game->camera->get_screen(above) - Vector2(width / 2, 30), Vector2(width, 21));
+			canvas->draw_rect(sign, Color(0, 0, 0, 0.6));
+			canvas->draw_texture_rect(ui::icon("people"), Rect2(sign.position + Vector2(1, 1), Vector2(19, 19)), false);
+			canvas->draw_string(ui::font(ui::BOLD), sign.position + Vector2(21, 16), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ui::TITLE);
+		}
+	}
+}
+
+void Screen::select_inside(const Place *place, float y) {
+	if (const int count = game->town->get_inside(place).size(); count > 0) {
+		const String label = count == 1 ? String("Select the one inside") : vformat("Select the %d inside", count);
+		ui::button(game->at(Game::BOTTOM), label, Rect2(34, y - 46, ui::width_of(label, 17) + 62, 42), ui::BROWN, [this, place] {
+			game->selected = game->town->get_inside(place);
+			game->back_to_start();
+			game->open(make_map_screen());
+		}, 17, "people");
 	}
 }
 

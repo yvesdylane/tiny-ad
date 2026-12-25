@@ -333,6 +333,7 @@ void Town::begin_day() {
 void Town::die(Person *person, const String &how) {
 	tell(how);
 	person->gone = true;
+	set_inside(person, false);
 	person->way.clear();
 	person->source = nullptr;
 	person->place = nullptr;

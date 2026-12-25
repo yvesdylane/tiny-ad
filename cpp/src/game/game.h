@@ -39,6 +39,7 @@ public:
 	Town *town = nullptr;
 	TownCamera *camera = nullptr;
 	Town *story = nullptr; // the adventure, which waits while a battle is played
+	std::vector<Person *> selected; // those the player gives orders to
 	Settings settings;
 
 	/// Goes on with the story, or begins a new one from a start such as "village".

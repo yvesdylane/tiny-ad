@@ -135,7 +135,7 @@ Person *TownCamera::find_person(const Town *town, const Vector2 &point) const {
 	float best = PERSON_REACH;
 	for (const std::unique_ptr<Person> &person : town->people) {
 		const Vector3 place = person->node->get_position();
-		if (is_position_behind(place)) {
+		if (person->inside || is_position_behind(place)) {
 			continue;
 		}
 		// Near the line from the feet to the mark above the head.

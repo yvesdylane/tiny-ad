@@ -1,9 +1,10 @@
 {
-	"about": "What each building costs, needs and holds. Early ones can be built before the town centre. The task is what people do who are sent there. In levels: the text, then wood, stone and people for the upgrade.",
+	"about": "What each building costs, needs and holds. Early ones can be built before the town centre. The task is what people do who are sent there. As in 0 A.D., each farmer on a field makes all of them a bit slower: field_crowding. In levels: the text, then wood, stone and people for the upgrade.",
 	"building_work": { "seconds": 12, "per_resource": 0.25, "most_builders": 5 },
+	"most_workers": { "field": 5, "other": 8 },
 	"level_speed": [1, 1.25, 1.5],
 	"stores": { "camp": { "all": [150] }, "town_centre": { "all": [300, 500, 900] }, "storehouse": { "all": [300, 700, 1500] }, "farm": { "food": [200, 500, 1000] }, "woodcutter": { "wood": [200, 500, 1000] } },
-	"field_workers": [3, 4, 5],
+	"field_crowding": 0.9,
 	"buildings": {
 		"town_centre": { "name": "Town centre", "tab": 0, "once": true, "cost": { "wood": 100, "stone": 50 }, "info": "Recruits people, keeps the stock and opens more buildings.", "about": "The heart of your town.", "plot": [28, 26],
 			"levels": [["Recruits new citizens"], ["Recruits new citizens faster", 200, 150, 15], ["Recruits even faster", 500, 450, 40]] },
@@ -37,6 +38,6 @@
 			"levels": [["Wooden tower"], ["Stone tower", 20, 60, 10], ["Strong stone tower", 40, 140, 25]] },
 		"gate": { "name": "Gate", "tab": 1, "cost": { "wood": 50 }, "info": "Lets your people through the wall.", "needs": ["building", 2], "plot": [14.7, 6],
 			"levels": [["Wooden gate"], ["Stone gate", 40, 80, 10], ["Strong stone gate", 80, 180, 25]] },
-		"camp": { "name": "Camp", "about": "A home for the first five people. It keeps 150 of each thing.", "room": [5], "plot": [16, 14], "levels": [["Where it began"]] }
+		"camp": { "name": "Camp", "outdoors": true, "about": "A home for the first five people. It keeps 150 of each thing.", "room": [5], "plot": [16, 14], "levels": [["Where it began"]] }
 	}
 }

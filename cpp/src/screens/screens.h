@@ -29,6 +29,8 @@ public:
 	virtual void drop(const Vector2 &point) {}
 	virtual void cancel_drag() {}
 	virtual void closing() {}
+	/// Runs every frame while the screen is open.
+	virtual void process() {}
 
 	Game *game = nullptr;
 
@@ -44,8 +46,10 @@ protected:
 	Control *full_panel(const String &title);
 	/// Marks over people: idle ones, those who can advance, and those who wait for something.
 	void people_marks(Control *canvas) const;
-	/// How far the builders are, over every site.
+	/// How far the builders are, over every site, and how many people are inside a building.
 	void building_marks(Control *canvas) const;
+	/// A button above a panel that selects those who are in a building.
+	void select_inside(const Place *place, float y);
 	/// A text that is asked for again and again.
 	void keep(Label *label, const std::function<String()> &text);
 	/// A drawing that is made again and again.

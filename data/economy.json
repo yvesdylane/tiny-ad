@@ -20,8 +20,8 @@
 	},
 	"religion": { "per_priest_day": 3, "lost_per_day": 1 },
 	"nature": {
-		"oak": { "task": "wood", "amount": 60, "days": 24 }, "pine": { "task": "wood", "amount": 50, "days": 20 }, "olive": { "task": "wood", "amount": 40, "days": 20 }, "young_tree": { "task": "wood", "amount": 12, "days": 16 },
-		"berry_bush": { "task": "hunt", "amount": 80, "days": 12 }, "stone_deposit": { "task": "mine", "amount": 1500 }, "iron_deposit": { "task": "mine", "amount": 800 }
+		"oak": { "task": "wood", "workers": 8, "amount": 60, "days": 24 }, "pine": { "task": "wood", "workers": 8, "amount": 50, "days": 20 }, "olive": { "task": "wood", "workers": 8, "amount": 40, "days": 20 }, "young_tree": { "task": "wood", "workers": 4, "amount": 12, "days": 16 },
+		"berry_bush": { "task": "hunt", "workers": 8, "amount": 80, "days": 12 }, "stone_deposit": { "task": "mine", "workers": 12, "amount": 1500 }, "iron_deposit": { "task": "mine", "workers": 12, "amount": 800 }
 	},
 	"collecting": {
 		"wood": { "resource": "wood", "from": ["oak", "pine", "olive", "young_tree"], "seconds": 1.5, "trouble": "There are no trees left to cut" },

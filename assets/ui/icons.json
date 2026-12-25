@@ -40,5 +40,9 @@
 	"leather": 38,
 	"steel_axe": 39,
 	"arrows": 40,
-	"healing": 41
+	"healing": 41,
+	"patrol": 42,
+	"guard": 43,
+	"stop": 44,
+	"back_to_work": 45
 }

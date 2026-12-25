@@ -12,6 +12,7 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include <algorithm>
+#include <iterator>
 
 using namespace godot;
 
@@ -303,6 +304,12 @@ void Town::pay(const Dictionary &cost, int sign) {
 }
 
 void Town::set_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place) {
+	assign(group, task, source, place);
+	start_work(group);
+}
+
+/// Changes the task, but not yet what they do.
+void Town::assign(const std::vector<Person *> &group, const String &task, Source *source, Place *place) {
 	for (Person *person : group) {
 		if (person->gone) {
 			continue;
@@ -316,10 +323,16 @@ void Town::set_task(const std::vector<Person *> &group, const String &task, Sour
 		person->task = task;
 		person->chosen_source = source;
 		person->chosen_place = place;
+		person->guarded = nullptr;
+		person->has_patrol_ends = false;
+		person->earlier_task = "";
 		person->school_days = 0;
 		person->home = person->node->get_position();
 		person->gathering = false;
 	}
+}
+
+void Town::start_work(const std::vector<Person *> &group) {
 	share_items();
 	for (Person *person : group) {
 		if (!person->gone) {
@@ -344,15 +357,144 @@ String Town::find_task_at(const Source *source, const Place *place) {
 	return place ? (String)Rules::get_building(place->node->get_kind()).get("task", "") : String();
 }
 
+namespace {
+
+/// What someone did before a building or an order, to go back to it.
+struct Earlier {
+	String task;
+	Source *source;
+	Place *place;
+};
+
+Earlier remember(const Person *person) {
+	if (person->task == "build" || person->task == "forge" || person->guarded || person->has_patrol_ends) {
+		return { person->earlier_task, person->earlier_source, person->earlier_place };
+	}
+	return { person->task, person->chosen_source, person->chosen_place };
+}
+
+} // namespace
+
 void Town::send(const std::vector<Person *> &group, Source *source, Place *place) {
-	const String task = find_task_at(source, place);
-	set_task(group, task, source, place);
+	const bool forge = !source && place && place->built && !place->needs_builders() && !get_forge(place).is_empty(); // also the camp and the town centre
+	const String task = forge ? String("forge") : find_task_at(source, place);
+	std::vector<Earlier> earlier;
+	for (const Person *person : group) {
+		earlier.push_back(remember(person));
+	}
+	assign(group, task, source, place);
+	for (size_t i = 0; i < group.size() && (task == "build" || task == "forge"); i++) {
+		group[i]->earlier_task = earlier[i].task;
+		group[i]->earlier_source = earlier[i].source;
+		group[i]->earlier_place = earlier[i].place;
+	}
+	start_work(group);
 	const int going = std::count_if(group.begin(), group.end(), [](const Person *person) { return !person->gone && !person->refusing; });
 	if (going == 0) {
 		tell("They refuse to work. Morale is too low");
 	} else {
 		tell((going == 1 ? String("One person goes to ") : itos(going) + " people go to ") + String(Rules::get_task(task)["send"]));
 	}
+}
+
+/// Takes up the task from before an order. Returns false when there was none.
+bool Town::go_back(Person *person) {
+	if (person->earlier_task.is_empty()) {
+		return false;
+	}
+	const Earlier earlier = { person->earlier_task, person->earlier_source, person->earlier_place };
+	assign({ person }, earlier.task, earlier.source, earlier.place);
+	start_work({ person });
+	return true;
+}
+
+/// As in 0 A.D., those who were sent to build a field farm it, and those who built a
+/// woodcutter's hut cut the trees near it. The others go on building or go back to work.
+void Town::go_on_after(Person *person, Place *place) {
+	const String kind = place->node->get_kind();
+	if (person->chosen_place == place && place->node->get_level() == 1) {
+		const int farmers = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other->place == place && other->task == "farm"; });
+		if (kind == "farm" || (kind == "field" && farmers < get_most_workers(place))) {
+			set_task({ person }, "farm", nullptr, place);
+			return;
+		}
+		if (kind == "woodcutter") {
+			Source *nearest = nullptr;
+			for (const std::unique_ptr<Source> &source : sources) {
+				const Vector3 here = place->node->get_position();
+				if (source->amount > 0 && find_task_at(source.get(), nullptr) == "wood" && (!nearest || source->node->get_position().distance_to(here) < nearest->node->get_position().distance_to(here))) {
+					nearest = source.get();
+				}
+			}
+			set_task({ person }, "wood", nearest);
+			return;
+		}
+	}
+	decide(person);
+}
+
+void Town::patrol(const std::vector<Person *> &group, const Vector3 &to) {
+	assign(group, "patrol");
+	int count = 0;
+	for (Person *person : group) { // side by side
+		const Vector3 beside = Vector3(1.8 * Math::sqrt((float)count), 0, 0).rotated(Vector3(0, 1, 0), count * 2.4);
+		person->patrol_ends[0] = to + beside;
+		person->patrol_ends[1] = person->node->get_position();
+		person->has_patrol_ends = true;
+		count++;
+	}
+	start_work(group);
+	tell(group.size() == 1 ? String("One person patrols there and back") : itos(group.size()) + " people patrol there and back");
+}
+
+void Town::guard(const std::vector<Person *> &group, Place *place, const std::vector<Person *> &others) {
+	assign(group, "patrol", nullptr, place);
+	std::vector<Person *> guarded;
+	std::copy_if(others.begin(), others.end(), std::back_inserter(guarded), [&](Person *other) { return !other->gone && std::find(group.begin(), group.end(), other) == group.end(); });
+	for (size_t i = 0; i < group.size() && !guarded.empty(); i++) { // each looks after one of them
+		group[i]->guarded = guarded[i % guarded.size()];
+	}
+	start_work(group);
+	const String who = group.size() == 1 ? String("One person guards ") : itos(group.size()) + " people guard ";
+	tell(who + (place ? "the " + String(Rules::get_building(place->node->get_kind())["name"]).to_lower() : guarded.size() == 1 ? Person::with_article(guarded[0]->title) : itos(guarded.size()) + " people"));
+}
+
+String Town::describe(const Person *person) const {
+	if (person->school_days > 0) {
+		return "At school";
+	}
+	if (person->refusing) {
+		return "Refuses to work";
+	}
+	if (person->stage == Person::WAITING) {
+		return "Has to wait";
+	}
+	if (person->task == "patrol" && person->guarded) {
+		return "Guards " + Person::with_article(person->guarded->title);
+	}
+	if (person->task == "patrol" && person->chosen_place) {
+		return "Guards the " + String(Rules::get_building(person->chosen_place->node->get_kind())["name"]).to_lower();
+	}
+	return Rules::get_task(person->task)["list"];
+}
+
+std::vector<Person *> Town::get_inside(const Place *place) const {
+	std::vector<Person *> list;
+	for (const std::unique_ptr<Person> &person : people) {
+		if (person->inside && person->place == place) {
+			list.push_back(person.get());
+		}
+	}
+	return list;
+}
+
+int Town::get_most_workers(const Place *place) const {
+	const String kind = place->node->get_kind();
+	if (kind == "school") {
+		return get_by_level(place, Rules::get_building("school")["places"]);
+	}
+	const Dictionary most = Rules::get("most_workers");
+	return most.get(kind, most["other"]);
 }
 
 void Town::gather(Person *person, const Vector3 &goal) {
@@ -463,7 +605,7 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn) cons
 	return true;
 }
 
-Place *Town::build(const String &kind, const Vector3 &position, float turn) {
+Place *Town::build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group) {
 	const Dictionary cost = Rules::get_building(kind)["cost"];
 	pay(cost);
 	Building *building = memnew(Building);
@@ -478,8 +620,10 @@ Place *Town::build(const String &kind, const Vector3 &position, float turn) {
 	paths_changed = true;
 	show_ground();
 	show_map();
-	if (count_working("build") == 0) {
-		tell("Nobody builds yet. Select people and tap the site");
+	if (!group.empty()) {
+		send(group, nullptr, place);
+	} else if (count_working("build") == 0) {
+		tell("Nobody builds yet. Select people and double tap the site");
 	}
 	for (const std::unique_ptr<Person> &person : people) { // builders without work come at once
 		if (person->task == "build" && person->stage == Person::WAITING) {

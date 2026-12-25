@@ -2,7 +2,29 @@
 #include "town/town.h"
 #include "rules/rules.h"
 
+#include <algorithm>
+
 using namespace godot;
+
+namespace {
+
+/// Where something is in a list, or -1.
+template <typename T>
+int find_number(const std::vector<std::unique_ptr<T>> &list, const T *wanted) {
+	const auto here = std::find_if(list.begin(), list.end(), [&](const std::unique_ptr<T> &one) { return one.get() == wanted; });
+	return here == list.end() ? -1 : here - list.begin();
+}
+
+template <typename T>
+T *get_numbered(const std::vector<std::unique_ptr<T>> &list, int number) {
+	return number >= 0 && number < (int)list.size() ? list[number].get() : nullptr;
+}
+
+String get_source_name(const Source *source) {
+	return source ? String(source->node->get_name()) : String();
+}
+
+} // namespace
 
 Dictionary Town::save() const {
 	Dictionary saved;
@@ -58,13 +80,11 @@ Dictionary Town::save() const {
 		entry["keeps_item"] = person->keeps_item;
 		entry["load"] = person->load;
 		entry["load_amount"] = person->load_amount;
-		if (person->chosen_source) {
-			entry["chosen_source"] = String(person->chosen_source->node->get_name());
-		}
-		for (size_t i = 0; i < places.size(); i++) {
-			if (person->chosen_place == places[i].get()) {
-				entry["chosen_place"] = i;
-			}
+		entry["chosen"] = Array::make(get_source_name(person->chosen_source), find_number(places, person->chosen_place));
+		entry["earlier"] = Array::make(person->earlier_task, get_source_name(person->earlier_source), find_number(places, person->earlier_place));
+		entry["guarded"] = find_number(people, person->guarded);
+		if (person->has_patrol_ends) {
+			entry["patrol_ends"] = Array::make(person->patrol_ends[0], person->patrol_ends[1]);
 		}
 		list.push_back(entry);
 	}
@@ -141,6 +161,10 @@ void Town::restore(const Dictionary &saved) {
 		show_progress(place);
 	}
 
+	const auto find_source = [this](const String &name) -> Source * {
+		const auto here = std::find_if(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return String(source->node->get_name()) == name; });
+		return here == sources.end() ? nullptr : here->get();
+	};
 	list = saved.get("people", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Dictionary entry = list[i];
@@ -178,17 +202,23 @@ void Town::restore(const Dictionary &saved) {
 		person->worn = Item::load(entry.get("worn", Array()));
 		person->keeps_item = entry.get("keeps_item", false);
 		hold(person, entry["load"], entry["load_amount"]);
-		for (const std::unique_ptr<Source> &source : sources) {
-			if (String(source->node->get_name()) == String(entry.get("chosen_source", ""))) {
-				person->chosen_source = source.get();
-			}
-		}
-		const int chosen_place = entry.get("chosen_place", -1);
-		if (chosen_place >= 0 && chosen_place < (int)places.size()) {
-			person->chosen_place = places[chosen_place].get();
+		const Array chosen = entry.get("chosen", Array::make("", -1)), earlier = entry.get("earlier", Array::make("", "", -1));
+		person->chosen_source = find_source(chosen[0]);
+		person->chosen_place = get_numbered(places, chosen[1]);
+		person->earlier_task = tasks.has(earlier[0]) ? (String)earlier[0] : String();
+		person->earlier_source = find_source(earlier[1]);
+		person->earlier_place = get_numbered(places, earlier[2]);
+		const Array ends = entry.get("patrol_ends", Array());
+		if (ends.size() == 2) {
+			person->patrol_ends[0] = ends[0];
+			person->patrol_ends[1] = ends[1];
+			person->has_patrol_ends = true;
 		}
 	}
 
+	for (int i = 0; i < list.size(); i++) { // now that everyone is there
+		people[i]->guarded = get_numbered(people, Dictionary(list[i]).get("guarded", -1));
+	}
 	for (const std::unique_ptr<Person> &person : people) {
 		update_ready(person.get());
 	}

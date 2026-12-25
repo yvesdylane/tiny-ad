@@ -41,6 +41,12 @@ struct Person {
 	bool keeps_item = false; // the player gave it to them
 	Source *chosen_source = nullptr; // the player sent them there. They look for work near it.
 	Place *chosen_place = nullptr;
+	Person *guarded = nullptr; // on patrol: whom they stay with
+	Vector3 patrol_ends[2]; // on patrol: they go from one to the other
+	bool has_patrol_ends = false;
+	String earlier_task; // they go back to it after a building or an order. Empty when there is none.
+	Source *earlier_source = nullptr;
+	Place *earlier_place = nullptr;
 	bool ready = false; // for a new class. Looked up again as time goes on.
 	bool gone = false; // dead. Kept, because a screen may still show them.
 
@@ -51,6 +57,7 @@ struct Person {
 	std::vector<Vector3> way; // the corners still ahead
 	size_t corner = 0;
 	Vector3 home, facing; // where they idle, and what they look at while working
+	bool inside = false; // in a building, so nobody sees them
 	bool delivering = false, gathering = false, refusing = false;
 	String load; // the resource they carry
 	int load_amount = 0;
@@ -79,6 +86,12 @@ struct Person {
 
 	/// What they learnt does this much, such as 0.15 more "work". Adds the traits that do the same.
 	double get_bonus(const char *effect) const;
+
+	/// What their skill makes of a weapon. 1 for a tool.
+	double get_weapon_factor(const Item &item) const;
+	/// How well they work or hit with an item in their hands, for a share that says how well it suits.
+	/// With a weapon it also depends on their skill.
+	double get_use(const Dictionary &uses) const;
 
 	/// What it takes to use an item and they don't have, such as "Needs 6 strength". Empty when they can.
 	String find_missing_for(const Item &item) const;

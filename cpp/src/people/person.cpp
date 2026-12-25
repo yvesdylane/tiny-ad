@@ -88,6 +88,16 @@ double Person::get_bonus(const char *effect) const {
 	return sum;
 }
 
+double Person::get_weapon_factor(const Item &item) const {
+	const String skill = item.get_kind_rules().get("skill", "");
+	const Dictionary rules = Rules::get("item_rules");
+	return skill.is_empty() ? 1.0 : (double)rules["unskilled"] + (double)rules["per_weapon_skill"] * get_skill_level(skill);
+}
+
+double Person::get_use(const Dictionary &uses) const {
+	return held.is_empty() ? 0.0 : held.get_use(uses) * get_weapon_factor(held);
+}
+
 String Person::find_missing_for(const Item &item) const {
 	const Dictionary needs = item.get_needs();
 	const Array all = Rules::data()["stats"];

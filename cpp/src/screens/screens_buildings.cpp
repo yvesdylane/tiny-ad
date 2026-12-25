@@ -18,6 +18,7 @@ public:
 		}
 		top_bar();
 		Control *panel = bottom_panel(178);
+		select_inside(place, 206);
 		Town *town = game->town;
 		const String kind = place->node->get_kind();
 		const Dictionary information = Rules::get_building(kind);
@@ -195,6 +196,7 @@ public:
 	void build() override {
 		top_bar();
 		Control *panel = bottom_panel(200);
+		select_inside(place, 184);
 		Town *town = game->town;
 		const Array kinds = Rules::data()["soldiers"];
 		ui::text(panel, "Barracks", Rect2(52, 198, 200, 21), 19, ui::TITLE, ui::HEAD);

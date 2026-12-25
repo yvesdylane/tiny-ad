@@ -133,6 +133,7 @@ void Town::move(Person *person, double delta) {
 }
 
 void Town::walk(Person *person, const Vector3 &goal) {
+	set_inside(person, false);
 	person->way = paths.find(person->node->get_position(), goal);
 	person->corner = 0;
 	if (person->way.empty() || person->way.back().distance_to(paths.get_open_place(goal)) > 4) {
@@ -146,6 +147,7 @@ void Town::walk(Person *person, const Vector3 &goal) {
 }
 
 void Town::wait(Person *person, const String &trouble) {
+	set_inside(person, false);
 	person->stage = Person::WAITING;
 	person->seconds = 4;
 	person->trouble = trouble;
@@ -153,7 +155,22 @@ void Town::wait(Person *person, const String &trouble) {
 	tell(trouble, trouble);
 }
 
+/// Those who work in a building are not shown, so a big town has less to draw.
+void Town::set_inside(Person *person, bool inside) {
+	if (person->inside != inside) {
+		person->inside = inside;
+		person->node->set_visible(!inside);
+		person->node->set_process_mode(inside ? Node::PROCESS_MODE_DISABLED : Node::PROCESS_MODE_INHERIT);
+	}
+}
+
+bool Town::works_indoors(const Person *person) const {
+	return person->place && (person->school_days > 0 || Rules::get_task(person->task).has("indoors")) &&
+			!Rules::get_building(person->place->node->get_kind()).has("outdoors");
+}
+
 void Town::rest(Person *person, double seconds) {
+	set_inside(person, false);
 	person->stage = Person::RESTING;
 	person->seconds = seconds;
 	person->node->set_animation("idle");
@@ -169,7 +186,7 @@ void Town::decide(Person *person) {
 	if (person->school_days > 0) {
 		person->place = find_workplace(person, "study");
 		if (person->place) {
-			walk(person, get_door(person->place) + Vector3(random->randf_range(-3, 3), 0, random->randf_range(-1, 1)));
+			walk(person, get_door(person->place));
 			return;
 		}
 		person->school_days = 0;
@@ -219,25 +236,14 @@ void Town::decide_work(Person *person) {
 		Vector3 side = here - place;
 		side = side.length() < 0.1 ? Vector3(1, 0, 0) : side.normalized();
 		person->facing = place;
-		walk(person, place + side.rotated(UP, random->randf_range(-0.8, 0.8)) * distance);
+		// The more there are, the further around it they stand.
+		const int others = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() != person && other->source == person->source; });
+		const float around = MIN(0.6 + others * 0.4, Math::PI);
+		walk(person, place + side.rotated(UP, random->randf_range(-around, around)) * distance);
 		return;
 	}
 	if (task == "patrol") {
-		std::vector<Place *> stops;
-		for (const std::unique_ptr<Place> &place : places) {
-			if (place->node->get_kind() != "wall") {
-				stops.push_back(place.get());
-			}
-		}
-		if (stops.empty()) {
-			wait(person, "There is nothing to guard");
-			return;
-		}
-		const Place *stop = stops[random->randi() % stops.size()];
-		const Vector2 half = get_plot(stop) / 2 + Vector2(3, 3);
-		const Vector3 corner = Vector3(random->randi() % 2 ? half.x : -half.x, 0, random->randi() % 2 ? half.y : -half.y);
-		person->facing = stop->node->get_position() + corner * 3; // looks away from the town
-		walk(person, stop->node->get_position() + corner.rotated(UP, stop->node->get_rotation().y));
+		decide_patrol(person);
 		return;
 	}
 	if (lacks_weapon(person)) {
@@ -246,11 +252,14 @@ void Town::decide_work(Person *person) {
 		return;
 	}
 	Place *place = task == "forge" ? find_forge_work(person) : find_workplace(person, task);
+	if (!place && (task == "build" || (task == "forge" && std::all_of(orders.begin(), orders.end(), [](const std::unique_ptr<Order> &order) { return order->maker != nullptr; }))) && go_back(person)) {
+		return;
+	}
 	if (!place) {
 		if (task == "build") {
 			wait(person, "The builders have nothing to build");
 		} else if (task == "farm") {
-			wait(person, collecting["trouble"]);
+			wait(person, person->chosen_place && person->chosen_place->node->get_kind() == "field" ? vformat("A field has room for %d farmers. The others need another one", Rules::get("most_workers")["field"]) : String(collecting["trouble"]));
 		} else if (task == "study") {
 			wait(person, has_building("school") ? "The school is full" : "There is no school");
 		} else if (task == "forge") {
@@ -281,8 +290,53 @@ void Town::decide_work(Person *person) {
 		}
 		walk(person, center + spot.rotated(UP, turn));
 	} else {
-		walk(person, get_door(place) + Vector3(random->randf_range(-3, 3), 0, random->randf_range(-1, 1)));
+		walk(person, get_door(place) + (works_indoors(person) ? Vector3() : Vector3(random->randf_range(-3, 3), 0, random->randf_range(-1, 1))));
 	}
+}
+
+/// Guards stay with someone, walk around a building or between two places. The others go
+/// from building to building.
+void Town::decide_patrol(Person *person) {
+	const Vector3 here = person->node->get_position();
+	if (person->guarded && person->guarded->gone) {
+		person->guarded = nullptr;
+		tell("Someone who was guarded has died");
+	}
+	if (person->guarded) {
+		const Vector3 other = person->guarded->node->get_position();
+		person->facing = here * 2 - other; // looks away from them
+		if (here.distance_to(other) < 5.5) {
+			arrive(person);
+		} else {
+			walk(person, other + Vector3(3.5, 0, 0).rotated(UP, random->randf_range(0, Math::TAU)));
+		}
+		return;
+	}
+	if (person->has_patrol_ends) {
+		std::swap(person->patrol_ends[0], person->patrol_ends[1]);
+		const Vector3 goal = person->patrol_ends[1];
+		person->facing = goal * 2 - person->patrol_ends[0];
+		walk(person, goal);
+		return;
+	}
+	std::vector<Place *> stops;
+	if (person->chosen_place && person->chosen_place->gone) {
+		person->chosen_place = nullptr;
+	}
+	for (const std::unique_ptr<Place> &place : places) {
+		if (person->chosen_place ? place.get() == person->chosen_place : place->node->get_kind() != "wall") {
+			stops.push_back(place.get());
+		}
+	}
+	if (stops.empty()) {
+		wait(person, "There is nothing to guard");
+		return;
+	}
+	const Place *stop = stops[random->randi() % stops.size()];
+	const Vector2 half = get_plot(stop) / 2 + Vector2(3, 3);
+	const Vector3 corner = Vector3(random->randi() % 2 ? half.x : -half.x, 0, random->randi() % 2 ? half.y : -half.y);
+	person->facing = stop->node->get_position() + corner * 3; // looks away from the town
+	walk(person, stop->node->get_position() + corner.rotated(UP, stop->node->get_rotation().y));
 }
 
 /// The rules of a task that brings something in. Miners take what the player chose. Without
@@ -332,7 +386,7 @@ Source *Town::find_source(const Person *person, const Array &kinds, bool with_am
 			continue;
 		}
 		const int others = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() != person && other->source == source.get(); });
-		if (others < (source->kind.ends_with("deposit") ? 8 : 2)) {
+		if (others < (int)Dictionary(Rules::get("nature")[source->kind])["workers"]) {
 			least = away;
 			best = source.get();
 		}
@@ -357,7 +411,6 @@ Place *Town::find_store(const Vector3 &from, const String &resource) const {
 
 Place *Town::find_workplace(const Person *person, const String &task) const {
 	const String kind = Rules::get_task(task).get("workplace", "");
-	const Dictionary school = Rules::get_building("school");
 	const Place *chosen = person->chosen_place; // the player's choice comes first, then what is near it
 	const Vector3 here = (chosen ? (const Node3D *)chosen->node : person->node)->get_position();
 	Place *best = nullptr;
@@ -367,10 +420,7 @@ Place *Town::find_workplace(const Person *person, const String &task) const {
 			continue;
 		}
 		const int others = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() != person && other->place == place.get(); });
-		const int most = task == "build" ? (int)Rules::get("building_work")["most_builders"]
-				: task == "farm" ? get_by_level(place.get(), Rules::data()["field_workers"])
-				: task == "study" ? get_by_level(place.get(), school["places"])
-								  : 8;
+		const int most = task == "build" ? (int)Rules::get("building_work")["most_builders"] : get_most_workers(place.get());
 		const float away = place.get() == chosen ? -1.0 : place->node->get_position().distance_to(here);
 		if (others < most && away < least) {
 			least = away;
@@ -425,7 +475,7 @@ void Town::arrive(Person *person) {
 		if (!collecting.is_empty()) {
 			person->seconds = (double)collecting["seconds"] * get_load(person);
 		} else if (task == "patrol") {
-			person->seconds = random->randf_range(2, 5);
+			person->seconds = person->guarded ? 1.0 : random->randf_range(2, 5);
 		} else {
 			person->seconds = 1e9; // goes on until something changes
 		}
@@ -433,6 +483,7 @@ void Town::arrive(Person *person) {
 		person->rate = get_rate(person, task);
 		person->node->set_animation(Rules::get_task(task).get("animation", "idle"));
 	}
+	set_inside(person, person->stage == Person::WORKING && works_indoors(person));
 	const Vector3 look = person->facing - person->node->get_position();
 	if (look.length_squared() > 0.1) {
 		person->node->set_rotation(Vector3(0, Math::atan2(-look.x, -look.z), 0));
@@ -531,6 +582,11 @@ double Town::get_rate(const Person *person, const String &task) const {
 	} else if (person->place && task != "build") { // a better building helps
 		rate *= (double)Array(Rules::data()["level_speed"])[CLAMP(person->place->node->get_level(), 1, 3) - 1];
 	}
+	if (task == "farm" && person->place) { // each one more is a bit less use, as in 0 A.D.
+		const int farmers = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other->place == person->place && other->task == "farm"; });
+		const double crowding = Rules::data()["field_crowding"];
+		rate *= farmers > 1 ? (1 - Math::pow(crowding, farmers)) / (1 - crowding) / farmers : 1.0;
+	}
 	rate *= get_pace(person, task);
 
 	const Dictionary food = Rules::get("ration");
@@ -567,7 +623,9 @@ void Town::finish_building(Place *place) {
 	}
 	show_progress(place);
 	for (const std::unique_ptr<Person> &person : people) {
-		if ((person->place == place && person->task == "build") || (person->order && get_forge(person->place).is_empty())) { // done, or the fire is no forge any more
+		if (person->place == place && person->task == "build") {
+			go_on_after(person.get(), place);
+		} else if (person->order && get_forge(person->place).is_empty()) { // the fire is no forge any more
 			decide(person.get());
 		} else if (person->stage == Person::WAITING) {
 			person->seconds = 0; // perhaps this helps

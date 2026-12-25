@@ -1,8 +1,9 @@
 {
-	"about": "Tools, weapons and bags: what they cost, what they need and what they do. Lists run from item level 1 to 6. null: there is none of that level. Items never wear out.",
+	"about": "Tools, weapons and bags: what they cost, what they need and what they do. Lists run from item level 1 to 6. null: there is none of that level. Items never wear out. What a weapon does is multiplied by unskilled, plus per_weapon_skill for each level of its skill.",
 	"item_rules": {
 		"bare_hands": 0.25, "pace": [0.7, 1, 1.2, 1.4, 1.6, 1.8],
 		"skill_faster_per_level": 0.1,
+		"unskilled": 0.7, "per_weapon_skill": 0.06,
 		"melting": { "from_level": 3, "iron_back": 0.5, "forge_level": 3, "smithing": 4, "skill": 6 },
 		"old_story_level": 2
 	},
@@ -60,7 +61,7 @@
 			{ "name": "Wheelbarrow", "cost": { "wood": 10, "iron": 3 }, "needs": { "strength": 5 } },
 			{ "name": "Handcart", "cost": { "wood": 16, "iron": 6 }, "needs": { "strength": 8 } }
 		] },
-		"lance": { "name": "Lance", "slot": "hands", "hand": "right_hand", "info": "Hunts. Needed for lance training.", "levels": [
+		"lance": { "skill": "lance", "name": "Lance", "slot": "hands", "hand": "right_hand", "info": "Hunts. Needed for lance training.", "levels": [
 			{ "name": "Stone lance", "cost": { "wood": 1, "stone": 1 } },
 			{ "name": "Strong stone lance", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 4, "defence": 2 } },
 			{ "name": "Iron lance", "cost": { "wood": 3, "iron": 3 }, "needs": { "strength": 8, "defence": 4 } },
@@ -68,7 +69,7 @@
 			{ "name": "Steel lance", "cost": { "wood": 6, "iron": 8 }, "needs": { "strength": 16, "defence": 8 } },
 			{ "name": "Master's lance", "cost": { "wood": 8, "iron": 12 }, "needs": { "strength": 20, "defence": 10 } }
 		] },
-		"sword": { "name": "Sword", "slot": "hands", "hand": "right_hand", "info": "Needed for sword training.", "levels": [
+		"sword": { "skill": "sword", "name": "Sword", "slot": "hands", "hand": "right_hand", "info": "Needed for sword training.", "levels": [
 			null,
 			{ "name": "Wooden sword", "cost": { "wood": 4, "stone": 2 }, "needs": { "strength": 5 } },
 			{ "name": "Iron sword", "cost": { "wood": 1, "iron": 6 }, "needs": { "strength": 10 } },
@@ -76,7 +77,7 @@
 			{ "name": "Steel sword", "cost": { "wood": 6, "iron": 15 }, "needs": { "strength": 20 } },
 			{ "name": "Master's sword", "cost": { "wood": 8, "iron": 22 }, "needs": { "strength": 25 } }
 		] },
-		"bow": { "name": "Bow", "slot": "hands", "hand": "left_hand", "info": "Hunts 20% faster than a lance. Needed for bow training.", "levels": [
+		"bow": { "skill": "archery", "name": "Bow", "slot": "hands", "hand": "left_hand", "info": "Hunts 20% faster than a lance. Needed for bow training.", "levels": [
 			null,
 			{ "name": "Wooden bow", "cost": { "wood": 5, "stone": 1 }, "needs": { "strength": 3 } },
 			{ "name": "Hunting bow", "cost": { "wood": 6, "iron": 1 }, "needs": { "strength": 5 } },
@@ -84,7 +85,7 @@
 			{ "name": "Long war bow", "cost": { "wood": 10, "iron": 5 }, "needs": { "strength": 15 } },
 			{ "name": "Master's bow", "cost": { "wood": 14, "iron": 8 }, "needs": { "strength": 25 } }
 		] },
-		"shield": { "name": "Shield", "slot": "hands", "hand": "left_hand", "info": "Needed for shield training. Protects in a fight.", "with": "small_spear", "with_until": 4, "levels": [
+		"shield": { "skill": "shield", "name": "Shield", "slot": "hands", "hand": "left_hand", "info": "Needed for shield training. Protects in a fight.", "with": "small_spear", "with_until": 4, "levels": [
 			null,
 			{ "name": "Wooden shield", "cost": { "wood": 6, "stone": 1 }, "needs": { "strength": 6, "defence": 3 } },
 			{ "name": "Shield with iron edge", "cost": { "wood": 6, "iron": 3 }, "needs": { "strength": 12, "defence": 6 } },

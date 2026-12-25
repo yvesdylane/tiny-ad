@@ -46,6 +46,10 @@ Files used:
 - art/textures/ui/session/portraits/technologies/wood_axe_02.png
 - art/textures/ui/session/portraits/technologies/arrow_accuracy.png
 - art/textures/ui/session/portraits/technologies/asclepius_rod.png
+- art/textures/ui/session/icons/patrol.png
+- art/textures/ui/session/icons/add-guard.png
+- art/textures/ui/session/icons/stop.png
+- art/textures/ui/session/icons/back-to-work.png
 - art/textures/ui/session/portraits/technologies/battle_axe.png
 - art/textures/ui/session/portraits/technologies/sickle_2.png
 - art/textures/ui/session/portraits/technologies/shields_generic_wood.png

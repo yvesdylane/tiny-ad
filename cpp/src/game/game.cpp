@@ -92,6 +92,7 @@ void Game::show_town(Town *value) {
 		remove_child(town);
 	}
 	town = value;
+	selected.clear();
 	if (camera) {
 		camera->queue_free();
 		camera = nullptr;
@@ -280,6 +281,9 @@ void Game::_notification(int what) {
 				back_to_start();
 				open(make_lost_screen(was_story));
 			}
+		}
+		if (!screens.empty()) {
+			screens.back()->process();
 		}
 		if (needs_update && !Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) {
 			needs_refresh = true;

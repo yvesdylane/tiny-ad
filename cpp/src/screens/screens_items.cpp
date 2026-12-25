@@ -8,12 +8,12 @@ using namespace godot;
 namespace {
 
 /// What an item does for its owner, in a line.
-String describe(const Item &item) {
+String describe(const Item &item, const Person *person = nullptr) {
 	const Dictionary rules = Rules::get("item_rules"), kind = item.get_kind_rules();
 	if (item.get_extra_load() > 0) {
 		return vformat("Carries %d%% more", Math::round(item.get_extra_load() * 100));
 	}
-	const int pace = Math::round((double)Array(rules["pace"])[item.level - 1] * 100), bare = Math::round((double)rules["bare_hands"] * 100);
+	const int pace = Math::round((double)Array(rules["pace"])[item.level - 1] * (person ? person->get_weapon_factor(item) : 1.0) * 100), bare = Math::round((double)rules["bare_hands"] * 100);
 	return vformat(kind.has("tool") || item.kind == "lance" || item.kind == "bow" ? "Speed %d%%, bare hands %d%%" : "Hits with %d%%, bare hands %d%%", pace, bare);
 }
 
@@ -225,7 +225,7 @@ public:
 
 		ui::divider(panel, 624, 164, 206);
 		ui::paragraph(panel, chosen.get_name(), Rect2(640, 162, 154, 40), 16, ui::TITLE, ui::HEAD);
-		ui::paragraph(panel, describe(chosen), Rect2(640, 206, 154, 36), 15, ui::TEXT);
+		ui::paragraph(panel, describe(chosen, person), Rect2(640, 206, 154, 36), 15, ui::TEXT);
 		ui::paragraph(panel, describe_needs(chosen), Rect2(640, 244, 154, 36), 15);
 		if (!uses.is_empty() && !uses.has(chosen.kind)) {
 			ui::paragraph(panel, "It does not help with their task.", Rect2(640, 284, 154, 36), 15, ui::BAD);

@@ -90,6 +90,8 @@ public:
 	std::vector<std::unique_ptr<Source>> sources;
 	std::unique_ptr<Recruit> recruit;
 	std::vector<Notice> notices;
+	/// Shows a notice. One with a key comes again only after 8 days.
+	void tell(const String &text, const String &key = "");
 
 	std::vector<Person *> get_idle() const;
 	int count_people() const { return people.size(); }
@@ -117,7 +119,6 @@ public:
 	/// Takes back what the player gave. They choose for themselves again.
 	void let_choose(Person *person);
 	Dictionary get_forge(const Place *place) const;
-	Place *find_camp() const;
 	int count_smiths(const Place *place) const;
 	Dictionary get_item_cost(const Item &item) const;
 	String find_missing_to_make(const Item &item, const Place *at) const;
@@ -155,6 +156,18 @@ public:
 	static String find_task_at(const Source *source, const Place *place);
 	/// Sends people to work at a source or building.
 	void send(const std::vector<Person *> &group, Source *source, Place *place);
+	/// Orders an item and gives it to those of the group who can forge, as many as there is room for.
+	void order(const Item &item, const std::vector<Person *> &group);
+	/// The place that makes the best items, or nothing.
+	Place *find_forge() const;
+	/// They go to and fro between where they stand and this place.
+	void patrol(const std::vector<Person *> &group, const Vector3 &to);
+	/// They walk around a building, or stay with people wherever those go.
+	void guard(const std::vector<Person *> &group, Place *place, const std::vector<Person *> &others = {});
+	/// What someone does, such as "Guards a farmer".
+	String describe(const Person *person) const;
+	std::vector<Person *> get_inside(const Place *place) const;
+	int get_most_workers(const Place *place) const;
 	/// Someone goes there and stays a while, then goes on with their task.
 	void gather(Person *person, const Vector3 &goal);
 	void start_upgrade(Place *place);
@@ -168,7 +181,7 @@ public:
 	/// Whether a building of this kind can stand here.
 	bool is_free(const String &kind, const Vector3 &position, float turn) const;
 	/// Pays for a building and marks out its site. Builders do the rest.
-	Place *build(const String &kind, const Vector3 &position, float turn);
+	Place *build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group = {});
 
 	/// Lets time pass. Returns true when something the screens show has changed.
 	bool advance(double delta);
@@ -193,6 +206,13 @@ private:
 	int get_by_level(const Place *place, const Array &by_level) const;
 
 	// town_work.cpp
+	void assign(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
+	void start_work(const std::vector<Person *> &group);
+	bool go_back(Person *person);
+	void go_on_after(Person *person, Place *place);
+	void set_inside(Person *person, bool inside);
+	bool works_indoors(const Person *person) const;
+	void decide_patrol(Person *person);
 	void decide(Person *person);
 	void decide_work(Person *person);
 	void walk(Person *person, const Vector3 &goal);
@@ -240,7 +260,6 @@ private:
 	void begin_day();
 	void update_morale();
 	void die(Person *person, const String &how);
-	void tell(const String &text, const String &key = "");
 
 	// town_save.cpp
 	void restore(const Dictionary &saved);
