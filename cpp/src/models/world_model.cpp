@@ -44,9 +44,11 @@ Ref<ShaderMaterial> get_team_material(Kind kind, const Color &color) {
 } // namespace
 
 HashMap<String, LocalVector<Ref<Mesh>>> WorldModel::library;
+HashMap<Ref<Mesh>, PackedVector3Array> WorldModel::faces;
 
 void WorldModel::free_library() {
 	library.clear();
+	faces.clear();
 	for (HashMap<uint32_t, Ref<ShaderMaterial>> &teams : team_materials) {
 		teams.clear();
 	}
@@ -125,6 +127,34 @@ void WorldModel::show_model() {
 
 AABB WorldModel::get_bounds() const {
 	return model && model->get_mesh().is_valid() ? model->get_mesh()->get_aabb() : AABB();
+}
+
+float WorldModel::find_hit(const Vector3 &from, const Vector3 &way) const {
+	const Transform3D inverse = get_global_transform().affine_inverse();
+	const Vector3 start = inverse.xform(from), line = inverse.basis.xform(way); // not made shorter, so lengths stay those of the town
+	if (!is_visible() || !get_bounds().intersects_ray(start, line)) {
+		return -1;
+	}
+	const Ref<Mesh> mesh = model->get_mesh();
+	if (!faces.has(mesh)) {
+		faces.insert(mesh, mesh->get_faces());
+	}
+	const PackedVector3Array &corners = faces[mesh];
+	const Vector3 *corner = corners.ptr();
+	float nearest = -1;
+	for (int i = 0; i + 2 < corners.size(); i += 3) {
+		const Vector3 a = corner[i + 1] - corner[i], b = corner[i + 2] - corner[i], across = line.cross(b);
+		const float size = a.dot(across);
+		if (Math::abs(size) < 1e-9) {
+			continue; // seen from the side
+		}
+		const Vector3 off = start - corner[i], turned = off.cross(a);
+		const float u = off.dot(across) / size, v = line.dot(turned) / size, length = b.dot(turned) / size;
+		if (u >= 0 && v >= 0 && u + v <= 1 && length > 0 && (nearest < 0 || length < nearest)) {
+			nearest = length;
+		}
+	}
+	return nearest;
 }
 
 void WorldModel::_notification(int what) {

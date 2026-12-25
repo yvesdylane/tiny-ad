@@ -231,6 +231,10 @@ private:
 	bool go_back(Person *person);
 	bool take_step(Person *person);
 	void come_in(const Recruit *recruit);
+	std::vector<Vector3> get_taken_places(const std::vector<Person *> &except = {}) const;
+	bool is_room_at(const Vector3 &spot, const std::vector<Vector3> &taken) const;
+	Vector3 find_room(const Vector3 &near, std::vector<Vector3> &taken) const;
+	Vector3 find_room_before(const Place *place, std::vector<Vector3> &taken) const;
 	void advance_recruits(double delta);
 	void go_on_after(Person *person, Place *place);
 	void set_inside(Person *person, bool inside);
@@ -238,6 +242,8 @@ private:
 	void decide_patrol(Person *person);
 	void decide(Person *person);
 	void decide_work(Person *person);
+	bool find_way(Person *person, const Vector3 &goal);
+	void begin_walk(Person *person);
 	void walk(Person *person, const Vector3 &goal);
 	void wait(Person *person, const String &trouble);
 	void rest(Person *person, double seconds);
@@ -254,6 +260,8 @@ private:
 	Place *find_store(const Vector3 &from, const String &resource) const;
 	Place *find_workplace(const Person *person, const String &task) const;
 	Vector3 get_door(const Place *place) const;
+	static Vector3 get_nearest_wall(const Place *place, const Vector3 &from);
+	static bool is_touching(const Person *person, const Place *place);
 	void finish_building(Place *place);
 	void show_progress(Place *place);
 	void use_up(Source *source);

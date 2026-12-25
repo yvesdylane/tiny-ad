@@ -22,6 +22,8 @@ public:
 
 	/// The box around the model, in its own space.
 	AABB get_bounds() const;
+	/// How far along a line the model is hit, or below 0. The line is given in the space of the town.
+	float find_hit(const Vector3 &from, const Vector3 &way) const;
 
 	static void free_library();
 
@@ -40,6 +42,7 @@ protected:
 
 private:
 	static HashMap<String, LocalVector<Ref<Mesh>>> library;
+	static HashMap<Ref<Mesh>, PackedVector3Array> faces; // three corners for each triangle
 
 	Color team_color = Color(0.1, 0.25, 0.75);
 	MeshInstance3D *model = nullptr;

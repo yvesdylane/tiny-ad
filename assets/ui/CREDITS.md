@@ -104,19 +104,6 @@ Files used:
 - art/textures/ui/session/portraits/gaia/flora_bush_berry.png
 - art/textures/ui/session/portraits/gaia/geology_stone.png
 - art/textures/ui/session/portraits/gaia/geology_metal.png
-- art/textures/cursors/arrow-default-down.png
-- art/textures/cursors/action-build.png
-- art/textures/cursors/action-repair.png
-- art/textures/cursors/action-gather-tree.png
-- art/textures/cursors/action-gather-fruit.png
-- art/textures/cursors/action-gather-rock.png
-- art/textures/cursors/action-gather-ore.png
-- art/textures/cursors/action-gather-grain.png
-- art/textures/cursors/action-garrison.png
-- art/textures/cursors/action-guard.png
-- art/textures/cursors/action-patrol.png
-- art/textures/cursors/cursor-rally.png
-- art/textures/cursors/action-player-flare.png
 
 The bows in items.jpg are drawn by the same tool.
 

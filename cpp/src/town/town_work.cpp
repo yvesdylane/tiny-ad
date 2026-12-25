@@ -11,6 +11,8 @@ namespace {
 const double SLICE = 0.5; // seconds between two looks at slow things, such as learning
 const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 const Vector3 UP = Vector3(0, 1, 0);
+const float ROOM = 2.6; // between people who stand
+const float TOUCH = 1.3; // from the middle of someone to a wall that they touch
 
 Vector2 get_plot(const Place *place) {
 	const Array size = Rules::get_building(place->node->get_kind())["plot"];
@@ -88,19 +90,68 @@ void Town::advance_recruits(double delta) {
 	}
 }
 
-/// New people come out of the building and go where the player wants them.
+/// Where everyone stands, or where they are going to.
+std::vector<Vector3> Town::get_taken_places(const std::vector<Person *> &except) const {
+	std::vector<Vector3> taken;
+	for (const std::unique_ptr<Person> &person : people) {
+		if (!person->inside && std::find(except.begin(), except.end(), person.get()) == except.end()) {
+			const bool walks = person->stage == Person::WALKING && !person->way.empty();
+			taken.push_back(walks ? person->way.back() : person->node->get_position());
+		}
+	}
+	return taken;
+}
+
+bool Town::is_room_at(const Vector3 &spot, const std::vector<Vector3> &taken) const {
+	return paths.get_open_place(spot) == spot && std::none_of(taken.begin(), taken.end(), [&](const Vector3 &other) { return Vector2(spot.x - other.x, spot.z - other.z).length_squared() < ROOM * ROOM; });
+}
+
+/// The nearest place where nobody else stands. It is taken from then on.
+Vector3 Town::find_room(const Vector3 &near, std::vector<Vector3> &taken) const {
+	Vector3 best = near;
+	for (int i = 0; i < 600; i++) { // around it, further and further away
+		const Vector3 spot = near + Vector3(0.9 * Math::sqrt((float)i), 0, 0).rotated(UP, i * 2.4);
+		if (is_room_at(spot, taken)) {
+			best = spot;
+			break;
+		}
+	}
+	taken.push_back(best);
+	return best;
+}
+
+/// As in 0 A.D.: side by side along the front of a building, from the middle outwards, then in the next row.
+Vector3 Town::find_room_before(const Place *place, std::vector<Vector3> &taken) const {
+	const float half = get_plot(place).x / 2, turn = place->node->get_rotation().y;
+	for (int row = 0; row < 5; row++) {
+		for (int i = 0; i / 2 * ROOM <= half; i++) {
+			const float aside = (i + 1) / 2 * (i % 2 ? ROOM : -ROOM);
+			const Vector3 spot = get_door(place) + Vector3(aside, 0, -row * ROOM).rotated(UP, turn);
+			if (Math::abs(aside) <= half && is_room_at(spot, taken)) {
+				taken.push_back(spot);
+				return spot;
+			}
+		}
+	}
+	return find_room(get_door(place), taken);
+}
+
+/// New people appear in front of the building and go where the player wants them.
 void Town::come_in(const Recruit *recruit) {
 	const Place *door = recruit->at;
-	const Vector3 front = Vector3(0, 0, -1).rotated(UP, door->node->get_rotation().y);
+	std::vector<Vector3> taken = get_taken_places();
 	std::vector<Person *> group;
 	for (int i = 0; i < recruit->count; i++) {
 		Citizen *citizen = memnew(Citizen);
 		citizen->randomize_look(random);
-		citizen->set_position(get_door(door));
+		const Vector3 spot = find_room_before(door, taken);
+		citizen->set_position(spot);
+		citizen->set_rotation(Vector3(0, door->node->get_rotation().y, 0)); // away from the building
 		world->add_child(citizen);
 		Person *person = add_person(citizen, recruit->kind);
-		person->home = get_door(door) + front * 5 + Vector3(random->randf_range(-6, 6), 0, 0);
-		walk(person, person->home);
+		person->home = spot;
+		const Array seconds = Rules::get("walking")["rest"];
+		rest(person, random->randf_range(seconds[0], seconds[1]));
 		group.push_back(person);
 	}
 	const String title = group[0]->title.to_lower();
@@ -128,6 +179,9 @@ void Town::move(Person *person, double delta) {
 			const float wanted = Math::atan2(-way.x, -way.z), now = person->node->get_rotation().y;
 			person->node->set_rotation(Vector3(0, Math::lerp_angle(now, wanted, (float)MIN(delta * 10, 1.0)), 0));
 			person->node->set_position(place);
+			if (person->delivering && !person->gathering && is_touching(person, person->store)) {
+				arrive(person);
+			}
 			return;
 		}
 		step -= length;
@@ -137,14 +191,23 @@ void Town::move(Person *person, double delta) {
 	arrive(person);
 }
 
-void Town::walk(Person *person, const Vector3 &goal) {
-	set_inside(person, false);
+/// Returns false when there is none.
+bool Town::find_way(Person *person, const Vector3 &goal) {
 	person->way = paths.find(person->node->get_position(), goal);
 	person->corner = 0;
-	if (person->way.empty() || person->way.back().distance_to(paths.get_open_place(goal)) > 4) {
+	return !person->way.empty() && person->way.back().distance_to(paths.get_open_place(goal)) <= 4;
+}
+
+void Town::walk(Person *person, const Vector3 &goal) {
+	if (find_way(person, goal)) {
+		begin_walk(person);
+	} else {
 		wait(person, "Someone can't get through. Is there a gate?");
-		return;
 	}
+}
+
+void Town::begin_walk(Person *person) {
+	set_inside(person, false);
 	if (person->stage != Person::WALKING || person->node->get_animation() != "walk") {
 		person->node->set_animation("walk");
 	}
@@ -185,6 +248,7 @@ void Town::rest(Person *person, double seconds) {
 void Town::decide(Person *person) {
 	person->source = nullptr;
 	person->place = nullptr;
+	person->store = nullptr;
 	person->delivering = false;
 	person->trouble = "";
 	leave_order(person);
@@ -205,7 +269,16 @@ void Town::decide(Person *person) {
 			return;
 		}
 		person->delivering = true;
-		walk(person, get_door(store));
+		person->store = store;
+		const Vector3 here = person->node->get_position(), wall = get_nearest_wall(store, here);
+		if (is_touching(person, store)) {
+			arrive(person);
+		} else if (const Vector3 side = wall + (here - wall).normalized(); find_way(person, side)) { // any side will do
+			person->way.push_back(side); // the way ends on an open square, a step away from the wall
+			begin_walk(person);
+		} else {
+			walk(person, get_door(store));
+		}
 	} else if (person->task == "idle") {
 		const Array seconds = Rules::get("walking")["rest"];
 		rest(person, random->randf_range(seconds[0], seconds[1]));
@@ -405,7 +478,7 @@ Place *Town::find_store(const Vector3 &from, const String &resource) const {
 	float least = 1e9;
 	for (const std::unique_ptr<Place> &place : places) {
 		const Dictionary store = stores.get(place->node->get_kind(), Dictionary());
-		const float away = place->node->get_position().distance_to(from);
+		const float away = get_nearest_wall(place.get(), from).distance_to(from);
 		if (place->built && (store.has("all") || store.has(resource)) && away < least) {
 			least = away;
 			best = place.get();
@@ -437,6 +510,18 @@ Place *Town::find_workplace(const Person *person, const String &task) const {
 
 Vector3 Town::get_door(const Place *place) const {
 	return place->node->get_position() + Vector3(0, 0, -get_plot(place).y / 2 - 1.5).rotated(UP, place->node->get_rotation().y);
+}
+
+Vector3 Town::get_nearest_wall(const Place *place, const Vector3 &from) {
+	const Transform3D transform = place->node->get_transform().orthonormalized();
+	const AABB box = place->node->get_bounds();
+	const Vector3 inside = transform.affine_inverse().xform(from);
+	return transform.xform(Vector3(CLAMP(inside.x, box.position.x, box.get_end().x), 0, CLAMP(inside.z, box.position.z, box.get_end().z)));
+}
+
+bool Town::is_touching(const Person *person, const Place *place) {
+	const Vector3 here = person->node->get_position();
+	return get_nearest_wall(place, here).distance_to(here) < TOUCH;
 }
 
 void Town::arrive(Person *person) {
@@ -503,7 +588,8 @@ void Town::finish(Person *person) {
 	if (person->stage != Person::WORKING) {
 		if (person->stage == Person::RESTING && person->is_idle() && !person->refusing && person->load_amount == 0) {
 			const float reach = Rules::get("walking")["wander"];
-			walk(person, person->home + Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach)));
+			std::vector<Vector3> taken = get_taken_places({ person });
+			walk(person, find_room(person->home + Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach)), taken));
 		} else {
 			decide(person);
 		}

@@ -95,7 +95,6 @@ void Game::show_town(Town *value) {
 	town = value;
 	set_paused(false);
 	set_speed(1);
-	set_cursor("arrow");
 	runs = true;
 	if (camera) {
 		camera->queue_free();
@@ -199,11 +198,6 @@ bool Game::is_mouse_on_panel() const {
 	return get_viewport()->gui_get_hovered_control() != nullptr;
 }
 
-void Game::set_cursor(const String &name) {
-	const Vector2 tip = name == "rally" ? Vector2(5, 31) : Vector2(1, 1);
-	Input::get_singleton()->set_custom_mouse_cursor(ui::load_texture("res://assets/ui/cursors/" + name + ".png"), Input::CURSOR_ARROW, tip);
-}
-
 void Game::set_paused(bool value) {
 	paused = value;
 	refresh();
@@ -289,6 +283,9 @@ void Game::_unhandled_input(const Ref<InputEvent> &event) {
 	const Ref<InputEventMouse> mouse = event;
 	const Ref<InputEventMouseButton> button = event;
 	const Vector2 point = mouse.is_valid() ? mouse->get_position() : Vector2();
+	if (mouse.is_valid() && mouse->get_device() != InputEvent::DEVICE_ID_EMULATION) {
+		camera->use_mouse();
+	}
 	if (button.is_valid() && button->is_pressed() && button->get_button_index() == MOUSE_BUTTON_RIGHT) {
 		screen->order(point);
 		return;
@@ -392,7 +389,6 @@ void Game::_notification(int what) {
 		settings.full_screen = file->get_value("picture", "full_screen", settings.full_screen);
 		settings.edges = file->get_value("mouse", "edges", settings.edges);
 		apply_settings();
-		set_cursor("arrow");
 		get_tree()->set_quit_on_go_back(false);
 		get_viewport()->connect("size_changed", callable_mp(this, &Game::refresh));
 		if (FileAccess::file_exists(STORY_FILE)) {
@@ -444,7 +440,6 @@ void Game::_notification(int what) {
 	} else if (what == NOTIFICATION_WM_CLOSE_REQUEST || what == NOTIFICATION_APPLICATION_PAUSED) { // phones stop a game without asking
 		save_story();
 	} else if (what == NOTIFICATION_PREDELETE) {
-		Input::get_singleton()->set_custom_mouse_cursor(nullptr);
 		if (story && story != town) {
 			memdelete(story);
 		}

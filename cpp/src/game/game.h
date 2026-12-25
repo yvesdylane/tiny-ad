@@ -35,8 +35,6 @@ public:
 	Vector2 get_window_size() const { return get_viewport_rect().size; }
 	Vector2 get_mouse() const { return get_viewport()->get_mouse_position(); }
 	bool is_mouse_on_panel() const;
-	/// Shows one of the pictures in assets/ui/cursors.
-	void set_cursor(const String &name);
 
 	void open(Screen *screen);
 	void back();

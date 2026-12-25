@@ -66,8 +66,6 @@ private:
 	Aim get_aim() const;
 	String find_task(const Goal &goal) const;
 	String find_training(const Person *person, const Place *place) const;
-	String find_cursor() const;
-	void set_cursor(const String &name);
 	void give_order(const Goal &goal, Aim what, bool later);
 	void train(Place *place);
 	void set_aim(Aim value);
@@ -131,7 +129,6 @@ private:
 	Goal hover;
 	double hover_age = 0, state_age = 0; // seconds
 	int64_t shown_state = 0;
-	String cursor;
 	Person *followed = nullptr;
 	Vector3 camera_places[4];
 	bool has_camera_place[4] = {};

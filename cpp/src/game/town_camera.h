@@ -43,18 +43,25 @@ public:
 
 	Vector3 get_ground(const Vector2 &point) const;
 	Vector2 get_screen(const Vector3 &place) const { return unproject_position(place); }
-	Person *find_person(const Town *town, const Vector2 &point) const;
-	Place *find_place(const Town *town, const Vector2 &point) const;
-	/// A tree, bush or deposit, unless a building is in front of it.
-	Source *find_source(const Town *town, const Vector2 &point) const;
+
+	/// What is at a point of the screen: a building or something in nature, and someone in front of it.
+	struct Sight {
+		Person *person = nullptr;
+		Place *place = nullptr;
+		Source *source = nullptr; // a tree, bush or deposit
+		float away = 1e9; // from the camera to the building or source
+	};
+	Sight see(const Town *town, const Vector2 &point) const;
+	/// The mouse was moved, so what is pointed at is meant exactly. A finger is less exact.
+	void use_mouse() { touching = false; }
 
 protected:
 	static void _bind_methods() {}
 	void _notification(int what);
 
 private:
-	/// How far away a model is that was touched, or a very big number.
-	float get_hit(const WorldModel *model, const Vector2 &point) const;
+	Sight find_model(const Town *town, const Vector2 &point) const;
+	Person *find_person(const Town *town, const Vector2 &point, float behind) const;
 	void move(const Vector2 &from, const Vector2 &to);
 	void zoom(float factor);
 	void turn_or_zoom(const Ref<InputEventMouseButton> &wheel, int way);
@@ -66,6 +73,7 @@ private:
 	float reach = 90;
 	HashMap<int, Vector2> fingers;
 	bool pressed = false, moved = false;
+	bool touching = false; // the last was a finger, not the mouse
 	bool two_fingers = false; // since the first came down
 	Vector2 start;
 };

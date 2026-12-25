@@ -227,9 +227,10 @@ Session::Goal Session::look(const Vector2 &point) const {
 	Goal found;
 	const float reach = game->town->get_map_size() * 0.6;
 	found.ground = game->camera->get_ground(point).clamp(Vector3(-reach, 0, -reach), Vector3(reach, 0, reach));
-	found.person = game->camera->find_person(game->town, point);
-	found.source = game->camera->find_source(game->town, point);
-	found.place = found.source ? nullptr : game->camera->find_place(game->town, point);
+	const TownCamera::Sight sight = game->camera->see(game->town, point);
+	found.person = sight.person;
+	found.source = sight.source;
+	found.place = sight.place;
 	return found;
 }
 
@@ -698,39 +699,6 @@ void Session::process(double delta) {
 	if ((hover_age += delta) > 0.08) {
 		hover_age = 0;
 		hover = over_town && !dragging && !placement ? look(game->get_mouse()) : Goal();
-		set_cursor(over_town ? find_cursor() : String("arrow"));
-	}
-}
-
-/// What a click would do now.
-String Session::find_cursor() const {
-	if (dragging || placement) {
-		return "arrow";
-	}
-	const Aim what = get_aim();
-	if (what == FLARE) {
-		return "flare";
-	}
-	if (selected.people.empty()) {
-		return selected.places.empty() ? "arrow" : "rally";
-	}
-	if (what != NOTHING) {
-		return what == PATROL ? "patrol" : what == GUARD ? "guard" : "repair";
-	}
-	const String task = find_task(hover);
-	if (task == "build") {
-		return hover.place->built ? "repair" : "build";
-	}
-	if (task == "mine") {
-		return hover.source->kind == "iron_deposit" ? "iron" : "stone";
-	}
-	return task.is_empty() ? "arrow" : task == "wood" ? "wood" : task == "farm" ? "farm" : task == "hunt" ? "fruit" : "enter";
-}
-
-void Session::set_cursor(const String &name) {
-	if (cursor != name) {
-		cursor = name;
-		game->set_cursor(name);
 	}
 }
 

@@ -518,13 +518,11 @@ void Town::gather(Person *person, const Vector3 &goal) {
 }
 
 void Town::gather(const std::vector<Person *> &group, const Vector3 &goal) {
-	int count = 0;
+	std::vector<Vector3> taken = get_taken_places(group);
 	for (Person *person : group) {
 		if (person->school_days <= 0 && !person->refusing && !person->gone) {
-			const Vector3 beside = Vector3(1.8 * Math::sqrt((float)count), 0, 0).rotated(UP, count * 2.4);
 			person->steps.clear();
-			gather(person, goal + beside);
-			count++;
+			gather(person, find_room(goal, taken));
 		}
 	}
 }
@@ -554,7 +552,8 @@ bool Town::take_step(Person *person) {
 	const Person::Step next = steps[0];
 	const String task = next.place && next.place->gone ? String() : find_task_at(next.source, next.place);
 	if (task.is_empty()) {
-		gather(person, next.goal);
+		std::vector<Vector3> taken = get_taken_places({ person });
+		gather(person, find_room(next.goal, taken));
 	} else {
 		set_task({ person }, task, next.source, next.place);
 	}
@@ -662,7 +661,7 @@ void Town::remove(Place *place) {
 				*chosen = nullptr;
 			}
 		}
-		if (person->place == place) {
+		if (person->place == place || (person->store == place && person->delivering && !person->gathering)) {
 			set_inside(person.get(), false);
 			decide(person.get());
 		}

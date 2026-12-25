@@ -18,9 +18,9 @@ const float TAP_REACH = 6; // a mouse that moves less than this is a click
 const float EDGE = 3; // the part of the window at its sides that moves the camera
 const float SCROLL = 1.1; // of the distance, in a second
 const float TURN = 1.6; // radians in a second
-const float PERSON_REACH = 24;
-const float SMALL_REACH = 22; // of a touch beside a bush or a deposit
-const float NO_HIT = 1e9;
+const float SHOULDER = 0.8; // half as wide as people are
+const float MOUSE = 4, FINGER = 16; // how far beside something still counts as on it
+const float HIDDEN = 1.5; // people this far behind a wall or tree are not touched through it
 
 } // namespace
 
@@ -110,6 +110,7 @@ TownCamera::Gesture TownCamera::handle(const Ref<InputEvent> &event) {
 	const Ref<InputEventMouseButton> button = event;
 	const Ref<InputEventMouseMotion> motion = event;
 	if (touch.is_valid()) {
+		touching = true;
 		if (touch->is_pressed()) {
 			fingers[touch->get_index()] = touch->get_position();
 			if (fingers.size() > 1) {
@@ -172,18 +173,21 @@ void TownCamera::glide(double delta) {
 	}
 }
 
-Person *TownCamera::find_person(const Town *town, const Vector2 &point) const {
+Person *TownCamera::find_person(const Town *town, const Vector2 &point, float behind) const {
 	Person *nearest = nullptr;
-	float best = PERSON_REACH;
+	float best = 1;
+	const Vector3 eye = get_position(), right = get_transform().basis.get_column(0);
 	for (const std::unique_ptr<Person> &person : town->people) {
 		const Vector3 place = person->node->get_position();
-		if (person->inside || is_position_behind(place)) {
+		if (person->inside || is_position_behind(place) || eye.distance_to(place) > behind + HIDDEN) {
 			continue;
 		}
-		// Near the line from the feet to the mark above the head.
-		const Vector2 feet = get_screen(place), head = get_screen(place + Vector3(0, 6, 0));
-		const float share = CLAMP((point.y - feet.y) / MIN(head.y - feet.y, -1.0f), 0.0f, 1.0f);
-		const float away = point.distance_to(feet.lerp(head, share));
+		// Near the line from the feet to the head.
+		const Vector2 feet = get_screen(place), head = get_screen(place + Vector3(0, person->node->get_head_height() + 0.4, 0));
+		const float width = feet.distance_to(get_screen(place + right * SHOULDER)) + (touching ? FINGER : MOUSE);
+		const Vector2 up = head - feet;
+		const float share = CLAMP((point - feet).dot(up) / MAX(up.length_squared(), 1.0f), 0.0f, 1.0f);
+		const float away = point.distance_to(feet + up * share) / width;
 		if (away < best) {
 			best = away;
 			nearest = person.get();
@@ -192,42 +196,41 @@ Person *TownCamera::find_person(const Town *town, const Vector2 &point) const {
 	return nearest;
 }
 
-float TownCamera::get_hit(const WorldModel *model, const Vector2 &point) const {
-	const Vector3 from = project_ray_origin(point);
-	const Transform3D place = model->get_global_transform(), inverse = place.affine_inverse();
-	Vector3 hit;
-	bool inside;
-	const bool touched = model->is_visible() && model->get_bounds().find_intersects_ray(inverse.xform(from), inverse.basis.xform(project_ray_normal(point)), inside, &hit);
-	return touched ? from.distance_to(place.xform(hit)) : NO_HIT;
-}
-
-Place *TownCamera::find_place(const Town *town, const Vector2 &point) const {
-	Place *nearest = nullptr;
-	float best = NO_HIT;
+/// The nearest building, tree, bush or deposit that is really at this point of the screen, not just near it.
+TownCamera::Sight TownCamera::find_model(const Town *town, const Vector2 &point) const {
+	const Vector3 from = project_ray_origin(point), way = project_ray_normal(point);
+	Sight found;
+	const auto is_nearer = [&found](float away) {
+		const bool nearer = away >= 0 && away < found.away;
+		found.away = nearer ? away : found.away;
+		return nearer;
+	};
+	const Vector3 ground = get_ground(point);
 	for (const std::unique_ptr<Place> &place : town->places) {
-		if (const float away = get_hit(place->node, point); away < best) {
-			best = away;
-			nearest = place.get();
+		const AABB box = place->node->get_bounds();
+		const Vector3 inside = place->node->get_global_transform().affine_inverse().xform(ground);
+		// The ground between its walls belongs to a building too.
+		const bool on_floor = Rect2(box.position.x, box.position.z, box.size.x, box.size.z).has_point(Vector2(inside.x, inside.z));
+		if (is_nearer(place->node->find_hit(from, way)) || (on_floor && is_nearer(from.distance_to(ground)))) {
+			found.place = place.get();
 		}
 	}
-	return nearest;
+	for (const std::unique_ptr<Source> &source : town->sources) {
+		if (is_nearer(source->node->find_hit(from, way))) {
+			found.source = source.get();
+			found.place = nullptr;
+		}
+	}
+	return found;
 }
 
-Source *TownCamera::find_source(const Town *town, const Vector2 &point) const {
-	const Place *place = find_place(town, point);
-	Source *nearest = nullptr, *beside = nullptr;
-	float best = place ? get_hit(place->node, point) : NO_HIT, least = SMALL_REACH;
-	for (const std::unique_ptr<Source> &source : town->sources) {
-		const NatureObject *node = source->node;
-		if (const float away = get_hit(node, point); away < best) {
-			best = away;
-			nearest = source.get();
-		}
-		const Vector3 middle = node->get_global_transform().xform(node->get_bounds().get_center());
-		if (node->is_visible() && !is_position_behind(middle) && get_screen(middle).distance_to(point) < least) {
-			least = get_screen(middle).distance_to(point);
-			beside = source.get();
-		}
+TownCamera::Sight TownCamera::see(const Town *town, const Vector2 &point) const {
+	Sight found = find_model(town, point);
+	found.person = find_person(town, point, found.away);
+	const float reach = touching ? FINGER : MOUSE;
+	for (int i = 0; i < 8 && !found.place && !found.source; i++) { // just beside something thin or small
+		const Sight beside = find_model(town, point + Vector2(reach, 0).rotated(i * Math::TAU / 8));
+		found.source = beside.source;
 	}
-	return nearest || place ? nearest : beside;
+	return found;
 }

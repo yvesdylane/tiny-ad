@@ -3,7 +3,7 @@
 
 Usage: python3 tools/build_ui_art.py /path/to/0ad/public      (from the project folder)
 
-Writes assets/ui (icons, items, panel, buttons, session, cursors), assets/ground, and the CREDITS.md of all.
+Writes assets/ui (icons, items, panel, buttons, session), assets/ground, and the CREDITS.md of all.
 Needs Python with Pillow. assets/ui/buildings.jpg and the three views are not made here.
 """
 import json
@@ -56,10 +56,6 @@ SESSION = {  # the pictures of the panels while playing, each in its own file: f
     "manual": "session/icons/encyclopaedia", "settings": "session/icons/match-settings", "time": "session/icons/resources/time_small",
     "tree": "session/portraits/gaia/flora_tree_generic", "bush": "session/portraits/gaia/flora_bush_berry",
     "stone_deposit": "session/portraits/gaia/geology_stone", "iron_deposit": "session/portraits/gaia/geology_metal"}
-CURSORS = {  # in the game: file below cursors
-    "arrow": "arrow-default-down", "build": "action-build", "repair": "action-repair", "wood": "action-gather-tree",
-    "fruit": "action-gather-fruit", "stone": "action-gather-rock", "iron": "action-gather-ore", "farm": "action-gather-grain",
-    "enter": "action-garrison", "guard": "action-guard", "patrol": "action-patrol", "rally": "cursor-rally", "flare": "action-player-flare"}
 GROUND = {"grass": "aegean_anatolia/grass_01", "grass_green": "aegean_anatolia/grass_03", "dirt": "aegean_anatolia/dirt_01"}
 
 used = []
@@ -175,12 +171,6 @@ def session():
         load("ui/" + file).save(f"assets/ui/session/{name}.png")
 
 
-def cursors():
-    Path("assets/ui/cursors").mkdir(exist_ok=True)
-    for name, file in CURSORS.items():
-        load("cursors/" + file).save(f"assets/ui/cursors/{name}.png")
-
-
 def credits(folder, what, extra=""):
     files = "\n".join(f"- art/textures/{name}" for name in dict.fromkeys(used))
     Path(folder, "CREDITS.md").write_text(f"""# {what}
@@ -200,7 +190,6 @@ panel()
 brown_button()
 gold_button()
 session()
-cursors()
 credits("assets/ui", "Interface pictures", """
 The bows in items.jpg are drawn by the same tool.
 

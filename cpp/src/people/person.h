@@ -74,6 +74,7 @@ struct Person {
 	int load_amount = 0;
 	Source *source = nullptr;
 	Place *place = nullptr;
+	Place *store = nullptr; // where they bring their load
 	Order *order = nullptr; // that they forge
 	String trouble; // why they wait
 
