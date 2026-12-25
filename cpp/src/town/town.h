@@ -28,6 +28,8 @@ struct Place {
 	Source *rally_source = nullptr;
 	Place *rally_place = nullptr;
 
+	Building *next = nullptr; // the next level of a wall, growing around it
+
 	bool needs_builders() const { return work_left > 0 && !gone; }
 	float get_progress() const { return work > 0 ? 1 - work_left / work : 1; }
 };
@@ -39,6 +41,16 @@ struct Source {
 	int variant = 1;
 	double amount = 0;
 	double days_to_grow = 0; // more than 0 when it was used up and comes back
+
+	/// Used up for good, or its ground was built on.
+	bool is_gone() const { return amount <= 0 && days_to_grow <= 0; }
+};
+
+/// A piece of a wall that is being planned.
+struct WallPiece {
+	Vector3 place;
+	float turn = 0;
+	float length = Building::WALL_LENGTH;
 };
 
 /// An item to forge.
@@ -198,10 +210,22 @@ public:
 	static Dictionary get_upgrade_cost(const Place *place);
 	static Dictionary get_recruit_cost(const Dictionary &kind, int count = 1);
 
-	/// Whether a building of this kind can stand here.
-	bool is_free(const String &kind, const Vector3 &position, float turn) const;
+	static Dictionary get_build_cost(const String &kind, float length = Building::WALL_LENGTH);
+	/// How much ground a building takes.
+	static Vector2 get_plot(const Building *building);
+
+	/// Whether a building of this kind can stand here. Trees that were cut down are not in the way.
+	bool is_free(const String &kind, const Vector3 &position, float turn, float length = Building::WALL_LENGTH) const;
 	/// Pays for a building and marks out its site. Builders do the rest.
-	Place *build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group = {});
+	Place *build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group = {}, float length = Building::WALL_LENGTH);
+	/// As in 0 A.D., a wall goes from one point to another. Its pieces are made to fit, and look away from the town.
+	std::vector<WallPiece> plan_wall(const Vector3 &from, const Vector3 &to) const;
+	static Dictionary get_wall_cost(const std::vector<WallPiece> &pieces);
+	void build_wall(const std::vector<WallPiece> &pieces, const std::vector<Person *> &group);
+	/// The nearest end of a wall or wall tower, where a new wall can go on. Returns false when there is none.
+	bool find_wall_end(const Vector3 &near, float reach, Vector3 &end) const;
+	/// A piece of wall long enough for a gate to take its place.
+	Place *find_wall_for_gate(const Vector3 &near, float reach) const;
 
 	/// Lets time pass. Returns true when something the screens show has changed.
 	bool advance(double delta);
@@ -224,6 +248,10 @@ private:
 	void show_map();
 	void find_paths();
 	int get_by_level(const Place *place, const Array &by_level) const;
+	Place *mark_site(const String &kind, const Vector3 &position, float turn, float length);
+	void begin_site(Place *place, const std::vector<Person *> &group);
+	void clear_ground(const Place *place);
+	void show_posts();
 
 	// town_work.cpp
 	void assign(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
@@ -297,6 +325,7 @@ private:
 
 	Ref<RandomNumberGenerator> random;
 	Node3D *world = nullptr;
+	Node3D *posts = nullptr; // where walls end or turn
 	SubViewport *map = nullptr;
 	int portraits_to_draw = 0;
 	TownPaths paths;

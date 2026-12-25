@@ -98,6 +98,7 @@ Dictionary Town::save() const {
 		entry["level"] = place->node->get_level();
 		entry["position"] = place->node->get_position();
 		entry["turn"] = place->node->get_rotation().y;
+		entry["length"] = place->node->get_length();
 		entry["built"] = place->built;
 		entry["work"] = place->work;
 		entry["work_left"] = place->work_left;
@@ -152,6 +153,7 @@ void Town::restore(const Dictionary &saved) {
 		Building *building = memnew(Building);
 		building->set_kind(entry["kind"]);
 		building->set_level(entry["level"]);
+		building->set_length(entry.get("length", Building::WALL_LENGTH));
 		building->set_position(entry["position"]);
 		building->set_rotation(Vector3(0, entry["turn"], 0));
 		world->add_child(building);
@@ -260,5 +262,8 @@ void Town::restore(const Dictionary &saved) {
 			source->days_to_grow = entry[1];
 			show_source(source.get());
 		}
+	}
+	for (const std::unique_ptr<Place> &place : places) {
+		clear_ground(place.get());
 	}
 }

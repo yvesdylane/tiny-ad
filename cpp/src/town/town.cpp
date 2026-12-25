@@ -31,8 +31,8 @@ Vector2 get_plot(const String &kind) {
 }
 
 /// The corners of a building's plot, on the ground.
-void get_corners(const String &kind, const Vector3 &position, float turn, Vector2 corners[4]) {
-	const Vector2 half = get_plot(kind) / 2;
+void get_corners(const Vector2 &plot, const Vector3 &position, float turn, Vector2 corners[4]) {
+	const Vector2 half = plot / 2;
 	const Vector2 signs[] = { Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1) };
 	for (int i = 0; i < 4; i++) {
 		corners[i] = flat(position) + (signs[i] * half).rotated(-turn);
@@ -58,6 +58,22 @@ bool overlap(const Vector2 a[4], const Vector2 b[4]) {
 	}
 	return true;
 }
+
+/// A square around a tree or rock.
+void get_corners(const WorldModel *nature, Vector2 corners[4]) {
+	for (int corner = 0; corner < 4; corner++) {
+		corners[corner] = flat(nature->get_position()) + Vector2(1.5, 0).rotated(corner * Math::PI / 2);
+	}
+}
+
+void get_wall_ends(const Vector3 &position, float turn, float length, Vector3 ends[2]) {
+	const Vector3 half = Vector3(length / 2, 0, 0).rotated(UP, turn);
+	ends[0] = position - half;
+	ends[1] = position + half;
+}
+
+const float SAME_END = 1.0; // ends of walls this near to each other are joined
+const float LEAST_WALL = 5; // shorter ones are not built
 
 float get_distance_to_path(const Vector2 &point, const Vector2 &from, const Vector2 &to) {
 	const Vector2 along = to - from;
@@ -133,6 +149,7 @@ void Town::begin(const String &name, const Dictionary &saved) {
 	} else if (start.has("item_level")) {
 		hand_out(start["item_level"]);
 	}
+	show_posts();
 	update_morale();
 	show_ground();
 	show_map();
@@ -209,6 +226,9 @@ void Town::find_paths() {
 		if (Object::cast_to<Building>(model) || kind.ends_with("deposit") || kind == "rock") {
 			paths.close(model->get_transform(), model->get_bounds());
 		} else {
+			if (model->get_scale().x < 0.99) {
+				continue; // still growing
+			}
 			paths.close_spot(model->get_position());
 		}
 	}
@@ -582,8 +602,9 @@ Dictionary Town::get_upgrade_cost(const Place *place) {
 	Dictionary cost;
 	if (place->node->get_level() < levels.size()) {
 		const Array next = levels[place->node->get_level()];
-		cost["wood"] = next[1];
-		cost["stone"] = next[2];
+		const double share = place->node->is_short() ? 0.5 : 1;
+		cost["wood"] = (int)Math::round((int)next[1] * share);
+		cost["stone"] = (int)Math::round((int)next[2] * share);
 	}
 	return cost;
 }
@@ -617,6 +638,7 @@ void Town::stop_work(Place *place) {
 		return;
 	}
 	place->work = place->work_left = 0;
+	show_progress(place);
 	pay(get_upgrade_cost(place), -1);
 	for (const std::unique_ptr<Person> &person : people) {
 		if (person->place == place) {
@@ -635,7 +657,7 @@ void Town::remove(Place *place) {
 		}
 	}
 	if (!place->built) {
-		pay(Rules::get_building(place->node->get_kind())["cost"], -1);
+		pay(get_build_cost(place->node->get_kind(), place->node->get_length()), -1);
 	} else if (place->needs_builders()) {
 		pay(get_upgrade_cost(place), -1);
 	}
@@ -650,6 +672,7 @@ void Town::remove(Place *place) {
 	paths_changed = true;
 	show_ground();
 	show_map();
+	show_posts();
 	for (const std::unique_ptr<Place> &other : places) {
 		if (other->rally_place == place) {
 			other->rally_place = nullptr;
@@ -694,37 +717,93 @@ void Town::set_rally(Place *place, const Vector3 &goal, Source *source, Place *w
 	place->rally_place = work == place ? nullptr : work;
 }
 
-bool Town::is_free(const String &kind, const Vector3 &position, float turn) const {
-	Vector2 mine[4], theirs[4];
-	get_corners(kind, position, turn, mine);
+Dictionary Town::get_build_cost(const String &kind, float length) {
+	Dictionary cost = Dictionary(Rules::get_building(kind)["cost"]).duplicate();
+	if (kind == "wall" && length < Building::WALL_LENGTH * 0.75) {
+		const Array names = cost.keys();
+		for (int i = 0; i < names.size(); i++) {
+			cost[names[i]] = (int)Math::round((int)cost[names[i]] * 0.5);
+		}
+	}
+	return cost;
+}
+
+Vector2 Town::get_plot(const Building *building) {
+	Vector2 plot = ::get_plot(building->get_kind());
+	if (building->is_wall()) {
+		plot.x = building->get_length();
+	}
+	return plot;
+}
+
+bool Town::is_free(const String &kind, const Vector3 &position, float turn, float length) const {
+	const bool wall = kind == "wall" || kind == "gate";
+	Vector2 mine[4], theirs[4], plot = ::get_plot(kind);
+	Vector3 ends[2], other_ends[2];
+	if (wall) {
+		plot.x = length;
+		get_wall_ends(position, turn, length, ends);
+	}
+	get_corners(plot, position, turn, mine);
+	for (const std::unique_ptr<Place> &place : places) {
+		const Building *other = place->node;
+		const Vector3 center = other->get_position();
+		if (kind == "gate" && other->get_kind() == "wall" && !other->is_short() && center.distance_to(position) < 0.5) {
+			continue; // the gate takes its place
+		}
+		bool joined = false, too_narrow = false;
+		if (other->is_wall()) {
+			get_wall_ends(center, other->get_rotation().y, other->get_length(), other_ends);
+			for (const Vector3 &end : other_ends) {
+				joined = joined || (kind == "wall_tower" && end.distance_to(position) < SAME_END);
+				for (int i = 0; wall && i < 2; i++) {
+					if (end.distance_to(ends[i]) < SAME_END) {
+						joined = true;
+						too_narrow = too_narrow || (center - end).normalized().dot((position - ends[i]).normalized()) > 0.87; // 30 degrees
+					}
+				}
+			}
+		} else if (wall && other->get_kind() == "wall_tower") {
+			joined = ends[0].distance_to(center) < SAME_END || ends[1].distance_to(center) < SAME_END;
+		}
+		get_corners(get_plot(other), center, other->get_rotation().y, theirs);
+		if (too_narrow || (!joined && overlap(mine, theirs))) {
+			return false;
+		}
+	}
+	for (const std::unique_ptr<Source> &source : sources) {
+		get_corners(source->node, theirs);
+		if (source->amount > 0 && overlap(mine, theirs)) {
+			return false;
+		}
+	}
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
-		const WorldModel *model = Object::cast_to<WorldModel>(nodes[i]);
-		if (!model) {
-			continue;
-		}
-		if (Object::cast_to<Building>(model)) {
-			get_corners(model->get_kind(), model->get_position(), model->get_rotation().y, theirs);
-		} else if (model->get_kind() == "grass") {
-			continue;
-		} else {
-			const Vector2 center = flat(model->get_position());
-			for (int corner = 0; corner < 4; corner++) {
-				theirs[corner] = center + Vector2(1.5, 0).rotated(corner * Math::PI / 2);
+		const NatureObject *rock = Object::cast_to<NatureObject>(nodes[i]);
+		if (rock && rock->get_kind() == "rock") { // grass and old stumps make way
+			get_corners(rock, theirs);
+			if (overlap(mine, theirs)) {
+				return false;
 			}
-		}
-		if (overlap(mine, theirs)) {
-			return false;
 		}
 	}
 	return true;
 }
 
-Place *Town::build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group) {
-	const Dictionary cost = Rules::get_building(kind)["cost"];
+/// Pays for a building and puts it there, with its ground cleared.
+Place *Town::mark_site(const String &kind, const Vector3 &position, float turn, float length) {
+	const Dictionary cost = get_build_cost(kind, length);
 	pay(cost);
+	int level = 1;
+	Place *old = kind == "gate" ? find_wall_for_gate(position, 0.5) : nullptr;
+	if (old) { // a gate in a wall is as strong as the wall
+		level = old->built ? old->node->get_level() : 1;
+		remove(old);
+	}
 	Building *building = memnew(Building);
 	building->set_kind(kind);
+	building->set_level(level);
+	building->set_length(length);
 	building->set_position(position);
 	building->set_rotation(Vector3(0, turn, 0));
 	world->add_child(building);
@@ -732,9 +811,47 @@ Place *Town::build(const String &kind, const Vector3 &position, float turn, cons
 	place->built = false;
 	place->work = place->work_left = get_work(cost);
 	show_progress(place);
+	clear_ground(place);
+	return place;
+}
+
+Place *Town::build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group, float length) {
+	Place *place = mark_site(kind, position, turn, length);
+	begin_site(place, group);
+	return place;
+}
+
+Dictionary Town::get_wall_cost(const std::vector<WallPiece> &pieces) {
+	Dictionary cost;
+	for (const WallPiece &piece : pieces) {
+		const Dictionary part = get_build_cost("wall", piece.length);
+		const Array names = part.keys();
+		for (int i = 0; i < names.size(); i++) {
+			cost[names[i]] = (int)cost.get(names[i], 0) + (int)part[names[i]];
+		}
+	}
+	return cost;
+}
+
+void Town::build_wall(const std::vector<WallPiece> &pieces, const std::vector<Person *> &group) {
+	Place *first = nullptr;
+	for (const WallPiece &piece : pieces) {
+		Place *place = mark_site("wall", piece.place, piece.turn, piece.length);
+		first = first ? first : place;
+	}
+	if (first) {
+		begin_site(first, group);
+	}
+}
+
+/// Sends people to a new site. Those who find no room there go to the other ones.
+void Town::begin_site(Place *place, const std::vector<Person *> &group) {
 	paths_changed = true;
-	show_ground();
+	if (place->node->get_kind() != "wall") { // walls leave the grass as it is
+		show_ground();
+	}
 	show_map();
+	show_posts();
 	if (!group.empty()) {
 		send(group, nullptr, place);
 	} else if (count_working("build") == 0) {
@@ -745,12 +862,179 @@ Place *Town::build(const String &kind, const Vector3 &position, float turn, cons
 			person->seconds = 0;
 		}
 	}
-	return place;
 }
 
-/// A site grows out of the ground.
+/// Takes away the grass, stumps and young trees where a building stands. They don't grow there again.
+void Town::clear_ground(const Place *place) {
+	Vector2 mine[4], theirs[4];
+	get_corners(get_plot(place->node), place->node->get_position(), place->node->get_rotation().y, mine);
+	for (const std::unique_ptr<Source> &source : sources) {
+		get_corners(source->node, theirs);
+		if (source->days_to_grow > 0 && overlap(mine, theirs)) {
+			source->days_to_grow = 0;
+			show_source(source.get());
+		}
+	}
+	const TypedArray<Node> nodes = world->get_children();
+	for (int i = 0; i < nodes.size(); i++) {
+		NatureObject *plant = Object::cast_to<NatureObject>(nodes[i]);
+		if (plant && (plant->get_kind() == "grass" || plant->get_kind() == "tree_stump")) {
+			get_corners(plant, theirs);
+			if (overlap(mine, theirs)) {
+				plant->set_visible(false);
+			}
+		}
+	}
+}
+
+std::vector<WallPiece> Town::plan_wall(const Vector3 &from, const Vector3 &to) const {
+	std::vector<WallPiece> pieces;
+	const Vector3 way = to - from;
+	const float length = way.length(), half = Building::WALL_LENGTH / 2;
+	if (length < LEAST_WALL) {
+		return pieces;
+	}
+	const int halves = MAX((int)Math::round(length / half), 1);
+	const float stretch = length / (halves * half);
+	Vector3 middle;
+	for (const std::unique_ptr<Place> &place : places) {
+		if (place->node->get_kind() == "town_centre" || place->node->get_kind() == "camp") {
+			middle = place->node->get_position();
+			break;
+		}
+	}
+	float turn = Math::atan2(-way.z, way.x);
+	if (Vector3(0, 0, -1).rotated(UP, turn).dot((from + to) / 2 - middle) < 0) {
+		turn += Math::PI;
+	}
+	float done = 0;
+	for (int left = halves; left > 0; left -= 2) {
+		WallPiece piece;
+		piece.length = (left > 1 ? 2 : 1) * half * stretch;
+		piece.place = from + way * ((done + piece.length / 2) / length);
+		piece.turn = turn;
+		pieces.push_back(piece);
+		done += piece.length;
+	}
+	return pieces;
+}
+
+bool Town::find_wall_end(const Vector3 &near, float reach, Vector3 &end) const {
+	float least = reach;
+	const auto look_at = [&](const Vector3 &place) {
+		if (place.distance_to(near) < least) {
+			least = place.distance_to(near);
+			end = place;
+		}
+	};
+	for (const std::unique_ptr<Place> &place : places) {
+		const Building *node = place->node;
+		if (node->is_wall()) {
+			Vector3 ends[2];
+			get_wall_ends(node->get_position(), node->get_rotation().y, node->get_length(), ends);
+			look_at(ends[0]);
+			look_at(ends[1]);
+		} else if (node->get_kind() == "wall_tower") {
+			look_at(node->get_position());
+		}
+	}
+	return least < reach;
+}
+
+Place *Town::find_wall_for_gate(const Vector3 &near, float reach) const {
+	Place *best = nullptr;
+	for (const std::unique_ptr<Place> &place : places) {
+		const float away = place->node->get_position().distance_to(near);
+		if (place->node->get_kind() == "wall" && !place->node->is_short() && away < reach) {
+			reach = away;
+			best = place.get();
+		}
+	}
+	return best;
+}
+
+/// Puts a post where a wall ends, turns or changes. Straight walls join without one.
+void Town::show_posts() {
+	struct Joint {
+		Vector3 place;
+		std::vector<const Place *> walls;
+	};
+	std::vector<Joint> joints;
+	for (const std::unique_ptr<Place> &place : places) {
+		const Building *node = place->node;
+		if (!node->is_wall()) {
+			continue;
+		}
+		Vector3 ends[2];
+		get_wall_ends(node->get_position(), node->get_rotation().y, node->get_length(), ends);
+		for (const Vector3 &end : ends) {
+			auto here = std::find_if(joints.begin(), joints.end(), [&](const Joint &joint) { return joint.place.distance_to(end) < SAME_END; });
+			if (here == joints.end()) {
+				joints.push_back({ end, {} });
+				here = joints.end() - 1;
+			}
+			here->walls.push_back(place.get());
+		}
+	}
+	if (!posts) {
+		posts = memnew(Node3D);
+		add_child(posts);
+	}
+	int count = 0;
+	for (const Joint &joint : joints) {
+		const Building *first = joint.walls[0]->node, *second = joint.walls.size() == 2 ? joint.walls[1]->node : nullptr;
+		if (second && first->get_level() == second->get_level() && Vector3(0, 0, 1).rotated(UP, first->get_rotation().y).dot(Vector3(0, 0, 1).rotated(UP, second->get_rotation().y)) > 0.995) {
+			continue;
+		}
+		if ((!second && joint.walls.size() == 1 && first->get_kind() == "gate") || std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->node->get_kind() == "wall_tower" && place->node->get_position().distance_to(joint.place) < 1.5; })) {
+			continue;
+		}
+		int level = 1;
+		float rise = 0;
+		for (const Place *wall : joint.walls) {
+			level = MAX(level, wall->node->get_level());
+			rise = MAX(rise, wall->built ? 1.0f : 0.12f + 0.88f * wall->get_progress());
+		}
+		Building *post = count < posts->get_child_count() ? Object::cast_to<Building>(posts->get_child(count)) : nullptr;
+		if (!post) {
+			post = memnew(Building);
+			post->set_kind("wall_post");
+			posts->add_child(post);
+		}
+		if (post->get_level() != level) {
+			post->set_level(level);
+		}
+		post->set_position(joint.place);
+		post->set_rise(rise);
+		post->set_visible(true);
+		count++;
+	}
+	for (int i = count; i < posts->get_child_count(); i++) {
+		Object::cast_to<Building>(posts->get_child(i))->set_visible(false);
+	}
+}
+
+/// A site grows out of the ground. The next level of a wall grows around the old one.
 void Town::show_progress(Place *place) {
-	place->node->set_scale(place->built ? Vector3(1, 1, 1) : Vector3(1, 0.12 + 0.88 * place->get_progress(), 1));
+	Building *node = place->node;
+	node->set_rise(place->built ? 1 : 0.12 + 0.88 * place->get_progress());
+	node->set_lit(place->built);
+	if (place->built && place->needs_builders() && (node->get_kind() == "wall" || node->get_kind() == "wall_tower")) {
+		if (!place->next) {
+			place->next = memnew(Building);
+			place->next->set_kind(node->get_kind());
+			place->next->set_level(node->get_level() + 1);
+			place->next->set_length(node->get_length());
+			node->add_child(place->next);
+		}
+		place->next->set_scale(Vector3(1, 0.02 + 0.98 * place->get_progress(), 1)); // the old one is stretched already
+	} else if (place->next) {
+		place->next->queue_free();
+		place->next = nullptr;
+	}
+	if (node->is_wall() && !place->built) {
+		show_posts();
+	}
 }
 
 void Town::draw_portraits() {
@@ -833,7 +1117,7 @@ void Town::show_ground() {
 				if (center.distance_to(point) > 90) {
 					continue;
 				}
-				const float size = get_plot(kind).length() / 2;
+				const float size = ::get_plot(kind).length() / 2;
 				const Vector2 door = center + Vector2(0, -size * 0.8).rotated(-place->node->get_rotation().y);
 				if (kind != "field") {
 					earth = MAX(earth, 0.9 * (1.0 - Math::smoothstep(size * 0.55f, size * 1.15f, point.distance_to(center))));

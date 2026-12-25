@@ -671,6 +671,7 @@ def blacksmith_1(m):
         gable_roof(m, w, d, 2.05, 1.15, "thatch", over=0.4, side=0.35, thick=0.2)
         m.box(-0.8, 0, -0.55, 1.2, 0.62, 0.95, "rubble")
         m.box(-0.8, 0.62, -0.55, 0.75, 0.07, 0.55, "ember")
+        m.flame(-0.8, 0.66, -0.5, 0.5)
         m.box(-0.8, 0.62, -0.92, 1.0, 0.45, 0.22, "rubble")
         anvil(m, 0.55, 0.3, 20)
     m.tube((1.9, 0, 0.9), (1.9, 0.5, 0.9), 0.3, 0.33, 8, "planks", tint=PALE)
@@ -1125,7 +1126,8 @@ def temple_3(m):
         for s in (-1, 1):
             m.tube((s * 2.6, 0, 0.7), (s * 2.6, 0.9, 0.7), 0.16, 0.1, 8, "ashlar", tint=PALE)
             m.tube((s * 2.6, 0.9, 0.7), (s * 2.6, 1.15, 0.7), 0.14, 0.36, 8, "gold")
-            m.tube((s * 2.6, 1.1, 0.7), (s * 2.6, 1.55, 0.7), 0.27, 0, 6, "ember")
+            m.tube((s * 2.6, 1.1, 0.7), (s * 2.6, 1.2, 0.7), 0.3, 0.1, 6, "ember", caps="b")
+            m.flame(s * 2.6, 1.13, 0.7, 0.75)
 
 
 # --- School, where scholars study. Plot 8 x 8 m -------------------------------------------------------
@@ -1302,60 +1304,157 @@ def watchtower_3(m):
     flag(m, 0, y + 4.7, 0, 1.5, 0.95)
 
 
-# --- Walls: pieces 6 m long that join end to end, with a tower for corners and a gate -----------------
+# --- Walls: pieces 6 m or 3 m long that join end to end. The game stretches them a little to fit a line, --
+# --- and puts a post on corners and open ends -------------------------------------------------------------
+
+def course(m, w, y, h, low, high, mat, z=0, top=None, tint=WHITE):
+    """A layer of a wall, low metres thick at its foot and high at its top. Its ends stay upright, so pieces join."""
+    x, a, b, y1 = w / 2, low / 2, high / 2, y + h
+    m.poly([(-x, y, z + a), (x, y, z + a), (x, y1, z + b), (-x, y1, z + b)], mat, tint=tint)
+    m.poly([(x, y, z - a), (-x, y, z - a), (-x, y1, z - b), (x, y1, z - b)], mat, tint=tint)
+    m.poly([(x, y, z + a), (x, y, z - a), (x, y1, z - b), (x, y1, z + b)], mat, tint=tint)
+    m.poly([(-x, y, z - a), (-x, y, z + a), (-x, y1, z + b), (-x, y1, z - b)], mat, tint=tint)
+    m.poly([(-x, y1, z + b), (x, y1, z + b), (x, y1, z - b), (-x, y1, z - b)], top or mat, tint=tint)
+
+
+def palisade_wall(m, w):
+    """Thick logs, with a ledge behind them to stand on."""
+    m.repeats = w
+    palisade(m, -w / 2, w / 2, 2.9, 0.21)
+    for y in (0.75, 2.05):
+        m.beam((-w / 2, y, -0.24), (w / 2, y, -0.24), 0.12, 0.16)
+    m.box(0, 1.35, -0.68, w, 0.1, 0.8, "planks", skip="")
+    m.beam((-w / 2, 1.27, -0.98), (w / 2, 1.27, -0.98), 0.12, 0.16)
+    for k in range(round(w / 1.5)):
+        x = -w / 2 + 0.75 + k * 1.5
+        m.tube((x, 0, -0.98), (x, 1.3, -0.98), 0.09, sides=6)
+        m.beam((x, 0.35, -0.98), (x, 1.28, -0.3), 0.1, ends=False)
+
+
+def rubble_wall(m, w):
+    """Rough stone with buttresses, a plank walk and a parapet."""
+    m.repeats = w
+    course(m, w, 0, 0.5, 1.9, 1.84, "rubble", tint=DARK)
+    course(m, w, 0.5, 2.1, 1.6, 1.44, "rubble")
+    m.box(0, 2.6, 0, w, 0.16, 1.7, "ashlar", top="planks", skip="", tint=PALE)
+    course(m, w, 2.76, 0.6, 0.4, 0.38, "rubble", z=0.6)
+    for k in range(round(w / 1.5)):
+        x = -w / 2 + 0.75 + k * 1.5
+        m.box(x, 3.36, 0.6, 0.85, 0.5, 0.38, "rubble")
+        m.box(x, 3.86, 0.6, 0.97, 0.1, 0.5, "ashlar", skip="", tint=PALE)
+        m.beam((x, 2.7, -0.72), (x, 3.5, -0.72), 0.11)
+    m.beam((-w / 2, 3.45, -0.72), (w / 2, 3.45, -0.72), 0.1, 0.13)
+    for k in range(round(w / 3)):
+        x = -w / 2 + 1.5 + k * 3
+        for side, high in ((0, 2.1), (180, 1.6)):
+            with m.at(x, 0, 0, turn=side), m.at(0, 0, 0.95):
+                m.box(0, 0, 0, 0.75, high, 0.62, "rubble", taper=0.05)
+                m.poly([(-0.37, high, 0.3), (0.37, high, 0.3), (0.37, high + 0.3, -0.25), (-0.37, high + 0.3, -0.25)], "ashlar", tint=PALE)
+                for s in (-1, 1):
+                    m.poly([(s * 0.37, high, 0.3), (s * 0.37, high, -0.25), (s * 0.37, high + 0.3, -0.25)][::s], "ashlar", tint=PALE)
+        for s in (-1, 1):
+            with m.at(0, 0, 0.77):
+                slit(m, x + s * 0.95, 1.35, 0.75)
+
+
+def ashlar_wall(m, w):
+    m.repeats = w
+    course(m, w, 0, 0.8, 2.1, 2.0, "ashlar", tint=PALE)
+    m.box(0, 0.8, 0, w, 3.4, 1.7, "rubble")
+    m.box(0, 2.6, 0, w, 0.17, 1.8, "ashlar", skip="", tint=PALE)
+    with m.at(0, 0, 0.85):
+        corbels(m, w, 4.2, round(w / 0.75))
+        for k in range(round(w / 3)):
+            slit(m, -w / 2 + 1.5 + k * 3, 1.3, 0.9)
+        if w > 4:
+            banner(m, 0, 3.75, 0.7, 1.7, 0.14)
+    m.box(0, 4.2, 0.1, w, 0.2, 2.0, "ashlar", skip="", top="cobble", tint=PALE)
+    for z, solid in ((0.95, True), (-0.75, False)):
+        m.box(0, 4.4, z, w, 0.45, 0.3, "ashlar")
+        if solid:
+            for k in range(round(w)):
+                m.box(-w / 2 + 0.5 + k, 4.85, z, 0.58, 0.62, 0.3, "ashlar")
+
 
 @building
 def wall_1(m):
-    m.repeats = 6
-    palisade(m, -3, 3, 2.7, 0.15)
-    for y in (0.8, 1.9):
-        m.tube((-3, y, -0.2), (3, y, -0.2), 0.08, sides=5)
-    for x in (-2, 0, 2):
-        m.beam((x, 0, -1.1), (x, 1.9, -0.2), 0.12)
+    palisade_wall(m, 6)
 
 
 @building
 def wall_2(m):
-    m.repeats = 6
-    m.box(0, 0, 0, 6, 0.5, 1.3, "rubble", skip="dlr")
-    m.box(0, 0.5, 0, 6, 2.3, 1.05, "rubble", top="planks", skip="dlr")
-    m.box(0, 2.8, 0.42, 6, 1.05, 0.14, "planks", skip="dlr", along=UP)
-    m.beam((-3, 3.88, 0.42), (3, 3.88, 0.42), 0.22, 0.1, ends=False)
-    for x in (-2.25, -0.75, 0.75, 2.25):
-        m.beam((x, 2.4, 0.56), (x, 3.85, 0.56), 0.14, 0.12)
-    for x in (-1.5, 0, 1.5):
-        m.box(x, 3.1, 0.49, 0.12, 0.45, 0.03, "dark", skip="bd")
-    m.box(0, 2.72, -0.35, 6, 0.1, 0.85, "planks", skip="lr")
+    rubble_wall(m, 6)
 
 
 @building
 def wall_3(m):
-    m.repeats = 6
-    m.box(0, 0, 0, 6, 0.8, 2.0, "ashlar", skip="dlr", tint=PALE)
-    m.box(0, 0.8, 0, 6, 3.4, 1.7, "rubble", skip="dlr")
-    m.box(0, 2.6, 0, 6, 0.17, 1.8, "ashlar", skip="lr", tint=PALE)
-    with m.at(0, 0, 0.85):
-        corbels(m, 6, 4.2, 8)
-        slit(m, -1.5, 1.3, 0.9)
-        slit(m, 1.5, 1.3, 0.9)
-        banner(m, 0, 3.75, 0.7, 1.7, 0.14)
-    m.box(0, 4.2, 0.1, 6, 0.2, 2.0, "ashlar", skip="lr", top="cobble", tint=PALE)
-    for z, solid in ((0.95, True), (-0.75, False)):
-        m.box(0, 4.4, z, 6, 0.45, 0.3, "ashlar", skip="dlr")
-        if solid:
-            for k in range(6):
-                m.box(-2.5 + k, 4.85, z, 0.58, 0.62, 0.3, "ashlar")
+    ashlar_wall(m, 6)
+
+
+@building
+def wall_short_1(m):
+    palisade_wall(m, 3)
+
+
+@building
+def wall_short_2(m):
+    rubble_wall(m, 3)
+
+
+@building
+def wall_short_3(m):
+    ashlar_wall(m, 3)
+
+
+@building
+def wall_post_1(m):
+    for k in range(7):
+        a = 2 * math.pi * k / 7
+        x, z = math.cos(a) * 0.46, math.sin(a) * 0.46
+        m.tube((x, 0, z), (x, 2.9, z), 0.22, 0.2, 6, "bark")
+        m.tube((x, 2.9, z), (x, 3.35, z), 0.2, 0, 6, "timber", tint=(1.5, 1.4, 1.25))
+    for y in (0.9, 2.4):
+        m.tube((0, y, 0), (0, y + 0.16, 0), 0.7, 0.7, 10, "thatch", around=True, tint=DARK)
+
+
+def round_post(m, r, y, foot, foot_tint):
+    """A small round tower, wide enough to hide the ends of walls that meet in it at any angle."""
+    m.tube((0, 0, 0), (0, 0.6, 0), r + 0.14, r + 0.1, 12, foot, around=True, caps="b", tint=foot_tint)
+    m.tube((0, 0.6, 0), (0, y, 0), r + 0.02, r - 0.04, 12, "rubble", around=True)
+    m.tube((0, y, 0), (0, y + 0.18, 0), r + 0.14, r + 0.14, 12, "ashlar", around=True, caps="ab", tint=PALE)
+    for k in range(6):
+        with m.at(turn=k * 60), m.at(0, y + 0.18, r - 0.08):
+            m.box(0, 0, 0, r * 0.62, 0.6, 0.34, "ashlar", tint=PALE)
+
+
+@building
+def wall_post_2(m):
+    round_post(m, 1.12, 3.65, "rubble", DARK)
+
+
+@building
+def wall_post_3(m):
+    round_post(m, 1.45, 5.0, "ashlar", PALE)
 
 
 @building
 def wall_tower_1(m):
-    for k in range(10):
-        a = 2 * math.pi * k / 10
+    """Logs around a corner, with a covered platform on top to look out from."""
+    s, y = 1.9, 3.7
+    for k in range(9):
+        a = 2 * math.pi * k / 9
         x, z = math.cos(a) * 0.62, math.sin(a) * 0.62
-        m.tube((x, 0, z), (x, 3.3, z), 0.2, 0.18, 6, "bark")
-        m.tube((x, 3.3, z), (x, 3.75, z), 0.18, 0, 6, "timber", tint=(1.5, 1.4, 1.25))
-    for y in (1.0, 2.7):
-        m.tube((0, y, 0), (0, y + 0.16, 0), 0.84, 0.84, 10, "thatch", around=True, tint=DARK)
+        m.tube((x, 0, z), (x, y, z), 0.22, 0.2, 6, "bark")
+    for h in (1.0, 2.7):
+        m.tube((0, h, 0), (0, h + 0.16, 0), 0.86, 0.86, 10, "thatch", around=True, tint=DARK)
+    for turn, width in around(m, s, s):
+        m.beam((0, y - 0.75, -s / 2 + 0.7), (0, y - 0.02, 0), 0.12, ends=False)
+    m.box(0, y, 0, s + 0.3, 0.12, s + 0.3, "planks", skip="")
+    for turn, width in around(m, s, s):
+        m.box(0, y + 0.12, 0, width + 0.12, 0.75, 0.1, "planks", along=UP)
+        for x in (-width / 2, width / 2):
+            m.beam((x, y + 0.12, 0), (x, y + 1.95, 0), 0.14, ends=False)
+    hip_roof(m, s, s, y + 1.9, 1.1, "thatch", over=0.35, thick=0.18)
 
 
 @building

@@ -61,8 +61,8 @@ PackedVector2Array get_circle(const TownCamera *camera, const Vector3 &center, f
 
 /// The edge of a building's plot.
 PackedVector2Array get_plot(const TownCamera *camera, const Place *place) {
-	const Array plot = Rules::get_building(place->node->get_kind()).get("plot", Array::make(14, 14));
-	const float x = (float)plot[0] / 2 + 1, z = (float)plot[1] / 2 + 1;
+	const Vector2 plot = Town::get_plot(place->node);
+	const float x = plot.x / 2 + 1, z = plot.y / 2 + 1;
 	PackedVector2Array points;
 	for (const Vector3 &corner : { Vector3(-x, 0, -z), Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z), Vector3(-x, 0, -z) }) {
 		points.push_back(camera->get_screen(place->node->get_transform().orthonormalized().xform(corner)));
@@ -250,7 +250,9 @@ void Session::tap(const Vector2 &point) {
 	menu_open = false;
 	if (placement) {
 		placement->move(game->camera->get_ground(point));
-		place_building(is_held(KEY_SHIFT));
+		if (placement->click()) {
+			place_building(is_held(KEY_SHIFT));
+		}
 		return;
 	}
 	const Goal goal = look(point);
@@ -288,11 +290,8 @@ void Session::tap(const Vector2 &point) {
 
 void Session::drag(const Vector2 &point) {
 	if (placement) {
-		if (!turning) {
-			turning = true;
-			placement->move(game->camera->get_ground(game->camera->get_start()));
-		}
-		placement->face(game->camera->get_ground(point));
+		turning = true;
+		placement->drag(game->camera->get_ground(game->camera->get_start()), game->camera->get_ground(point));
 		return;
 	}
 	dragging = true;
@@ -475,7 +474,7 @@ void Session::send_flare(const Vector3 &where) {
 
 void Session::begin_placing(const String &kind) {
 	aim = NOTHING;
-	placement = std::make_unique<Placement>(game->town, kind);
+	placement = Placement::make(game->town, kind);
 	placement->move(game->camera->get_ground(game->get_mouse()));
 	game->refresh();
 }
@@ -483,11 +482,12 @@ void Session::begin_placing(const String &kind) {
 void Session::place_building(bool again) {
 	Town *town = game->town;
 	const String kind = placement->get_kind();
-	if (!placement->is_free()) {
-		town->tell("Something is in the way there");
+	const String trouble = placement->find_trouble();
+	if (!trouble.is_empty()) {
+		town->tell(trouble);
 		return;
 	}
-	town->build(kind, placement->get_place(), placement->get_turn(), selected.people);
+	placement->build(selected.people);
 	const Dictionary building = Rules::get_building(kind);
 	if (!again || building.has("once") || !town->find_missing(building["cost"]).is_empty()) {
 		placement.reset();

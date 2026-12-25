@@ -24,6 +24,8 @@ public:
 	AABB get_bounds() const;
 	/// How far along a line the model is hit, or below 0. The line is given in the space of the town.
 	float find_hit(const Vector3 &from, const Vector3 &way) const;
+	/// Whether its fires burn, if it has any.
+	void set_lit(bool value);
 
 	static void free_library();
 
@@ -32,6 +34,7 @@ protected:
 	static void _bind_methods();
 
 	virtual String get_folder() const { return ""; }
+	virtual String get_file() const { return kind; }
 	const LocalVector<Ref<Mesh>> &get_meshes() const;
 	void set_number(int value);
 	void show_model();
@@ -43,9 +46,12 @@ protected:
 private:
 	static HashMap<String, LocalVector<Ref<Mesh>>> library;
 	static HashMap<Ref<Mesh>, PackedVector3Array> faces; // three corners for each triangle
+	static HashMap<Ref<Mesh>, LocalVector<Transform3D>> flames; // where fires burn, for the meshes that have any
 
 	Color team_color = Color(0.1, 0.25, 0.75);
 	MeshInstance3D *model = nullptr;
+	LocalVector<MeshInstance3D *> fires;
+	bool lit = true;
 };
 
 /// A building or a piece of wall. Raise its level to upgrade it.
@@ -59,9 +65,22 @@ public:
 	/// How many levels this kind of building has.
 	int get_level_count() const { return get_meshes().size(); }
 
+	/// Walls and gates can be a bit longer or shorter, to fit in a line. Very short walls have a model of their own.
+	static constexpr float WALL_LENGTH = 14.7;
+	bool is_wall() const { return kind == "wall" || kind == "gate"; }
+	void set_length(float value);
+	float get_length() const { return length; }
+	bool is_short() const { return kind == "wall" && length < WALL_LENGTH * 0.75; }
+	/// How much of it stands above the ground, from 0 to 1.
+	void set_rise(float value);
+
 protected:
 	static void _bind_methods();
 	String get_folder() const override { return "buildings"; }
+	String get_file() const override { return is_short() ? String("wall_short") : kind; }
+
+private:
+	float length = WALL_LENGTH, rise = 1;
 };
 
 /// A tree, bush, rock or deposit. Variants are different shapes of the same thing.

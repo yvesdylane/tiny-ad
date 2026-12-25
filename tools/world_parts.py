@@ -333,10 +333,11 @@ def fire(m, x, z, r=0.5):
             a = k * 2 * math.pi / 9
             m.box(math.cos(a) * r, -0.03, math.sin(a) * r, 0.24, 0.2, 0.22, "rock", taper=0.05)
         m.disc((0, 0.03, 0), (0, 1, 0), r * 0.85, 8, "dark")
-        for k in range(4):
-            a = k * math.pi / 2 + 0.4
-            m.tube((math.cos(a) * r * 0.75, 0.05, math.sin(a) * r * 0.75), (0, 0.36, 0), 0.055, sides=5)
-        m.tube((0, 0.04, 0), (0, 0.42, 0), r * 0.3, 0, 5, "ember")
+        m.tube((0, 0.03, 0), (0, 0.13, 0), r * 0.6, r * 0.2, 7, "ember", caps="b")
+        for k in range(5):
+            a = k * 2 * math.pi / 5 + 0.4
+            m.tube((math.cos(a) * r * 0.85, 0.04, math.sin(a) * r * 0.85), (math.cos(a) * -0.05, 0.42, math.sin(a) * -0.05), 0.065, sides=5)
+        m.flame(0, 0.08, 0, r * 2.4)
 
 
 def bench(m, x, z, w=1.4, turn=0):

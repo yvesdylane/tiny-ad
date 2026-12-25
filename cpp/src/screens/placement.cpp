@@ -1,6 +1,5 @@
 #include "screens/placement.h"
 #include "rules/rules.h"
-#include "town/town.h"
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -8,18 +7,67 @@
 
 using namespace godot;
 
-Placement::Placement(Town *town, const String &kind) :
-		town(town), kind(kind) {
-	ghost = memnew(Building);
-	ghost->set_kind(kind);
-	town->add_child(ghost);
+namespace {
 
-	const Array plot = Rules::get_building(kind)["plot"];
-	const Vector2 size = Vector2(plot[0], plot[1]) + Vector2(3, 3);
+const float WALL_REACH = 5; // a wall holds on to another one from this far
+const float GATE_REACH = 7;
+
+} // namespace
+
+std::unique_ptr<Placement> Placement::make(Town *town, const String &kind) {
+	if (kind == "wall") {
+		return std::make_unique<WallPlacement>(town);
+	}
+	return std::make_unique<BuildingPlacement>(town, kind);
+}
+
+Building *Placement::add_ghost(const String &kind) const {
+	Building *ghost = memnew(Building);
+	ghost->set_kind(kind);
+	ghost->set_lit(false);
+	town->add_child(ghost);
+	return ghost;
+}
+
+Ref<StandardMaterial3D> Placement::add_floor(Building *ghost, const Vector2 &size) {
 	Ref<PlaneMesh> square;
 	square.instantiate();
 	square->set_size(size);
-	floor = add_mesh(square, Color(1, 0.95, 0.7, 0.35), 0.12);
+	return add_mesh(ghost, square, Color(1, 0.95, 0.7, 0.35), 0.12);
+}
+
+Ref<StandardMaterial3D> Placement::add_mesh(Building *ghost, const Ref<Mesh> &mesh, const Color &color, float height) {
+	Ref<StandardMaterial3D> material;
+	material.instantiate();
+	material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
+	material->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
+	material->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
+	material->set_albedo(color);
+	MeshInstance3D *node = memnew(MeshInstance3D);
+	node->set_mesh(mesh);
+	node->set_material_override(material);
+	node->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+	node->set_position(Vector3(0, height, 0));
+	ghost->add_child(node);
+	return material;
+}
+
+void Placement::show_free(const Ref<StandardMaterial3D> &floor, bool free) {
+	floor->set_albedo(free ? Color(1, 0.95, 0.7, 0.35) : Color(1, 0.2, 0.1, 0.45));
+}
+
+Vector3 Placement::keep_on_map(const Vector3 &place) const {
+	const float reach = town->get_map_size() * 0.45;
+	return Vector3(CLAMP(place.x, -reach, reach), 0, CLAMP(place.z, -reach, reach));
+}
+
+// One building
+
+BuildingPlacement::BuildingPlacement(Town *town, const String &kind) :
+		Placement(town, kind), ghost(add_ghost(kind)) {
+	const Array plot = Rules::get_building(kind)["plot"];
+	const Vector2 size = Vector2(plot[0], plot[1]) + Vector2(3, 3);
+	floor = add_floor(ghost, size);
 
 	// The arrow points out of the front door.
 	const float y = -size.y / 2 - 1;
@@ -36,50 +84,153 @@ Placement::Placement(Town *town, const String &kind) :
 	Ref<ArrayMesh> arrow;
 	arrow.instantiate();
 	arrow->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-	add_mesh(arrow, Color(0.95, 0.78, 0.3), 0.2);
+	add_mesh(ghost, arrow, Color(0.95, 0.78, 0.3), 0.2);
 	update();
 }
 
-Placement::~Placement() {
-	ghost->queue_free();
-}
-
-Ref<StandardMaterial3D> Placement::add_mesh(const Ref<Mesh> &mesh, const Color &color, float height) {
-	Ref<StandardMaterial3D> material;
-	material.instantiate();
-	material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
-	material->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
-	material->set_transparency(color.a < 1 ? BaseMaterial3D::TRANSPARENCY_ALPHA : BaseMaterial3D::TRANSPARENCY_DISABLED);
-	material->set_albedo(color);
-	MeshInstance3D *node = memnew(MeshInstance3D);
-	node->set_mesh(mesh);
-	node->set_material_override(material);
-	node->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
-	node->set_position(Vector3(0, height, 0));
-	ghost->add_child(node);
-	return material;
-}
-
-void Placement::move(const Vector3 &place) {
-	const float reach = town->get_map_size() * 0.45;
-	ghost->set_position(Vector3(CLAMP(place.x, -reach, reach), 0, CLAMP(place.z, -reach, reach)));
+void BuildingPlacement::move(const Vector3 &place) {
+	Vector3 here = keep_on_map(place);
+	if (kind == "wall_tower") {
+		town->find_wall_end(here, WALL_REACH, here);
+	} else if (kind == "gate") {
+		const Place *wall = town->find_wall_for_gate(here, GATE_REACH);
+		if (wall) {
+			here = wall->node->get_position();
+			ghost->set_rotation(wall->node->get_rotation());
+		}
+		ghost->set_length(wall ? wall->node->get_length() : Building::WALL_LENGTH);
+	}
+	ghost->set_position(here);
 	update();
 }
 
-void Placement::turn(float angle) {
+void BuildingPlacement::turn(float angle) {
 	ghost->rotate_y(angle);
 	update();
 }
 
-void Placement::face(const Vector3 &point) {
-	const Vector3 way = point - ghost->get_position();
-	if (Vector2(way.x, way.z).length() > 1) {
+void BuildingPlacement::drag(const Vector3 &from, const Vector3 &to) {
+	move(from);
+	const Vector3 way = to - ghost->get_position();
+	if (Vector2(way.x, way.z).length() > 1 && !(kind == "gate" && town->find_wall_for_gate(ghost->get_position(), 0.5))) {
 		ghost->set_rotation(Vector3(0, Math::atan2(-way.x, -way.z), 0));
 		update();
 	}
 }
 
-void Placement::update() {
-	free = town->is_free(kind, ghost->get_position(), get_turn());
-	floor->set_albedo(free ? Color(1, 0.95, 0.7, 0.35) : Color(1, 0.2, 0.1, 0.45));
+void BuildingPlacement::build(const std::vector<Person *> &group) {
+	town->build(kind, ghost->get_position(), ghost->get_rotation().y, group, ghost->get_length());
+}
+
+String BuildingPlacement::get_advice() const {
+	return kind == "gate" ? "Click a piece of wall to put the gate in it" : kind == "wall_tower" ? "Click the end or a corner of a wall" : "Click to build here. Drag to turn it, hold Shift to build more";
+}
+
+void BuildingPlacement::update() {
+	free = town->is_free(kind, ghost->get_position(), ghost->get_rotation().y, ghost->get_length());
+	show_free(floor, free);
+}
+
+// A wall
+
+WallPlacement::WallPlacement(Town *town) :
+		Placement(town, "wall") {
+	for (Building *&post : posts) {
+		post = add_ghost("wall_post");
+	}
+	posts[1]->set_visible(false);
+}
+
+WallPlacement::~WallPlacement() {
+	for (Building *post : posts) {
+		post->queue_free();
+	}
+	for (const Ghost &ghost : ghosts) {
+		ghost.node->queue_free();
+	}
+}
+
+Vector3 WallPlacement::hold_on(const Vector3 &place) const {
+	Vector3 end = keep_on_map(place);
+	town->find_wall_end(end, WALL_REACH, end);
+	return end;
+}
+
+void WallPlacement::move(const Vector3 &place) {
+	to = hold_on(place);
+	if (!begun) {
+		from = to;
+	}
+	update();
+}
+
+void WallPlacement::drag(const Vector3 &start, const Vector3 &place) {
+	if (!begun) {
+		from = hold_on(start);
+		begun = true;
+	}
+	move(place);
+}
+
+bool WallPlacement::click() {
+	if (!begun) {
+		begun = true;
+		return false;
+	}
+	return !pieces.empty(); // a second click at the same place does nothing
+}
+
+void WallPlacement::update() {
+	pieces = town->plan_wall(from, to);
+	while (ghosts.size() < pieces.size()) {
+		Ghost ghost;
+		ghost.node = add_ghost("wall");
+		ghost.floor = add_floor(ghost.node, Vector2(Building::WALL_LENGTH, 8));
+		ghosts.push_back(ghost);
+	}
+	free = true;
+	for (size_t i = 0; i < ghosts.size(); i++) {
+		const Ghost &ghost = ghosts[i];
+		ghost.node->set_visible(i < pieces.size());
+		if (i >= pieces.size()) {
+			continue;
+		}
+		const WallPiece &piece = pieces[i];
+		ghost.node->set_length(piece.length);
+		ghost.node->set_position(piece.place);
+		ghost.node->set_rotation(Vector3(0, piece.turn, 0));
+		const bool fits = town->is_free(kind, piece.place, piece.turn, piece.length);
+		show_free(ghost.floor, fits);
+		free = free && fits;
+	}
+	posts[0]->set_position(from);
+	posts[1]->set_position(to);
+	posts[1]->set_visible(!pieces.empty());
+}
+
+String WallPlacement::find_trouble() const {
+	if (pieces.empty()) {
+		return "Make the wall a bit longer";
+	}
+	if (!free) {
+		return "Something is in the way of the wall";
+	}
+	return town->find_missing(town->get_wall_cost(pieces));
+}
+
+void WallPlacement::build(const std::vector<Person *> &group) {
+	town->build_wall(pieces, group);
+	from = to; // with Shift the next one goes on from here
+	update();
+}
+
+String WallPlacement::get_advice() const {
+	if (!begun) {
+		return "Click where the wall begins, or draw it in one go";
+	}
+	if (pieces.empty()) {
+		return "Click where the wall ends";
+	}
+	const String trouble = find_trouble();
+	return trouble.is_empty() ? vformat("This wall costs %d wood. Click where it ends", town->get_wall_cost(pieces)["wood"]) : trouble;
 }

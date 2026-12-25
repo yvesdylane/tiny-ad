@@ -50,6 +50,7 @@ class Model:
         self.matrix = np.eye(4)
         self.faces = {"structures": [], "foliage": []}  # triangles: positions, uvs, normals, colour, polygon number
         self.polygon = 0
+        self.flames = []  # where fires burn: position and size. The game draws them, see shaders/fire.gdshader
         self.repeats = 0  # length of a wall piece, whose neighbours also cast soft shadows on it
 
     # --- Placing ---
@@ -68,6 +69,10 @@ class Model:
         self.matrix = saved @ move
         yield self
         self.matrix = saved
+
+    def flame(self, x, y, z, size):
+        """A fire that burns here, with flames about size metres high."""
+        self.flames.append(((self.matrix @ (x, y, z, 1))[:3], size))
 
     def vary(self, low, high):
         return float(self.rng.uniform(low, high))
@@ -259,7 +264,9 @@ class Model:
     def soft_shadows(self, reach=2.2, rays=40, darkest=0.42):
         """Darken corners, eaves and the foot of walls (0 A.D. uses ambient occlusion textures for this)."""
         steps = (-self.repeats, 0, self.repeats) if self.repeats else (0,)
-        blockers = [Vector((p[0] + step, p[1], p[2])) for step in steps for f in self.faces["structures"] for p in f[0]]
+        # The ends of a wall piece touch those of the next one, so they cast no shadow.
+        solids = [f[0] for f in self.faces["structures"] if not self.repeats or any(abs(abs(p[0]) - self.repeats / 2) > 1e-4 for p in f[0])]
+        blockers = [Vector((p[0] + step, p[1], p[2])) for step in steps for points in solids for p in points]
         solid = BVHTree.FromPolygons(blockers, [(i, i + 1, i + 2) for i in range(0, len(blockers), 3)]) if blockers else None
         directions = []
         for k in range(rays):  # evenly spread, more of them straight ahead
@@ -321,7 +328,7 @@ def surface_arrays(faces):
 
 def export(models, path, credit):
     """Write {name: Model} as one .glb, a mesh per model."""
-    blob, views, accessors, meshes, nodes = bytearray(), [], [], [], []
+    blob, views, accessors, meshes, nodes, roots = bytearray(), [], [], [], [], []
     materials = [{"name": "structures"}, {"name": "foliage", "alphaMode": "MASK", "doubleSided": True}]
 
     def store(data, kind, component, target, normalized=False, limits=False):
@@ -352,10 +359,16 @@ def export(models, path, credit):
             }, "indices": store(order, "SCALAR", 5125, 34963)})
         meshes.append({"name": name, "primitives": primitives})
         nodes.append({"name": name, "mesh": len(meshes) - 1})
+        roots.append(len(nodes) - 1)
+        if model.flames:
+            nodes[-1]["children"] = list(range(len(nodes), len(nodes) + len(model.flames)))
+        for number, ((x, y, z), size) in enumerate(model.flames, 1):
+            nodes.append({"name": f"{name}_flame_{number}", "scale": [size * CITIZEN_SCALE] * 3,
+                          "translation": [float(v) * CITIZEN_SCALE for v in (-x, y, -z)]})
     while len(blob) % 4:
         blob.append(0)
     document = {"asset": {"version": "2.0", "generator": "Tiny-ad world_kit.py", "copyright": credit}, "scene": 0,
-                "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes, "materials": materials,
+                "scenes": [{"nodes": roots}], "nodes": nodes, "meshes": meshes, "materials": materials,
                 "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
     text = json.dumps(document, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)

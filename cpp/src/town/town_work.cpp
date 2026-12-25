@@ -12,12 +12,8 @@ const double SLICE = 0.5; // seconds between two looks at slow things, such as l
 const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 const Vector3 UP = Vector3(0, 1, 0);
 const float ROOM = 2.6; // between people who stand
+const float STUMP_TIME = 0.3; // the part of its growing time that a felled tree is a stump
 const float TOUCH = 1.3; // from the middle of someone to a wall that they touch
-
-Vector2 get_plot(const Place *place) {
-	const Array size = Rules::get_building(place->node->get_kind())["plot"];
-	return Vector2(size[0], size[1]);
-}
 
 } // namespace
 
@@ -122,7 +118,7 @@ Vector3 Town::find_room(const Vector3 &near, std::vector<Vector3> &taken) const 
 
 /// As in 0 A.D.: side by side along the front of a building, from the middle outwards, then in the next row.
 Vector3 Town::find_room_before(const Place *place, std::vector<Vector3> &taken) const {
-	const float half = get_plot(place).x / 2, turn = place->node->get_rotation().y;
+	const float half = get_plot(place->node).x / 2, turn = place->node->get_rotation().y;
 	for (int row = 0; row < 5; row++) {
 		for (int i = 0; i / 2 * ROOM <= half; i++) {
 			const float aside = (i + 1) / 2 * (i % 2 ? ROOM : -ROOM);
@@ -351,7 +347,7 @@ void Town::decide_work(Person *person) {
 	person->place = place;
 	const Vector3 center = place->node->get_position();
 	const float turn = place->node->get_rotation().y;
-	const Vector2 half = get_plot(place) / 2;
+	const Vector2 half = get_plot(place->node) / 2;
 	person->facing = center;
 	if (task == "farm") {
 		const Vector3 spot = Vector3(random->randf_range(-half.x, half.x), 0, random->randf_range(-half.y, half.y)) * 0.75;
@@ -360,8 +356,12 @@ void Town::decide_work(Person *person) {
 	} else if (task == "build") { // somewhere along the walls
 		const float along = random->randf_range(-1, 1);
 		const Vector3 sides[] = { Vector3(half.x, 0, half.y * along), Vector3(-half.x, 0, half.y * along), Vector3(half.x * along, 0, half.y), Vector3(half.x * along, 0, -half.y) };
-		Vector3 spot = sides[random->randi() % 4];
+		const bool wall = place->node->is_wall(); // its short sides touch the next piece
+		Vector3 spot = sides[wall ? 2 + random->randi() % 2 : random->randi() % 4];
 		for (const Vector3 &side : sides) { // of two sides, the nearer
+			if (wall && side.x != sides[2].x) {
+				continue;
+			}
 			if (random->randf() < 0.5 && (center + side.rotated(UP, turn)).distance_to(here) < (center + spot.rotated(UP, turn)).distance_to(here)) {
 				spot = side;
 			}
@@ -411,7 +411,7 @@ void Town::decide_patrol(Person *person) {
 		return;
 	}
 	const Place *stop = stops[random->randi() % stops.size()];
-	const Vector2 half = get_plot(stop) / 2 + Vector2(3, 3);
+	const Vector2 half = get_plot(stop->node) / 2 + Vector2(3, 3);
 	const Vector3 corner = Vector3(random->randi() % 2 ? half.x : -half.x, 0, random->randi() % 2 ? half.y : -half.y);
 	person->facing = stop->node->get_position() + corner * 3; // looks away from the town
 	walk(person, stop->node->get_position() + corner.rotated(UP, stop->node->get_rotation().y));
@@ -452,7 +452,7 @@ Source *Town::find_source(const Person *person, const Array &kinds, bool with_am
 	Source *best = nullptr;
 	float least = 1e9;
 	for (const std::unique_ptr<Source> &source : sources) {
-		if (source->days_to_grow > 0 || (with_amount && source->amount <= 0) || !kinds.has(source->kind)) {
+		if (source->is_gone() || source->days_to_grow > 0 || (with_amount && source->amount <= 0) || !kinds.has(source->kind)) {
 			continue;
 		}
 		const Vector3 place = source->node->get_position();
@@ -509,7 +509,7 @@ Place *Town::find_workplace(const Person *person, const String &task) const {
 }
 
 Vector3 Town::get_door(const Place *place) const {
-	return place->node->get_position() + Vector3(0, 0, -get_plot(place).y / 2 - 1.5).rotated(UP, place->node->get_rotation().y);
+	return place->node->get_position() + Vector3(0, 0, -get_plot(place->node).y / 2 - 1.5).rotated(UP, place->node->get_rotation().y);
 }
 
 Vector3 Town::get_nearest_wall(const Place *place, const Vector3 &from) {
@@ -716,6 +716,7 @@ void Town::finish_building(Place *place) {
 		tell(name + String(" is ready"));
 	}
 	show_progress(place);
+	show_posts();
 	for (const std::unique_ptr<Person> &person : people) {
 		if (person->place == place && person->task == "build") {
 			go_on_after(person.get(), place);
@@ -740,24 +741,25 @@ void Town::use_up(Source *source) {
 	}
 }
 
+/// First a stump that sinks into the ground, then the same tree again, from small to big.
 void Town::show_source(Source *source) {
 	const double days = Dictionary(Rules::get("nature")[source->kind]).get("days", 0);
+	const float grown = days > 0 ? CLAMP(1 - source->days_to_grow / days, 0.0, 1.0) : 1;
 	NatureObject *node = source->node;
+	const bool bush = source->kind == "berry_bush", stump = source->amount <= 0 && !bush && grown < STUMP_TIME;
+	node->set_visible(!source->is_gone());
+	const String kind = stump ? String("tree_stump") : source->kind;
+	if (node->get_kind() != kind) {
+		node->set_kind(kind);
+		node->set_variant(stump ? 1 : source->variant);
+	}
 	if (source->amount > 0) {
-		if (node->get_kind() != source->kind) {
-			node->set_kind(source->kind);
-			node->set_variant(source->variant);
-		}
 		node->set_scale(Vector3(1, 1, 1));
-	} else if (days <= 0) {
-		node->set_visible(false);
-	} else if (source->kind == "berry_bush") {
-		node->set_scale(Vector3(0.6, 0.6, 0.6));
+	} else if (stump) {
+		const float left = CLAMP((STUMP_TIME - grown) / 0.1f, 0.05f, 1.0f);
+		node->set_scale(Vector3(0.6 + 0.4 * left, left, 0.6 + 0.4 * left));
 	} else {
-		const String kind = source->days_to_grow > days / 2 ? "tree_stump" : "young_tree";
-		if (node->get_kind() != kind) {
-			node->set_kind(kind);
-			node->set_variant(1);
-		}
+		const float size = bush ? Math::lerp(0.5f, 1.0f, grown) : Math::lerp(0.1f, 1.0f, (grown - STUMP_TIME) / (1 - STUMP_TIME));
+		node->set_scale(Vector3(size, size, size));
 	}
 }

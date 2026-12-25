@@ -1,41 +1,99 @@
 #pragma once
 
-#include "models/world_model.h"
+#include "town/town.h"
 
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 
+#include <memory>
+#include <vector>
+
 namespace godot {
 
-class Town;
-
-/// A building that the player holds in the hand, to choose where it goes and which way it faces.
+/// What the player holds in the hand, to choose where it goes.
 class Placement {
 public:
-	Placement(Town *town, const String &kind);
-	~Placement();
+	/// A building, or a whole wall.
+	static std::unique_ptr<Placement> make(Town *town, const String &kind);
+	virtual ~Placement() {}
 	Placement(const Placement &) = delete;
 	Placement &operator=(const Placement &) = delete;
 
-	void move(const Vector3 &place);
-	void turn(float angle);
-	/// Turns the front door towards this point.
-	void face(const Vector3 &point);
-
 	const String &get_kind() const { return kind; }
-	Vector3 get_place() const { return ghost->get_position(); }
-	float get_turn() const { return ghost->get_rotation().y; }
-	bool is_free() const { return free; }
+	virtual void move(const Vector3 &place) = 0;
+	virtual void turn(float angle) {}
+	/// The mouse was pressed at one place and is now at the other.
+	virtual void drag(const Vector3 &from, const Vector3 &to) = 0;
+	/// A click. Returns false when another one is needed.
+	virtual bool click() { return true; }
+	/// Why it can't be built like this. Empty when it can.
+	virtual String find_trouble() const = 0;
+	virtual void build(const std::vector<Person *> &group) = 0;
+	virtual String get_advice() const = 0;
 
-private:
-	Ref<StandardMaterial3D> add_mesh(const Ref<Mesh> &mesh, const Color &color, float height);
-	void update();
+protected:
+	Placement(Town *town, const String &kind) :
+			town(town), kind(kind) {}
+	Building *add_ghost(const String &kind) const;
+	/// A flat square around a ghost, that shows whether it can stand there.
+	static Ref<StandardMaterial3D> add_floor(Building *ghost, const Vector2 &size);
+	static Ref<StandardMaterial3D> add_mesh(Building *ghost, const Ref<Mesh> &mesh, const Color &color, float height);
+	static void show_free(const Ref<StandardMaterial3D> &floor, bool free);
+	Vector3 keep_on_map(const Vector3 &place) const;
 
 	Town *town;
 	String kind;
+};
+
+/// One building. Wall towers go to the ends of walls, and gates into walls.
+class BuildingPlacement : public Placement {
+public:
+	BuildingPlacement(Town *town, const String &kind);
+	~BuildingPlacement() override { ghost->queue_free(); }
+
+	void move(const Vector3 &place) override;
+	void turn(float angle) override;
+	/// Turns the front door towards the mouse.
+	void drag(const Vector3 &from, const Vector3 &to) override;
+	String find_trouble() const override { return free ? "" : "Something is in the way there"; }
+	void build(const std::vector<Person *> &group) override;
+	String get_advice() const override;
+
+private:
+	void update();
+
 	Building *ghost;
 	Ref<StandardMaterial3D> floor;
 	bool free = true;
+};
+
+/// A wall from one point to another, as in 0 A.D.: two clicks, or one drag. It holds on to the ends of other walls.
+class WallPlacement : public Placement {
+public:
+	explicit WallPlacement(Town *town);
+	~WallPlacement() override;
+
+	void move(const Vector3 &place) override;
+	void drag(const Vector3 &from, const Vector3 &to) override;
+	bool click() override;
+	String find_trouble() const override;
+	void build(const std::vector<Person *> &group) override;
+	String get_advice() const override;
+
+private:
+	struct Ghost {
+		Building *node;
+		Ref<StandardMaterial3D> floor;
+	};
+
+	Vector3 hold_on(const Vector3 &place) const;
+	void update();
+
+	Building *posts[2];
+	std::vector<Ghost> ghosts;
+	std::vector<WallPiece> pieces;
+	Vector3 from, to;
+	bool begun = false, free = true;
 };
 
 } // namespace godot

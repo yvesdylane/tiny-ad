@@ -1,4 +1,5 @@
 #include "models/world_model.h"
+#include "models/fire.h"
 
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
@@ -45,10 +46,13 @@ Ref<ShaderMaterial> get_team_material(Kind kind, const Color &color) {
 
 HashMap<String, LocalVector<Ref<Mesh>>> WorldModel::library;
 HashMap<Ref<Mesh>, PackedVector3Array> WorldModel::faces;
+HashMap<Ref<Mesh>, LocalVector<Transform3D>> WorldModel::flames;
 
 void WorldModel::free_library() {
 	library.clear();
 	faces.clear();
+	flames.clear();
+	fire::free_library();
 	for (HashMap<uint32_t, Ref<ShaderMaterial>> &teams : team_materials) {
 		teams.clear();
 	}
@@ -58,7 +62,7 @@ void WorldModel::free_library() {
 }
 
 const LocalVector<Ref<Mesh>> &WorldModel::get_meshes() const {
-	const String path = "res://assets/world/" + get_folder() + "/" + kind + ".glb";
+	const String path = "res://assets/world/" + get_folder() + "/" + get_file() + ".glb";
 	if (const LocalVector<Ref<Mesh>> *existing = library.getptr(path)) {
 		return *existing;
 	}
@@ -78,6 +82,16 @@ const LocalVector<Ref<Mesh>> &WorldModel::get_meshes() const {
 				mesh->surface_set_material(surface, get_material(name == "foliage" ? FOLIAGE : name == "items" ? ITEMS : STRUCTURES));
 			}
 			meshes.push_back(mesh);
+			const TypedArray<Node> marks = Object::cast_to<Node>(nodes[i])->get_children();
+			LocalVector<Transform3D> places;
+			for (int k = 0; k < marks.size(); k++) {
+				if (const Node3D *mark = Object::cast_to<Node3D>(marks[k])) {
+					places.push_back(mark->get_transform());
+				}
+			}
+			if (!places.is_empty()) {
+				flames.insert(mesh, places);
+			}
 		}
 		memdelete(scene);
 	} else {
@@ -104,11 +118,13 @@ void WorldModel::set_team_color(const Color &value) {
 void WorldModel::show_team() {
 	const Ref<Mesh> mesh = model ? model->get_mesh() : Ref<Mesh>();
 	for (int surface = 0; mesh.is_valid() && surface < mesh->get_surface_count(); surface++) {
+		Ref<Material> material; // none for leaves. The last model may have left one here, as a stump does for the tree after it
 		for (const Kind kind : { STRUCTURES, ITEMS }) {
 			if (mesh->surface_get_material(surface) == get_material(kind)) {
-				model->set_surface_override_material(surface, get_team_material(kind, team_color));
+				material = get_team_material(kind, team_color);
 			}
 		}
+		model->set_surface_override_material(surface, material);
 	}
 }
 
@@ -123,6 +139,24 @@ void WorldModel::show_model() {
 	const LocalVector<Ref<Mesh>> &meshes = get_meshes();
 	model->set_mesh(meshes.is_empty() ? Ref<Mesh>() : meshes[MIN(number, (int)meshes.size()) - 1]);
 	show_team();
+	for (MeshInstance3D *fire : fires) {
+		fire->queue_free();
+	}
+	fires.clear();
+	if (const LocalVector<Transform3D> *places = flames.getptr(model->get_mesh())) {
+		for (const Transform3D &place : *places) {
+			fires.push_back(fire::make(place));
+			fires[fires.size() - 1]->set_visible(lit);
+			add_child(fires[fires.size() - 1], false, INTERNAL_MODE_FRONT);
+		}
+	}
+}
+
+void WorldModel::set_lit(bool value) {
+	lit = value;
+	for (MeshInstance3D *fire : fires) {
+		fire->set_visible(lit);
+	}
 }
 
 AABB WorldModel::get_bounds() const {
@@ -170,13 +204,27 @@ void WorldModel::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_team_color"), &WorldModel::get_team_color);
 }
 
+void Building::set_length(float value) {
+	const bool was_short = is_short();
+	length = value;
+	set_rise(rise);
+	if (is_short() != was_short) {
+		show_model();
+	}
+}
+
+void Building::set_rise(float value) {
+	rise = value;
+	set_scale(Vector3(is_wall() ? length / (is_short() ? WALL_LENGTH / 2 : WALL_LENGTH) : 1.0f, rise, 1));
+}
+
 void Building::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_level", "value"), &Building::set_level);
 	ClassDB::bind_method(D_METHOD("get_level"), &Building::get_level);
 	ClassDB::bind_method(D_METHOD("get_level_count"), &Building::get_level_count);
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM,
 						 "town_centre,house,farm,field,storehouse,woodcutter,blacksmith,barracks,archery_range,stable,"
-						 "temple,school,watchtower,wall,wall_tower,gate,camp"),
+						 "temple,school,watchtower,wall,wall_post,wall_tower,gate,camp"),
 			"set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "level", PROPERTY_HINT_RANGE, "1,3,1,or_greater"), "set_level", "get_level");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "team_color"), "set_team_color", "get_team_color");

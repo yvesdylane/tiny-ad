@@ -75,12 +75,13 @@ void Session::build() {
 	group_buttons(all);
 	top_bar(all);
 
-	const char *ASKS[] = { "", "Click how far they patrol", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up" };
-	const String ask = placement ? String("Click to build here. Drag to turn it, hold Shift to build more") : String(ASKS[aim]);
+	static const char *ASKS[] = { "", "Click how far they patrol", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up" };
+	const auto get_ask = [this] { return placement ? placement->get_advice() : String(ASKS[aim]); };
+	const String ask = get_ask();
 	if (!ask.is_empty()) {
-		const float wide = ui::width_of(ask, 17) + 30;
+		const float wide = placement ? 480 : ui::width_of(ask, 17) + 30; // what is said while placing changes
 		Control *sign = ui::hud_panel(all, Rect2((window.x - wide) / 2, 80, wide, 34), ui::QUEUE_PART);
-		ui::text(sign, ask, Rect2(0, 0, wide, 34), 17, ui::TITLE, ui::BOLD, ui::CENTER);
+		keep(ui::text(sign, ask, Rect2(0, 0, wide, 34), 17, ui::TITLE, ui::BOLD, ui::CENTER), get_ask);
 	}
 	if (game->is_paused()) {
 		ui::text(all, "Game paused", Rect2(0, 130, window.x, 40), 34, ui::TITLE, ui::HEAD, ui::CENTER);
