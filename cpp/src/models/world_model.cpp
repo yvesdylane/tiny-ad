@@ -12,21 +12,31 @@ using namespace godot;
 
 namespace {
 
-enum Kind { STRUCTURES, FOLIAGE, ITEMS, KIND_COUNT };
+enum Kind { STRUCTURES, FOLIAGE, KIND_COUNT };
 Ref<ShaderMaterial> materials[KIND_COUNT];
+HashMap<uint32_t, Ref<ShaderMaterial>> team_materials; // of structures, by colour
 
 Ref<ShaderMaterial> get_material(Kind kind) {
 	Ref<ShaderMaterial> &material = materials[kind];
 	if (material.is_null()) {
-		static const char *NAMES[] = { "structures", "foliage", "items" };
+		static const char *NAMES[] = { "structures", "foliage" };
 		const String name = NAMES[kind];
 		ResourceLoader *loader = ResourceLoader::get_singleton();
 		Ref<Shader> shader = loader->load("res://shaders/" + name + ".gdshader");
-		Ref<Texture2D> texture = loader->load(String("res://assets/world/") + NAMES[kind == ITEMS ? STRUCTURES : kind] + ".png");
+		Ref<Texture2D> texture = loader->load("res://assets/world/" + name + ".png");
 		ERR_FAIL_COND_V(shader.is_null() || texture.is_null(), material);
 		material.instantiate();
 		material->set_shader(shader);
 		material->set_shader_parameter("albedo_texture", texture);
+	}
+	return material;
+}
+
+Ref<ShaderMaterial> get_team_material(const Color &color) {
+	Ref<ShaderMaterial> &material = team_materials[color.to_rgba32()];
+	if (material.is_null()) {
+		material = get_material(STRUCTURES)->duplicate();
+		material->set_shader_parameter("team_color", color);
 	}
 	return material;
 }
@@ -37,6 +47,7 @@ HashMap<String, LocalVector<Ref<Mesh>>> WorldModel::library;
 
 void WorldModel::free_library() {
 	library.clear();
+	team_materials.clear();
 	for (Ref<ShaderMaterial> &material : materials) {
 		material.unref();
 	}
@@ -59,7 +70,7 @@ const LocalVector<Ref<Mesh>> &WorldModel::get_meshes() const {
 			const Ref<Mesh> mesh = Object::cast_to<MeshInstance3D>(nodes[i])->get_mesh();
 			for (int surface = 0; surface < mesh->get_surface_count(); surface++) {
 				const Ref<Material> original = mesh->surface_get_material(surface);
-				mesh->surface_set_material(surface, get_material(original.is_valid() && original->get_name() == "foliage" ? FOLIAGE : get_folder() == "items" ? ITEMS : STRUCTURES));
+				mesh->surface_set_material(surface, get_material(original.is_valid() && original->get_name() == "foliage" ? FOLIAGE : STRUCTURES));
 			}
 			meshes.push_back(mesh);
 		}
@@ -82,8 +93,15 @@ void WorldModel::set_number(int value) {
 
 void WorldModel::set_team_color(const Color &value) {
 	team_color = value;
-	if (model) {
-		model->set_instance_shader_parameter("team_color", team_color);
+	show_team();
+}
+
+void WorldModel::show_team() {
+	const Ref<Mesh> mesh = model ? model->get_mesh() : Ref<Mesh>();
+	for (int surface = 0; mesh.is_valid() && surface < mesh->get_surface_count(); surface++) {
+		if (mesh->surface_get_material(surface) == get_material(STRUCTURES)) {
+			model->set_surface_override_material(surface, get_team_material(team_color));
+		}
 	}
 }
 
@@ -97,7 +115,7 @@ void WorldModel::show_model() {
 	}
 	const LocalVector<Ref<Mesh>> &meshes = get_meshes();
 	model->set_mesh(meshes.is_empty() ? Ref<Mesh>() : meshes[MIN(number, (int)meshes.size()) - 1]);
-	model->set_instance_shader_parameter("team_color", team_color);
+	show_team();
 }
 
 AABB WorldModel::get_bounds() const {

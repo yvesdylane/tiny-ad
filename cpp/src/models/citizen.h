@@ -6,7 +6,10 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/random_number_generator.hpp>
+#include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
 
 namespace godot {
@@ -65,6 +68,8 @@ private:
 	struct Library {
 		HashMap<String, Ref<Mesh>> meshes;
 		Ref<PackedScene> scene;
+		Ref<Shader> shader;
+		Ref<Texture2D> texture;
 	};
 
 	static HashMap<String, Library> libraries;
@@ -90,6 +95,7 @@ private:
 	AnimationPlayer *player = nullptr;
 	Skeleton3D *skeleton = nullptr;
 	MeshInstance3D *parts[PART_COUNT] = {};
+	Ref<ShaderMaterial> material; // of all parts, with this citizen's colours
 	HashMap<String, ObjectID> equipment; // by slot; items may be freed by someone else
 };
 

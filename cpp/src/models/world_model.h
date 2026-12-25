@@ -9,7 +9,7 @@
 namespace godot {
 
 /// Shows one numbered mesh of a file made by tools/build_world.py. Meshes and
-/// materials are shared, so a hundred trees cost no more memory than one.
+/// materials are shared, so a hundred trees cost no more memory than one. Each team has a material.
 class WorldModel : public Node3D {
 	GDCLASS(WorldModel, Node3D)
 
@@ -33,6 +33,7 @@ protected:
 	const LocalVector<Ref<Mesh>> &get_meshes() const;
 	void set_number(int value);
 	void show_model();
+	void show_team();
 
 	String kind;
 	int number = 1;

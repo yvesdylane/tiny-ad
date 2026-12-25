@@ -3,9 +3,6 @@
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/bone_attachment3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
-#include <godot_cpp/classes/shader.hpp>
-#include <godot_cpp/classes/shader_material.hpp>
-#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
@@ -221,8 +218,12 @@ void Citizen::rebuild() {
 	add_child(model);
 	skeleton = Object::cast_to<Skeleton3D>(model->find_children("*", "Skeleton3D", true, false)[0]);
 	player = Object::cast_to<AnimationPlayer>(model->find_children("*", "AnimationPlayer", true, false)[0]);
+	material.instantiate();
+	material->set_shader(library->shader);
+	material->set_shader_parameter("albedo_texture", library->texture);
 	for (int i = 0; i < PART_COUNT; i++) {
 		parts[i] = Object::cast_to<MeshInstance3D>(skeleton->get_node_internal(NodePath(PART_NAMES[i])));
+		parts[i]->set_material_override(material);
 	}
 	set_far_distance(far_distance);
 	show_meshes();
@@ -251,14 +252,10 @@ void Citizen::show_colors() {
 	if (!model) {
 		return;
 	}
-	for (int i = 0; i < PART_COUNT; i++) {
-		parts[i]->set_instance_shader_parameter("hair_color", find_color(HAIR_COLORS, hair_color));
-		if (i == BODY || i == BODY_FAR) {
-			parts[i]->set_instance_shader_parameter("skin_color", find_color(SKIN_COLORS, skin_color));
-			parts[i]->set_instance_shader_parameter("clothes_color", clothes_color);
-			parts[i]->set_instance_shader_parameter("team_color", team_color);
-		}
-	}
+	material->set_shader_parameter("hair_color", find_color(HAIR_COLORS, hair_color));
+	material->set_shader_parameter("skin_color", find_color(SKIN_COLORS, skin_color));
+	material->set_shader_parameter("clothes_color", clothes_color);
+	material->set_shader_parameter("team_color", team_color);
 }
 
 const Citizen::Library *Citizen::get_library(const String &sex) {
@@ -268,13 +265,10 @@ const Citizen::Library *Citizen::get_library(const String &sex) {
 	ResourceLoader *loader = ResourceLoader::get_singleton();
 	Ref<PackedScene> source = loader->load(sex == "woman" ? "res://assets/citizens/citizens_women.glb"
 														  : "res://assets/citizens/citizens_men.glb");
-	Ref<Shader> shader = loader->load("res://shaders/citizen.gdshader");
-	ERR_FAIL_COND_V(source.is_null() || shader.is_null(), nullptr);
-
 	Library library;
-	Ref<ShaderMaterial> material;
-	material.instantiate();
-	material->set_shader(shader);
+	library.shader = loader->load("res://shaders/citizen.gdshader");
+	ERR_FAIL_COND_V(source.is_null() || library.shader.is_null(), nullptr);
+
 	Node *model = source->instantiate();
 	int kept = 0;
 	const TypedArray<Node> nodes = model->find_children("*", "MeshInstance3D", true, false);
@@ -284,14 +278,13 @@ const Citizen::Library *Citizen::get_library(const String &sex) {
 		library.meshes[node->get_name()] = mesh;
 		const Ref<BaseMaterial3D> original = mesh->surface_get_material(0);
 		if (original.is_valid()) {
-			material->set_shader_parameter("albedo_texture", original->get_texture(BaseMaterial3D::TEXTURE_ALBEDO));
+			library.texture = original->get_texture(BaseMaterial3D::TEXTURE_ALBEDO);
 		}
 		if (kept == PART_COUNT) {
 			memdelete(node);
 		} else { // every mesh uses the same skin, so any node can show any of them
 			node->set_name(PART_NAMES[kept++]);
 			node->set_mesh(Ref<Mesh>());
-			node->set_material_override(material);
 		}
 	}
 	model->set_scene_file_path("");
