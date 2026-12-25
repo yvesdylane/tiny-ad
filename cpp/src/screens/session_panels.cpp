@@ -718,14 +718,14 @@ void Session::building_buttons(Control *panel) {
 		const String kind = kinds[i];
 		const Dictionary rules = Rules::get_building(kind);
 		const String lock = advice::find_building_lock(game->town, kind);
-		const bool pays = game->town->find_missing(rules["cost"]).is_empty();
+		const bool pays = game->town->find_missing(Town::get_least_cost(kind)).is_empty();
 		ui::IconButton button;
 		button.picture = ui::picture(kind);
 		button.zoom = 1.2;
 		button.state = !lock.is_empty() ? ui::IconButton::LOCKED : pays ? ui::IconButton::READY : ui::IconButton::TOO_EXPENSIVE;
 		button.chosen = placement && placement->get_kind() == kind;
 		button.action = [this, kind, rules] {
-			const String lock = advice::find_building_lock(game->town, kind), missing = lock.is_empty() ? game->town->find_missing(rules["cost"]) : lock;
+			const String lock = advice::find_building_lock(game->town, kind), missing = lock.is_empty() ? game->town->find_missing(Town::get_least_cost(kind)) : lock;
 			if (missing.is_empty()) {
 				begin_placing(kind);
 			} else {

@@ -100,6 +100,7 @@ Dictionary Town::save() const {
 		entry["turn"] = place->node->get_rotation().y;
 		entry["length"] = place->node->get_length();
 		entry["built"] = place->built;
+		entry["on_wall"] = place->on_wall;
 		entry["work"] = place->work;
 		entry["work_left"] = place->work_left;
 		if (place->has_rally) {
@@ -159,6 +160,7 @@ void Town::restore(const Dictionary &saved) {
 		world->add_child(building);
 		Place *place = add_place(building);
 		place->built = entry["built"];
+		place->on_wall = entry.get("on_wall", false);
 		place->work = entry["work"];
 		place->work_left = entry["work_left"];
 		show_progress(place);

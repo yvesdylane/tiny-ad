@@ -657,7 +657,7 @@ void Town::remove(Place *place) {
 		}
 	}
 	if (!place->built) {
-		pay(get_build_cost(place->node->get_kind(), place->node->get_length()), -1);
+		pay(get_build_cost(place->node->get_kind(), place->node->get_length(), place->on_wall), -1);
 	} else if (place->needs_builders()) {
 		pay(get_upgrade_cost(place), -1);
 	}
@@ -669,6 +669,16 @@ void Town::remove(Place *place) {
 	const auto here = std::find_if(places.begin(), places.end(), [&](const std::unique_ptr<Place> &other) { return other.get() == place; });
 	cancelled.push_back(std::move(*here));
 	places.erase(here);
+	if (!place->built && place->on_wall && place->node->get_kind() == "gate") { // the wall that was there stays
+		Building *wall = memnew(Building);
+		wall->set_kind("wall");
+		wall->set_level(place->node->get_level());
+		wall->set_length(place->node->get_length());
+		wall->set_position(place->node->get_position());
+		wall->set_rotation(place->node->get_rotation());
+		world->add_child(wall);
+		add_place(wall);
+	}
 	paths_changed = true;
 	show_ground();
 	show_map();
@@ -717,15 +727,36 @@ void Town::set_rally(Place *place, const Vector3 &goal, Source *source, Place *w
 	place->rally_place = work == place ? nullptr : work;
 }
 
-Dictionary Town::get_build_cost(const String &kind, float length) {
+Dictionary Town::get_build_cost(const String &kind, float length, bool on_wall) {
 	Dictionary cost = Dictionary(Rules::get_building(kind)["cost"]).duplicate();
-	if (kind == "wall" && length < Building::WALL_LENGTH * 0.75) {
-		const Array names = cost.keys();
-		for (int i = 0; i < names.size(); i++) {
-			cost[names[i]] = (int)Math::round((int)cost[names[i]] * 0.5);
-		}
+	double part = 1;
+	if (kind == "wall") {
+		part = length < Building::WALL_LENGTH * 0.75 ? 0.5 : 1;
+	} else if (on_wall && (kind == "gate" || kind == "wall_tower")) {
+		part = Rules::data()["on_wall_cost"];
+	}
+	const Array names = cost.keys();
+	for (int i = 0; i < names.size(); i++) {
+		cost[names[i]] = (int)Math::round((int)cost[names[i]] * part);
 	}
 	return cost;
+}
+
+Place *Town::find_wall_under(const String &kind, const Vector3 &position) const {
+	if (kind == "gate") {
+		Place *wall = find_wall_for_gate(position, 0.5);
+		return wall && wall->built ? wall : nullptr;
+	}
+	for (const std::unique_ptr<Place> &place : places) {
+		if (kind == "wall_tower" && place->built && place->node->is_wall()) {
+			Vector3 ends[2];
+			get_wall_ends(place->node->get_position(), place->node->get_rotation().y, place->node->get_length(), ends);
+			if (ends[0].distance_to(position) < SAME_END || ends[1].distance_to(position) < SAME_END) {
+				return place.get();
+			}
+		}
+	}
+	return nullptr;
 }
 
 Vector2 Town::get_plot(const Building *building) {
@@ -792,7 +823,8 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 
 /// Pays for a building and puts it there, with its ground cleared.
 Place *Town::mark_site(const String &kind, const Vector3 &position, float turn, float length) {
-	const Dictionary cost = get_build_cost(kind, length);
+	const bool on_wall = find_wall_under(kind, position) != nullptr;
+	const Dictionary cost = get_build_cost(kind, length, on_wall);
 	pay(cost);
 	int level = 1;
 	Place *old = kind == "gate" ? find_wall_for_gate(position, 0.5) : nullptr;
@@ -809,6 +841,7 @@ Place *Town::mark_site(const String &kind, const Vector3 &position, float turn, 
 	world->add_child(building);
 	Place *place = add_place(building);
 	place->built = false;
+	place->on_wall = on_wall;
 	place->work = place->work_left = get_work(cost);
 	show_progress(place);
 	clear_ground(place);

@@ -20,6 +20,7 @@ struct Place {
 	Building *node = nullptr;
 	bool built = true; // false while it is a building site
 	double work_left = 0, work = 0; // seconds of one builder, for building or upgrading
+	bool on_wall = false; // a gate or tower on a wall that stood already, so it cost less
 	bool gone = false; // taken away. Kept, because a screen may still show it.
 
 	// Where new people go, and what they work at there.
@@ -210,7 +211,12 @@ public:
 	static Dictionary get_upgrade_cost(const Place *place);
 	static Dictionary get_recruit_cost(const Dictionary &kind, int count = 1);
 
-	static Dictionary get_build_cost(const String &kind, float length = Building::WALL_LENGTH);
+	/// Gates and towers cost less on a wall that stands already.
+	static Dictionary get_build_cost(const String &kind, float length = Building::WALL_LENGTH, bool on_wall = false);
+	/// The least that one can cost, for a short wall or on top of one.
+	static Dictionary get_least_cost(const String &kind) { return get_build_cost(kind, kind == "wall" ? 0 : Building::WALL_LENGTH, true); }
+	/// The finished wall that a gate or tower would stand on here, or nullptr.
+	Place *find_wall_under(const String &kind, const Vector3 &position) const;
 	/// How much ground a building takes.
 	static Vector2 get_plot(const Building *building);
 

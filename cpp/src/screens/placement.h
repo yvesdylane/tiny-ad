@@ -55,12 +55,13 @@ public:
 	void turn(float angle) override;
 	/// Turns the front door towards the mouse.
 	void drag(const Vector3 &from, const Vector3 &to) override;
-	String find_trouble() const override { return free ? "" : "Something is in the way there"; }
+	String find_trouble() const override;
 	void build(const std::vector<Person *> &group) override;
 	String get_advice() const override;
 
 private:
 	void update();
+	Dictionary get_cost() const;
 
 	Building *ghost;
 	Ref<StandardMaterial3D> floor;
@@ -94,6 +95,7 @@ private:
 	std::vector<WallPiece> pieces;
 	Vector3 from, to;
 	bool begun = false, free = true;
+	bool drawn = false, drawing = false; // begun with a drag, and still at it
 };
 
 } // namespace godot

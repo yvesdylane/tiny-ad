@@ -32,11 +32,11 @@
 			"levels": [["Trains riders"], ["Trains riders faster", 150, 60, 15], ["Trains riders the fastest", 320, 220, 35]] },
 		"watchtower": { "name": "Watchtower", "tab": 1, "cost": { "wood": 70 }, "info": "Guards see enemies from far away.", "plot": [10, 10],
 			"levels": [["Sees far"], ["Sees farther", 60, 90, 10], ["Sees the farthest", 120, 260, 25]] },
-		"wall": { "name": "Wall", "tab": 1, "cost": { "wood": 20 }, "info": "Keeps enemies out.", "plot": [14.7, 5],
+		"wall": { "name": "Wall", "tab": 1, "cost": { "wood": 20 }, "info": "Keeps enemies out. Draw it from one end to the other: the longer it is, the more it costs.", "plot": [14.7, 5],
 			"levels": [["Wooden wall"], ["Stone wall", 0, 40, 10], ["Strong stone wall", 0, 90, 25]] },
-		"wall_tower": { "name": "Wall tower", "tab": 1, "cost": { "wood": 40 }, "info": "Makes a wall corner stronger.", "needs": ["building", 2], "plot": [7, 7],
+		"wall_tower": { "name": "Wall tower", "tab": 1, "cost": { "wood": 40 }, "info": "Makes a wall stronger. On a wall that stands already it costs a fifth less.", "needs": ["building", 2], "plot": [7, 7],
 			"levels": [["Wooden tower"], ["Stone tower", 20, 60, 10], ["Strong stone tower", 40, 140, 25]] },
-		"gate": { "name": "Gate", "tab": 1, "cost": { "wood": 50 }, "info": "Lets your people through the wall.", "needs": ["building", 2], "plot": [14.7, 6],
+		"gate": { "name": "Gate", "tab": 1, "cost": { "wood": 50 }, "info": "Lets your people through the wall. In a wall that stands already it costs a fifth less.", "needs": ["building", 2], "plot": [14.7, 6],
 			"levels": [["Wooden gate"], ["Stone gate", 40, 80, 10], ["Strong stone gate", 80, 180, 25]] },
 		"camp": { "name": "Camp", "outdoors": true, "about": "A home for the first five people. It keeps 150 of each thing.", "room": [5], "plot": [16, 14], "levels": [["Where it began"]] }
 	}

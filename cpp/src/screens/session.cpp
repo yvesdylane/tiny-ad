@@ -489,7 +489,7 @@ void Session::place_building(bool again) {
 	}
 	placement->build(selected.people);
 	const Dictionary building = Rules::get_building(kind);
-	if (!again || building.has("once") || !town->find_missing(building["cost"]).is_empty()) {
+	if (!again || building.has("once") || !town->find_missing(Town::get_least_cost(kind)).is_empty()) {
 		placement.reset();
 	}
 	game->refresh();

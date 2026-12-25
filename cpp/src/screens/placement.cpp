@@ -10,7 +10,18 @@ using namespace godot;
 namespace {
 
 const float WALL_REACH = 5; // a wall holds on to another one from this far
-const float GATE_REACH = 7;
+const float GATE_REACH = 9;
+const float TOWER_REACH = 9; // so that anywhere on a wall will do
+
+/// Such as "20 wood, 5 stone".
+String describe(const Dictionary &cost) {
+	PackedStringArray parts;
+	const Array names = cost.keys();
+	for (int i = 0; i < names.size(); i++) {
+		parts.push_back(vformat("%d %s", cost[names[i]], names[i]));
+	}
+	return String(", ").join(parts);
+}
 
 } // namespace
 
@@ -91,7 +102,7 @@ BuildingPlacement::BuildingPlacement(Town *town, const String &kind) :
 void BuildingPlacement::move(const Vector3 &place) {
 	Vector3 here = keep_on_map(place);
 	if (kind == "wall_tower") {
-		town->find_wall_end(here, WALL_REACH, here);
+		town->find_wall_end(here, TOWER_REACH, here);
 	} else if (kind == "gate") {
 		const Place *wall = town->find_wall_for_gate(here, GATE_REACH);
 		if (wall) {
@@ -123,7 +134,25 @@ void BuildingPlacement::build(const std::vector<Person *> &group) {
 }
 
 String BuildingPlacement::get_advice() const {
-	return kind == "gate" ? "Click a piece of wall to put the gate in it" : kind == "wall_tower" ? "Click the end or a corner of a wall" : "Click to build here. Drag to turn it, hold Shift to build more";
+	if (kind != "gate" && kind != "wall_tower") {
+		return "Click to build here. Drag to turn it, hold Shift to build more";
+	}
+	const String trouble = find_trouble();
+	if (!trouble.is_empty()) {
+		return trouble;
+	}
+	if (town->find_wall_under(kind, ghost->get_position())) {
+		return vformat("On this wall it costs only %s. Click to build", describe(get_cost()));
+	}
+	return vformat("It costs %s here, and less on a finished wall", describe(get_cost()));
+}
+
+Dictionary BuildingPlacement::get_cost() const {
+	return Town::get_build_cost(kind, ghost->get_length(), town->find_wall_under(kind, ghost->get_position()) != nullptr);
+}
+
+String BuildingPlacement::find_trouble() const {
+	return free ? town->find_missing(get_cost()) : String("Something is in the way there");
 }
 
 void BuildingPlacement::update() {
@@ -157,6 +186,7 @@ Vector3 WallPlacement::hold_on(const Vector3 &place) const {
 }
 
 void WallPlacement::move(const Vector3 &place) {
+	drawing = false;
 	to = hold_on(place);
 	if (!begun) {
 		from = to;
@@ -165,11 +195,12 @@ void WallPlacement::move(const Vector3 &place) {
 }
 
 void WallPlacement::drag(const Vector3 &start, const Vector3 &place) {
-	if (!begun) {
+	if (!begun || (drawn && !drawing)) { // also when the last one could not be built
 		from = hold_on(start);
-		begun = true;
+		begun = drawn = true;
 	}
 	move(place);
+	drawing = true;
 }
 
 bool WallPlacement::click() {
@@ -226,11 +257,14 @@ void WallPlacement::build(const std::vector<Person *> &group) {
 
 String WallPlacement::get_advice() const {
 	if (!begun) {
-		return "Click where the wall begins, or draw it in one go";
+		return "Press where the wall begins and drag to its other end";
 	}
 	if (pieces.empty()) {
-		return "Click where the wall ends";
+		return drawing ? "Drag to where the wall ends" : "Click where the wall ends";
+	}
+	if (!free) {
+		return find_trouble();
 	}
 	const String trouble = find_trouble();
-	return trouble.is_empty() ? vformat("This wall costs %d wood. Click where it ends", town->get_wall_cost(pieces)["wood"]) : trouble;
+	return vformat("This wall costs %s. ", describe(town->get_wall_cost(pieces))) + (!trouble.is_empty() ? trouble : drawing ? String("Let go to build it") : String("Click to build it"));
 }
