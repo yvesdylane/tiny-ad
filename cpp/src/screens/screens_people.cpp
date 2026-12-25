@@ -11,200 +11,11 @@ Dictionary get_task(const Person *person) {
 	return Rules::get_task(person->task);
 }
 
-// One person: what they do, what they are good at, what they can become.
-class PersonScreen : public Screen {
-public:
-	explicit PersonScreen(Person *person) :
-			person(person) {}
-
-	void build() override {
-		if (person->gone) {
-			game->back();
-			return;
-		}
-		top_bar();
-		Control *panel = bottom_panel(212);
-		const Dictionary data = Rules::data(), work = get_task(person);
-		ui::framed(panel, game->town->get_portrait(person), Rect2(52, 186, 72, 72));
-		int title_size = 18;
-		while (title_size > 12 && ui::width_of(person->title, title_size, ui::HEAD) > 94) {
-			title_size--;
-		}
-		ui::text(panel, person->title, Rect2(136, 185, 94, 20), title_size, ui::TITLE, ui::HEAD);
-		keep(ui::text(panel, get_state(), Rect2(136, 211, 94, 15), 15, ui::MUTED, ui::BODY), [this] { return get_state(); });
-		ui::text(panel, person->school_days > 0 ? String("At school") : String(work["name"]), Rect2(136, 229, 90, 17), 17);
-		ui::text(panel, "Level " + itos(person->level), Rect2(136, 250, 60, 15), 15, ui::TITLE);
-		keep(ui::live_meter(panel, Rect2(192, 253, 32, 9), [this] { return (float)person->get_level_percent(); }));
-		ui::button(panel, "Change task", Rect2(52, 276, 170, 44), ui::BROWN, [this] { game->open(make_task_screen({ person })); }, 17);
-		ui::button(panel, "School", Rect2(52, 326, 82, 44), ui::BROWN, [this] { game->open(make_school_days_screen(person)); }, 17);
-		Button *items = ui::button(panel, "", Rect2(140, 326, 82, 44), ui::BROWN, [this] { game->open(make_items_screen(person)); });
-		if (person->held.is_empty()) {
-			ui::text(items, "Items", Rect2(0, 0, 82, 44), 17, ui::TEXT, ui::BOLD, ui::CENTER);
-		} else {
-			ui::framed(items, ui::item_picture(person->held.kind, person->held.level), Rect2(9, 6, 32, 32));
-			ui::text(items, itos(person->held.level), Rect2(43, 0, 34, 44), 18, ui::TITLE, ui::HEAVY, ui::CENTER);
-		}
-
-		ui::divider(panel, 234, 186, 184);
-		const Array stats = data["stats"];
-		const String trained = work.get("skill", ""), activity = work.get("activity", "");
-		const Dictionary all_skills = data["skills"], doing = Rules::get("activities").get(activity, Dictionary());
-		bool growing = false;
-		for (int i = 0; i < 4; i++) {
-			const Array stat = stats[i];
-			const float y = 186 + i * 41.7;
-			ui::framed(panel, ui::icon(stat[0]), Rect2(248, y, 34, 34));
-			ui::text(panel, stat[1], Rect2(291, y + 8, 80, 16), 16);
-			const auto get_points = [this, i] { return itos(person->stats[i]); };
-			keep(ui::text(panel, get_points(), Rect2(369, y + 7, 30, 19), 19, ui::TITLE, ui::HEAVY, ui::RIGHT), get_points);
-			if (person->get_stat_speed(i, activity) < 0) {
-				triangle(panel, Vector2(371, y + 13), ui::BAD);
-				growing = true;
-			} else if (person->get_stat_speed(i, activity) > 0) {
-				const String size = Array(doing["grows"])[i];
-				for (int k = size == "major" ? 3 : size == "medium" ? 2 : 1; k > 0; k--) {
-					triangle(panel, Vector2(379 - k * 8, y + 13), size == "tiny" ? Color(ui::GOOD, 0.45) : ui::GOOD);
-				}
-				growing = true;
-			}
-		}
-		if (growing) {
-			triangle(panel, Vector2(248, 356), ui::GOOD);
-			ui::text(panel, "may grow with this work", Rect2(262, 353, 140, 15), 14, ui::MUTED, ui::BODY);
-		} else if (person->is_at_highest_level()) {
-			ui::text(panel, "Level 10: stats are final", Rect2(248, 353, 156, 15), 15, ui::MUTED, ui::BODY);
-		}
-
-		ui::divider(panel, 406, 186, 184);
-		std::vector<String> skills; // the best first, but always the one in training
-		const Array names = person->skills.keys();
-		for (int i = 0; i < names.size(); i++) {
-			skills.push_back(names[i]);
-		}
-		const auto get_value = [&](const String &name) {
-			const Array skill = person->skills[name];
-			return (name == trained ? 1e6 : 0) + (int)skill[0] * 100 + (double)skill[1];
-		};
-		std::sort(skills.begin(), skills.end(), [&](const String &a, const String &b) { return get_value(a) > get_value(b); });
-		if (skills.empty()) {
-			ui::paragraph(panel, "No skills yet. People learn by doing a task.", Rect2(420, 186, 158, 60), 15);
-		}
-		for (size_t i = 0; i < skills.size() && i < 2; i++) {
-			const Dictionary about = all_skills[skills[i]];
-			const Array skill = person->skills[skills[i]];
-			const float y = 186 + i * 50;
-			ui::framed(panel, ui::icon(about["icon"]), Rect2(420, y, 36, 36));
-			const String level = "Level " + itos(skill[0]);
-			const int size = ui::width_of(String(about["name"]) + "  " + level, 16) > 112 ? 14 : 16;
-			ui::text(panel, about["name"], Rect2(466, y + 3, 70, 16), size);
-			ui::text(panel, level, Rect2(518, y + 3, 60, 16), size, ui::TITLE, ui::BOLD, ui::RIGHT);
-			keep(ui::live_meter(panel, Rect2(466, y + 24, 112, 10), [this, name = skills[i]] { return (float)person->get_skill_percent(name); }));
-		}
-		ui::button(panel, "Class and skills", Rect2(420, 288, 158, 40), ui::BROWN, [this] { game->open(make_class_screen(person)); }, 17);
-		ui::text(panel, "Traits:", Rect2(420, 337, 50, 15), 15, ui::MUTED, ui::BODY);
-		// The traits begin after the label and go on below it.
-		const float label = ui::width_of("Traits: ", 15, ui::BODY);
-		const PackedStringArray words = person->traits.split(" ");
-		String first, second;
-		for (const String &word : words) {
-			if (second.is_empty() && ui::width_of(first + word, 15) < 160 - label) {
-				first += word + String(" ");
-			} else {
-				second += word + String(" ");
-			}
-		}
-		ui::text(panel, first, Rect2(420 + label, 337, 160 - label, 15), 15);
-		ui::text(panel, second, Rect2(420, 355, 160, 15), 15);
-
-		ui::divider(panel, 590, 186, 184);
-		show_next(panel);
-	}
-
-	void draw_marks(Control *canvas) override {
-		const Vector3 place = person->node->get_position();
-		if (!game->camera->is_position_behind(place)) {
-			PackedVector2Array ring;
-			for (int i = 0; i <= 32; i++) {
-				ring.push_back(game->camera->get_screen(place + Vector3(1.6, 0, 0).rotated(Vector3(0, 1, 0), i * Math::TAU / 32)));
-			}
-			canvas->draw_polyline(ring, ui::SELECTED, 2, true);
-		}
-	}
-
-private:
-	/// Points up for a stat that grows, down in red for one that falls.
-	static void triangle(Control *parent, Vector2 position, const Color &color) {
-		ui::drawing(parent, Rect2(position, Vector2(7, 9)), [color](Control *c) {
-			const bool falls = color == ui::BAD;
-			c->draw_colored_polygon({ Vector2(0, falls ? 0 : 9), Vector2(3.5, falls ? 9 : 0), Vector2(7, falls ? 0 : 9) }, color);
-		});
-	}
-
-	/// What they are doing, in a word or two.
-	String get_state() const {
-		if (person->refusing) {
-			return "Refuses to work";
-		}
-		if (person->stage == Person::WAITING) {
-			return "Has to wait";
-		}
-		if (person->gathering) {
-			return "Called together";
-		}
-		if (person->load_amount > 0) {
-			return "Brings " + itos(person->load_amount) + " " + person->load;
-		}
-		return person->stage == Person::WALKING ? "On the way" : person->stage == Person::WORKING ? "At work" : "Task";
-	}
-
-	/// A class this person can become, the nearest first. The arrow shows the others.
-	void show_next(Control *panel) {
-		const std::vector<PersonClass> all = person->get_next_classes();
-		if (all.empty()) {
-			ui::paragraph(panel, person->title == "Citizen" ? "Work leads to a class. Give this citizen a task." : person->get_class().get_tier() > 1 ? "This is the highest class." : "There is no class after this one yet.", Rect2(604, 186, 188, 60), 15);
-			return;
-		}
-		const PersonClass next = all[option % all.size()];
-		const String missing = game->town->find_missing_for(person, next);
-		ui::framed(panel, ui::icon(next.get_icon()), Rect2(604, 186, 56, 56));
-		// A long single word can't go on to a second line, so it gets smaller.
-		const bool too_wide = ui::width_of(next.name, 17, ui::HEAD) > 124, two_lines = too_wide && next.name.contains(" ");
-		ui::paragraph(panel, next.name, Rect2(670, 185, 126, 40), too_wide && !two_lines ? 14 : 17, ui::TITLE, ui::HEAD);
-		ui::paragraph(panel, missing.is_empty() ? "Ready" : "Next class", Rect2(670, two_lines ? 230 : 210, 124, 20), 15);
-		if (all.size() > 1) {
-			ui::button(panel, vformat("Other class, %d of %d", option % all.size() + 1, all.size()), Rect2(604, 256, 188, 36), ui::BROWN, [this] {
-				option++;
-				game->refresh();
-			}, 15);
-		}
-		if (missing.is_empty()) {
-			ui::button(panel, "Advance", Rect2(604, 320, 188, 50), ui::GOLDEN, [this, next] {
-				game->town->advance_class(person, next);
-				option = 0;
-				game->refresh();
-			}, 20, "advance");
-		} else {
-			show_lock(panel, "Needs " + missing);
-		}
-	}
-
-	static void show_lock(Control *panel, const String &note) {
-		ui::image(panel, ui::icon("lock"), Rect2(604, 326, 32, 32));
-		const bool one_line = ui::width_of(note, 16, ui::BODY) < 148;
-		ui::paragraph(panel, note, Rect2(644, one_line ? 333 : note.length() > 34 ? 304 : 324, 150, 70), 16, ui::TEXT);
-	}
-
-	Person *person;
-	int option = 0; // of the classes they can become
-};
-
 // What someone knows, what their class is good at, and what it can teach them.
-class ClassScreen : public Screen {
+class ClassScreen : public Dialog {
 public:
 	explicit ClassScreen(Person *person) :
 			person(person) {}
-
-	bool is_town_running() const override { return false; }
 
 	void build() override {
 		Control *panel = full_panel("Class and skills");
@@ -316,7 +127,7 @@ private:
 };
 
 // Sending someone to school for some days.
-class SchoolDaysScreen : public Screen {
+class SchoolDaysScreen : public Dialog {
 public:
 	explicit SchoolDaysScreen(Person *person) :
 			person(person) {}
@@ -432,9 +243,6 @@ private:
 
 namespace godot {
 
-Screen *make_person_screen(Person *person) {
-	return new PersonScreen(person);
-}
 Screen *make_class_screen(Person *person) {
 	return new ClassScreen(person);
 }

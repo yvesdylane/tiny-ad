@@ -1,4 +1,5 @@
 #include "screens/ui_kit.h"
+#include "screens/hud.h"
 
 #include <godot_cpp/classes/atlas_texture.hpp>
 #include <godot_cpp/classes/file_access.hpp>
@@ -131,6 +132,7 @@ Label *label(Node *parent, const String &value, int size, const Color &color, Fo
 } // namespace
 
 void free_library() {
+	forget_hints();
 	shared.reset();
 }
 

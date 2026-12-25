@@ -1,0 +1,871 @@
+#include "screens/session.h"
+#include "game/game.h"
+#include "rules/rules.h"
+#include "screens/advice.h"
+
+#include <godot_cpp/classes/input.hpp>
+#include <godot_cpp/classes/time.hpp>
+#include <godot_cpp/templates/hash_map.hpp>
+
+#include <algorithm>
+
+using namespace godot;
+
+namespace {
+
+const uint64_t DOUBLE_CLICK = 500, FLARE_TIME = 6000; // milliseconds
+const Color PLAYER = Color::hex(0x6F9BFFFF);
+
+uint64_t now() {
+	return Time::get_singleton()->get_ticks_msec();
+}
+
+bool is_held(Key key) {
+	return Input::get_singleton()->is_physical_key_pressed(key);
+}
+
+template <typename T>
+bool contains(const std::vector<T *> &list, const T *one) {
+	return std::find(list.begin(), list.end(), one) != list.end();
+}
+
+template <typename T>
+void add_or_remove(std::vector<T *> &list, T *one, bool remove) {
+	const auto here = std::find(list.begin(), list.end(), one);
+	if (here == list.end() && !remove) {
+		list.push_back(one);
+	} else if (here != list.end()) {
+		list.erase(here);
+	}
+}
+
+/// Their class comes from a training or patrols.
+bool is_soldier(const Person *person) {
+	const Array own = Dictionary(Rules::get("classes")[person->title]).get("own", Array());
+	for (int i = 0; i < own.size(); i++) {
+		if (own[i] == Variant("patrol") || Dictionary(Rules::get("activities")[own[i]]).get("training", false)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// A circle on the ground, as the camera sees it.
+PackedVector2Array get_circle(const TownCamera *camera, const Vector3 &center, float radius, int corners = 48) {
+	PackedVector2Array points;
+	for (int i = 0; i <= corners; i++) {
+		points.push_back(camera->get_screen(center + Vector3(radius, 0, 0).rotated(Vector3(0, 1, 0), i * Math::TAU / corners)));
+	}
+	return points;
+}
+
+/// The edge of a building's plot.
+PackedVector2Array get_plot(const TownCamera *camera, const Place *place) {
+	const Array plot = Rules::get_building(place->node->get_kind()).get("plot", Array::make(14, 14));
+	const float x = (float)plot[0] / 2 + 1, z = (float)plot[1] / 2 + 1;
+	PackedVector2Array points;
+	for (const Vector3 &corner : { Vector3(-x, 0, -z), Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z), Vector3(-x, 0, -z) }) {
+		points.push_back(camera->get_screen(place->node->get_transform().orthonormalized().xform(corner)));
+	}
+	return points;
+}
+
+void draw_ring(Control *canvas, const PackedVector2Array &ring, const Color &color) {
+	canvas->draw_polyline(ring, Color(0, 0, 0, 0.55 * color.a), 4, true);
+	canvas->draw_polyline(ring, color, 2, true);
+}
+
+float get_ring_size(const Source *source) {
+	return source->kind.ends_with("deposit") ? 4 : source->kind == "berry_bush" ? 3 : 2.4;
+}
+
+} // namespace
+
+// What is selected
+
+void Session::Selection::forget_gone() {
+	people.erase(std::remove_if(people.begin(), people.end(), [](const Person *person) { return person->gone; }), people.end());
+	places.erase(std::remove_if(places.begin(), places.end(), [](const Place *place) { return place->gone; }), places.end());
+	if (source && source->amount <= 0) {
+		source = nullptr;
+	}
+}
+
+void Session::Selection::add(const Selection &other) {
+	for (Person *person : other.people) {
+		if (!contains(people, person)) {
+			people.push_back(person);
+		}
+	}
+	for (Place *place : other.places) {
+		if (people.empty() && !contains(places, place)) {
+			places.push_back(place);
+		}
+	}
+	if (!people.empty()) { // people and buildings have nothing to do together
+		places.clear();
+	}
+	source = is_empty() ? other.source : nullptr;
+}
+
+void Session::select(const Selection &value) {
+	selected = value;
+	aim = NOTHING;
+	followed = nullptr;
+	game->refresh();
+}
+
+/// A click. Shift adds, Ctrl leaves out.
+void Session::choose(const Selection &touched) {
+	const bool more = is_held(KEY_SHIFT), less = is_held(KEY_CTRL);
+	if (!more && !less) {
+		select(touched);
+		return;
+	}
+	Selection next = selected;
+	if (!touched.people.empty() && next.places.empty()) {
+		add_or_remove(next.people, touched.people[0], less);
+	} else if (!touched.places.empty() && next.people.empty()) {
+		add_or_remove(next.places, touched.places[0], less);
+	} else {
+		return;
+	}
+	next.source = nullptr;
+	select(next);
+}
+
+Rect2 Session::get_box() const {
+	const Vector2 start = game->camera->get_start();
+	return Rect2(start, finger - start).abs();
+}
+
+bool Session::is_seen(const Person *person, const Rect2 &area) const {
+	const Vector3 middle = person->node->get_position() + Vector3(0, 2, 0);
+	return !person->inside && !game->camera->is_position_behind(middle) && area.has_point(game->camera->get_screen(middle));
+}
+
+/// Everyone of the same class on the screen, or all buildings of the same kind there.
+void Session::select_alike(const Selection &like) {
+	const Rect2 window = Rect2(Vector2(), game->get_window_size());
+	Selection all;
+	if (!like.people.empty()) {
+		for (const std::unique_ptr<Person> &other : game->town->people) {
+			if (other->title == like.people[0]->title && other->school_days <= 0 && is_seen(other.get(), window)) {
+				all.people.push_back(other.get());
+			}
+		}
+	} else if (!like.places.empty()) {
+		for (const std::unique_ptr<Place> &other : game->town->places) {
+			const Vector3 middle = other->node->get_position();
+			if (other->node->get_kind() == like.places[0]->node->get_kind() && !game->camera->is_position_behind(middle) && window.has_point(game->camera->get_screen(middle))) {
+				all.places.push_back(other.get());
+			}
+		}
+	}
+	select(all);
+}
+
+void Session::select_idle(bool all, bool soldiers) {
+	std::vector<Person *> idle = game->town->get_idle();
+	if (soldiers) {
+		idle.erase(std::remove_if(idle.begin(), idle.end(), [](const Person *person) { return !is_soldier(person); }), idle.end());
+	}
+	if (idle.empty()) {
+		return;
+	}
+	Selection next;
+	next.people = all ? idle : std::vector<Person *>{ idle[next_idle++ % idle.size()] };
+	select(next);
+	if (!all) {
+		show_selection();
+	}
+}
+
+void Session::use_group(int number, bool save, bool add) {
+	Selection &group = groups[number];
+	group.forget_gone();
+	if (save) {
+		group = selected;
+		group.source = nullptr;
+		game->refresh();
+		return;
+	}
+	if (group.is_empty()) {
+		return;
+	}
+	const bool twice = last_group == number && now() - last_group_time < DOUBLE_CLICK;
+	last_group = number;
+	last_group_time = now();
+	Selection next = add ? selected : Selection();
+	next.add(group);
+	select(next);
+	if (twice) {
+		show_selection();
+	}
+}
+
+/// Moves the camera to what is selected.
+void Session::show_selection() {
+	Vector3 middle;
+	for (const Person *person : selected.people) {
+		middle += person->node->get_position() / selected.people.size();
+	}
+	for (const Place *place : selected.places) {
+		middle += place->node->get_position() / selected.places.size();
+	}
+	if (selected.source) {
+		middle = selected.source->node->get_position();
+	}
+	if (!selected.is_empty()) {
+		game->camera->go_to(middle);
+	}
+}
+
+// The mouse
+
+Session::Goal Session::look(const Vector2 &point) const {
+	Goal found;
+	const float reach = game->town->get_map_size() * 0.6;
+	found.ground = game->camera->get_ground(point).clamp(Vector3(-reach, 0, -reach), Vector3(reach, 0, reach));
+	found.person = game->camera->find_person(game->town, point);
+	found.source = game->camera->find_source(game->town, point);
+	found.place = found.source ? nullptr : game->camera->find_place(game->town, point);
+	return found;
+}
+
+/// Keys that are held down choose what a right click means, as the buttons do for a left one.
+Session::Aim Session::get_aim() const {
+	return aim != NOTHING ? aim : is_held(KEY_P) ? PATROL : is_held(KEY_G) ? GUARD : is_held(KEY_J) ? REPAIR : NOTHING;
+}
+
+void Session::set_aim(Aim value) {
+	aim = aim == value ? NOTHING : value;
+	placement.reset();
+	game->refresh();
+}
+
+void Session::tap(const Vector2 &point) {
+	selected.forget_gone();
+	menu_open = false;
+	if (placement) {
+		placement->move(game->camera->get_ground(point));
+		place_building(is_held(KEY_SHIFT));
+		return;
+	}
+	const Goal goal = look(point);
+	if (aim != NOTHING) {
+		const Aim what = aim;
+		aim = NOTHING;
+		give_order(goal, what, is_held(KEY_SHIFT));
+		return;
+	}
+	Selection touched;
+	if (goal.person) {
+		touched.people.push_back(goal.person);
+	} else if (goal.place) {
+		touched.places.push_back(goal.place);
+	} else {
+		touched.source = goal.source;
+	}
+	const bool twice = now() - last_tap_time < DOUBLE_CLICK && last_tap.distance_to(point) < 12;
+	last_tap = point;
+	last_tap_time = twice ? 0 : now();
+	if (!twice) {
+		before = selected;
+		choose(touched);
+		return;
+	}
+	// The first click took the selection away. People who were selected are sent there.
+	before.forget_gone();
+	if (!before.people.empty() && !goal.person && (!goal.place || !find_task(goal).is_empty())) {
+		select(before);
+		give_order(goal, NOTHING, false);
+	} else {
+		select_alike(touched);
+	}
+}
+
+void Session::drag(const Vector2 &point) {
+	if (placement) {
+		if (!turning) {
+			turning = true;
+			placement->move(game->camera->get_ground(game->camera->get_start()));
+		}
+		placement->face(game->camera->get_ground(point));
+		return;
+	}
+	dragging = true;
+	finger = point;
+}
+
+void Session::drop(const Vector2 &point) {
+	if (placement) {
+		turning = false;
+		place_building(is_held(KEY_SHIFT));
+		return;
+	}
+	if (!dragging) {
+		return;
+	}
+	dragging = false;
+	finger = point;
+	const Rect2 box = get_box();
+	const bool only_soldiers = is_held(KEY_ALT), only_idle = is_held(KEY_I);
+	Selection found;
+	for (const std::unique_ptr<Person> &person : game->town->people) {
+		if (is_seen(person.get(), box) && (!only_soldiers || is_soldier(person.get())) && (!only_idle || person->is_idle())) {
+			found.people.push_back(person.get());
+		}
+	}
+	if (aim == GUARD) {
+		aim = NOTHING;
+		if (!found.people.empty()) {
+			game->town->guard(selected.people, nullptr, found.people);
+		}
+		game->refresh();
+		return;
+	}
+	if (found.people.empty()) {
+		for (const std::unique_ptr<Place> &place : game->town->places) {
+			const Vector3 middle = place->node->get_position() + Vector3(0, 2, 0);
+			if (!game->camera->is_position_behind(middle) && box.has_point(game->camera->get_screen(middle))) {
+				found.places.push_back(place.get());
+			}
+		}
+	}
+	if (is_held(KEY_SHIFT)) {
+		Selection next = selected;
+		next.add(found);
+		select(next);
+	} else if (is_held(KEY_CTRL)) {
+		Selection next = selected;
+		for (Person *person : found.people) {
+			add_or_remove(next.people, person, true);
+		}
+		select(next);
+	} else {
+		select(found);
+	}
+}
+
+void Session::order(const Vector2 &point) {
+	selected.forget_gone();
+	if (placement || aim != NOTHING) { // a right click lets go
+		cancel();
+		return;
+	}
+	give_order(look(point), get_aim(), is_held(KEY_SHIFT));
+}
+
+/// What people do there. Empty when they only walk.
+String Session::find_task(const Goal &goal) const {
+	const String task = Town::find_task_at(goal.source, goal.place);
+	const bool forge = goal.place && goal.place->built && !goal.place->needs_builders() && !game->town->get_forge(goal.place).is_empty();
+	return task.is_empty() && forge && !game->town->orders.empty() ? String("forge") : task;
+}
+
+/// The training for what they have in their hands, or else for a weapon in the store.
+String Session::find_training(const Person *person, const Place *place) const {
+	String possible;
+	const Array order = Rules::data()["training_order"];
+	for (int i = 0; i < order.size(); i++) {
+		const Dictionary work = Rules::get_task(order[i]);
+		if (work["workplace"] != Variant(place->node->get_kind())) {
+			continue;
+		}
+		if (person->task == String(order[i]) || Dictionary(work.get("items", Dictionary())).has(person->held.kind)) {
+			return order[i];
+		}
+		if (possible.is_empty() && advice::find_task_lock(game->town, order[i]).is_empty() && Town::find_weakness(person, order[i]).is_empty()) {
+			possible = order[i];
+		}
+	}
+	return possible;
+}
+
+void Session::train(Place *place) {
+	int without = 0;
+	const std::vector<Person *> group = selected.people;
+	const Array order = Rules::data()["training_order"];
+	std::vector<String> wanted;
+	for (const Person *person : group) {
+		wanted.push_back(find_training(person, place));
+		without += wanted.back().is_empty();
+	}
+	for (int i = 0; i < order.size(); i++) {
+		std::vector<Person *> alike;
+		for (size_t k = 0; k < group.size(); k++) {
+			if (wanted[k] == String(order[i])) {
+				alike.push_back(group[k]);
+			}
+		}
+		if (!alike.empty()) {
+			game->town->set_task(alike, order[i], nullptr, place);
+		}
+	}
+	if (without > 0) {
+		game->town->tell(without == 1 ? String("One of them has no weapon to train with") : itos(without) + " of them have no weapon to train with");
+	}
+}
+
+void Session::give_order(const Goal &goal, Aim what, bool later) {
+	Town *town = game->town;
+	if (what == FLARE) {
+		send_flare(goal.ground);
+		return;
+	}
+	if (selected.people.empty()) {
+		for (Place *place : selected.places) { // new people go there
+			town->set_rally(place, goal.ground, goal.source, goal.place);
+		}
+		if (!selected.places.empty()) {
+			game->refresh();
+		}
+		return;
+	}
+	const std::vector<Person *> &people = selected.people;
+	if (what == PATROL) {
+		town->patrol(people, goal.ground);
+		show_goal({ goal.ground });
+	} else if (what == GUARD) {
+		const bool other = goal.person && !contains(people, goal.person);
+		if (!other && !goal.place) {
+			town->tell("Click a building or someone to guard");
+			return;
+		}
+		if (other) {
+			town->guard(people, nullptr, { goal.person });
+			show_goal({ goal.person->node->get_position() });
+		} else {
+			town->guard(people, goal.place);
+			show_goal(goal);
+		}
+	} else if (what == REPAIR && !(goal.place && goal.place->needs_builders())) {
+		town->tell("There is nothing to build there");
+	} else {
+		const String task = find_task(goal);
+		if (later) {
+			town->add_step(people, goal.ground, goal.source, task.is_empty() ? nullptr : goal.place);
+		} else if (task.begins_with("train_")) {
+			train(goal.place);
+		} else if (!task.is_empty()) {
+			town->send(people, goal.source, goal.place);
+		} else {
+			town->gather(people, goal.ground);
+		}
+		show_goal(goal);
+	}
+	game->refresh();
+}
+
+void Session::send_flare(const Vector3 &where) {
+	flare = where;
+	flare_time = now();
+	std::vector<Person *> guards;
+	for (const std::unique_ptr<Person> &person : game->town->people) {
+		if (person->task == "patrol") {
+			guards.push_back(person.get());
+		}
+	}
+	game->town->gather(guards, where);
+	game->town->tell(guards.empty() ? String("A flare! Nobody is on patrol to answer it") : guards.size() == 1 ? String("A flare! One guard runs there") : "A flare! " + itos(guards.size()) + " guards run there");
+	game->refresh();
+}
+
+void Session::begin_placing(const String &kind) {
+	aim = NOTHING;
+	placement = std::make_unique<Placement>(game->town, kind);
+	placement->move(game->camera->get_ground(game->get_mouse()));
+	game->refresh();
+}
+
+void Session::place_building(bool again) {
+	Town *town = game->town;
+	const String kind = placement->get_kind();
+	if (!placement->is_free()) {
+		town->tell("Something is in the way there");
+		return;
+	}
+	town->build(kind, placement->get_place(), placement->get_turn(), selected.people);
+	const Dictionary building = Rules::get_building(kind);
+	if (!again || building.has("once") || !town->find_missing(building["cost"]).is_empty()) {
+		placement.reset();
+	}
+	game->refresh();
+}
+
+// The keys
+
+bool Session::press(const Ref<InputEventKey> &event) {
+	const Key key = event->get_physical_keycode() != KEY_NONE ? event->get_physical_keycode() : event->get_keycode();
+	const bool shift = event->is_shift_pressed(), ctrl = event->is_ctrl_pressed(), alt = event->is_alt_pressed();
+	selected.forget_gone();
+	if (key >= KEY_0 && key <= KEY_9) {
+		use_group(key - KEY_0, ctrl, shift);
+		return true;
+	}
+	if (key >= KEY_F5 && key <= KEY_F8) {
+		const int number = key - KEY_F5;
+		if (ctrl) {
+			camera_places[number] = game->camera->get_place();
+			has_camera_place[number] = true;
+			game->town->tell("Camera place " + itos(number + 1) + " is set");
+		} else if (has_camera_place[number]) {
+			game->camera->go_to(camera_places[number]);
+		}
+		return true;
+	}
+	const Key recruits[] = { KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M, KEY_COMMA };
+	for (int i = 0; i < 8; i++) {
+		if (key == recruits[i] && !ctrl) {
+			recruit(i, shift);
+			return true;
+		}
+	}
+	switch (key) {
+		case KEY_H: stop(); break;
+		case KEY_Y: back_to_work(); break;
+		case KEY_U: unload(); break;
+		case KEY_DELETE: demolish(); break;
+		case KEY_PERIOD: select_idle(shift); break;
+		case KEY_SLASH: select_idle(shift, true); break;
+		case KEY_F: followed = selected.people.empty() || followed ? nullptr : selected.people[0]; break;
+		case KEY_R: game->camera->turn_back(); break;
+		case KEY_K: set_aim(FLARE); break;
+		case KEY_BRACKETLEFT:
+		case KEY_BRACKETRIGHT:
+			if (placement) {
+				placement->turn(key == KEY_BRACKETLEFT ? Math::PI / 8 : -Math::PI / 8);
+			}
+			break;
+		case KEY_F10:
+			menu_open = !menu_open;
+			game->refresh();
+			break;
+		case KEY_PAUSE: game->set_paused(!game->is_paused()); break;
+		case KEY_SPACE:
+			if (shift) {
+				game->set_paused(!game->is_paused());
+			} else if (!selected.is_empty()) {
+				show_selection();
+			}
+			break;
+		case KEY_G:
+			if (!alt) {
+				return false;
+			}
+			hidden = !hidden;
+			game->refresh();
+			break;
+		default: return false;
+	}
+	return true;
+}
+
+void Session::cancel() {
+	if (placement || aim != NOTHING) {
+		placement.reset();
+		aim = NOTHING;
+	} else if (hidden) {
+		hidden = false;
+	} else if (menu_open) {
+		menu_open = false;
+	} else if (!selected.is_empty()) {
+		select(Selection());
+	} else {
+		menu_open = true;
+	}
+	game->refresh();
+}
+
+void Session::stop() {
+	if (!selected.people.empty()) {
+		game->town->set_task(selected.people, "idle");
+		game->refresh();
+	}
+}
+
+void Session::back_to_work() {
+	if (!selected.people.empty()) {
+		game->town->back_to_work(selected.people);
+		game->refresh();
+	}
+}
+
+/// Those inside come out, and stop what they did there.
+void Session::unload() {
+	Selection out;
+	for (const Place *place : selected.places) {
+		for (Person *person : game->town->get_inside(place)) {
+			if (person->school_days <= 0) {
+				out.people.push_back(person);
+			}
+		}
+	}
+	if (!out.people.empty()) {
+		game->town->set_task(out.people, "idle");
+		select(out);
+	}
+}
+
+void Session::demolish() {
+	if (selected.places.empty()) {
+		return;
+	}
+	const std::vector<Place *> places = selected.places;
+	const auto destroy = [this, places] {
+		for (Place *place : places) {
+			game->town->remove(place);
+		}
+		select(Selection());
+	};
+	if (std::all_of(places.begin(), places.end(), [](const Place *place) { return !place->built; })) {
+		destroy(); // the cost of a site comes back
+		return;
+	}
+	const String what = places.size() > 1 ? itos(places.size()) + " buildings" : "the " + String(Rules::get_building(places[0]->node->get_kind())["name"]).to_lower();
+	game->open(make_question_screen("Destroy " + what + "?", "It is gone for good, and what it cost does not come back.", "Destroy", destroy));
+}
+
+void Session::recruit(int number, bool many) {
+	const std::vector<Dictionary> kinds = get_recruits();
+	if (number >= (int)kinds.size()) {
+		return;
+	}
+	Town *town = game->town;
+	const int count = many ? 5 : 1;
+	String missing = find_recruit_lock(kinds[number]);
+	if (missing.is_empty()) {
+		missing = town->find_missing(Town::get_recruit_cost(kinds[number], count));
+	}
+	if (!missing.is_empty()) {
+		town->tell(missing);
+		return;
+	}
+	// The one with the least to do takes them.
+	const auto get_queue = [town](const Place *place) { return std::count_if(town->recruits.begin(), town->recruits.end(), [place](const std::unique_ptr<Recruit> &one) { return one->at == place; }); };
+	Place *least = *std::min_element(selected.places.begin(), selected.places.end(), [&](const Place *a, const Place *b) { return get_queue(a) < get_queue(b); });
+	town->start_recruit(kinds[number], least, count);
+	game->refresh();
+}
+
+void Session::leave() {
+	const bool story = game->town == game->story;
+	game->open(make_question_screen(story ? "Leave the town?" : "Leave the battle?", story ? "Your story is saved. You come back to this same moment." : "This battle ends when you leave.",
+			story ? "Save and leave" : "Leave", [this] { game->leave_town(); }));
+}
+
+// Every frame
+
+/// A number that is another one when the panels have something else to show.
+int64_t Session::get_state() const {
+	const Town *town = game->town;
+	Array state = Array::make(town->stock.hash(), town->items.hash(), town->count_people(), town->get_room(), (int)town->orders.size(), (int)town->recruits.size(), town->get_idle().size(), town->general_level);
+	for (const Person *person : selected.people) {
+		if (selected.people.size() == 1) {
+			state.append_array(Array::make(person->held.kind, person->held.level, person->level, person->load, person->stats[0] + person->stats[1] + person->stats[2] + person->stats[3]));
+		}
+		state.append_array(Array::make(person->title, person->task, person->ready, person->school_days > 0, person->gone));
+	}
+	for (const Place *place : selected.places) {
+		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->gone, (int)town->get_inside(place).size(), place->has_rally));
+	}
+	if (selected.source) {
+		state.append(selected.source->amount > 0);
+	}
+	return state.hash();
+}
+
+void Session::process(double delta) {
+	if ((state_age += delta) > 0.25) {
+		state_age = 0;
+		if (const int64_t state = get_state(); state != shown_state) {
+			shown_state = state;
+			game->refresh_later();
+		}
+	}
+	if (followed) {
+		if (followed->gone) {
+			followed = nullptr;
+		} else {
+			game->camera->go_to(followed->node->get_position());
+		}
+	}
+	const bool over_town = !game->is_mouse_on_panel();
+	if (placement && !turning && over_town) {
+		placement->move(game->camera->get_ground(game->get_mouse()));
+	}
+	if ((hover_age += delta) > 0.08) {
+		hover_age = 0;
+		hover = over_town && !dragging && !placement ? look(game->get_mouse()) : Goal();
+		set_cursor(over_town ? find_cursor() : String("arrow"));
+	}
+}
+
+/// What a click would do now.
+String Session::find_cursor() const {
+	if (dragging || placement) {
+		return "arrow";
+	}
+	const Aim what = get_aim();
+	if (what == FLARE) {
+		return "flare";
+	}
+	if (selected.people.empty()) {
+		return selected.places.empty() ? "arrow" : "rally";
+	}
+	if (what != NOTHING) {
+		return what == PATROL ? "patrol" : what == GUARD ? "guard" : "repair";
+	}
+	const String task = find_task(hover);
+	if (task == "build") {
+		return hover.place->built ? "repair" : "build";
+	}
+	if (task == "mine") {
+		return hover.source->kind == "iron_deposit" ? "iron" : "stone";
+	}
+	return task.is_empty() ? "arrow" : task == "wood" ? "wood" : task == "farm" ? "farm" : task == "hunt" ? "fruit" : "enter";
+}
+
+void Session::set_cursor(const String &name) {
+	if (cursor != name) {
+		cursor = name;
+		game->set_cursor(name);
+	}
+}
+
+// What is drawn over the town
+
+void Session::show_goal(const Goal &where) {
+	goal = where.source ? where.source->node->get_position() : where.place ? where.place->node->get_position() : where.ground;
+	goal_radius = where.source ? 3 : where.place ? 8 : 2;
+	goal_time = now();
+}
+
+/// A ring that closes around the place where people were sent.
+void Session::draw_goal(Control *canvas) const {
+	const float age = (now() - goal_time) / 700.0;
+	if (goal_radius > 0 && age < 1 && !game->camera->is_position_behind(goal)) {
+		canvas->draw_polyline(get_circle(game->camera, goal, goal_radius * (1.6 - 0.6 * age)), Color(ui::GOOD, 1 - age * age), 3, true);
+	}
+}
+
+void Session::draw_rally(Control *canvas, const Place *place) const {
+	const Vector3 from = place->node->get_position();
+	const TownCamera *camera = game->camera;
+	if (!place->has_rally || camera->is_position_behind(place->rally) || camera->is_position_behind(from)) {
+		return;
+	}
+	const Vector2 foot = camera->get_screen(place->rally);
+	canvas->draw_dashed_line(camera->get_screen(from), foot, Color(PLAYER, 0.9), 2, 9);
+	canvas->draw_line(foot, foot - Vector2(0, 40), Color::hex(0x1A1208FF), 5);
+	canvas->draw_line(foot - Vector2(0, 1), foot - Vector2(0, 39), Color::hex(0x9A6A35FF), 2.6);
+	const PackedVector2Array cloth = { foot + Vector2(2, -39), foot + Vector2(24, -35), foot + Vector2(19, -29), foot + Vector2(24, -22), foot + Vector2(2, -22) };
+	canvas->draw_colored_polygon(cloth, Color::hex(0x2450B8FF));
+	canvas->draw_polyline(cloth, Color(0, 0, 0, 0.7), 1.2, true);
+}
+
+void Session::draw_selection(Control *canvas) const {
+	const TownCamera *camera = game->camera;
+	for (const Person *person : selected.people) {
+		const Vector3 place = person->node->get_position();
+		if (!person->gone && !person->inside && !camera->is_position_behind(place)) {
+			draw_ring(canvas, get_circle(camera, place, 1.6, 20), PLAYER);
+		}
+	}
+	for (const Place *place : selected.places) {
+		if (!place->gone && !camera->is_position_behind(place->node->get_position())) {
+			draw_ring(canvas, get_plot(camera, place), PLAYER);
+			draw_rally(canvas, place);
+		}
+	}
+	if (selected.source && !camera->is_position_behind(selected.source->node->get_position())) {
+		draw_ring(canvas, get_circle(camera, selected.source->node->get_position(), get_ring_size(selected.source), 28), Color(1, 1, 1));
+	}
+	// What the mouse is on, faintly
+	if (hover.person && !hover.person->gone && !contains(selected.people, hover.person)) {
+		draw_ring(canvas, get_circle(camera, hover.person->node->get_position(), 1.6, 20), Color(PLAYER, 0.5));
+	} else if (hover.place && !hover.place->gone && !contains(selected.places, hover.place)) {
+		draw_ring(canvas, get_plot(camera, hover.place), Color(PLAYER, 0.5));
+	} else if (hover.source && hover.source != selected.source) {
+		draw_ring(canvas, get_circle(camera, hover.source->node->get_position(), get_ring_size(hover.source), 28), Color(1, 1, 1, 0.5));
+	}
+}
+
+/// A mark over those who are idle, have to wait or can take a new class.
+void Session::draw_people_marks(Control *canvas) const {
+	for (const std::unique_ptr<Person> &person : game->town->people) {
+		if (person->inside) {
+			continue;
+		}
+		const bool ready = person->ready, waits = person->stage == Person::WAITING;
+		const Vector3 head = person->node->get_position() + Vector3(0, 5.4, 0);
+		if ((!ready && !waits && !person->is_idle()) || game->camera->is_position_behind(head)) {
+			continue;
+		}
+		// An arrow up for a new class, else one that points at the person.
+		const float size = ready ? 9 : -9;
+		const Vector2 tip = game->camera->get_screen(head) - Vector2(0, ready ? 9 : 0);
+		const PackedVector2Array shape = { tip, tip + Vector2(-6, size), tip + Vector2(6, size) };
+		PackedVector2Array line = shape;
+		line.push_back(tip);
+		canvas->draw_colored_polygon(shape, ready ? ui::SELECTED : waits ? Color::hex(0xE8803CFF) : Color::hex(0xFFF3C4FF));
+		canvas->draw_polyline(line, Color::hex(0x1A1208FF), 1.5, true);
+	}
+}
+
+/// How far building sites are, and how many people are inside.
+void Session::draw_building_marks(Control *canvas) const {
+	HashMap<const Place *, int> inside;
+	for (const std::unique_ptr<Person> &person : game->town->people) {
+		if (person->inside) {
+			inside[person->place]++;
+		}
+	}
+	for (const std::unique_ptr<Place> &place : game->town->places) {
+		const Vector3 above = place->node->get_position() + Vector3(0, place->built ? 9 : 5, 0);
+		if (game->camera->is_position_behind(above)) {
+			continue;
+		}
+		const Vector2 point = game->camera->get_screen(above);
+		if (place->needs_builders()) {
+			const Rect2 bar = Rect2(point - Vector2(26, 3), Vector2(52, 6));
+			canvas->draw_rect(bar.grow(1), Color(0, 0, 0));
+			canvas->draw_rect(Rect2(bar.position, Vector2(bar.size.x * place->get_progress(), bar.size.y)), ui::METER);
+		}
+		if (inside.has(place.get())) {
+			const String count = itos(inside[place.get()]);
+			const float width = 21 + ui::width_of(count, 14);
+			const Rect2 sign = Rect2(point + Vector2(-width / 2, 8), Vector2(width, 18));
+			canvas->draw_rect(sign, Color(0, 0, 0, 0.6));
+			canvas->draw_texture_rect(ui::icon("people"), Rect2(sign.position + Vector2(1, 1), Vector2(16, 16)), false);
+			canvas->draw_string(ui::font(ui::BOLD), sign.position + Vector2(18, 14), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ui::TITLE);
+		}
+	}
+}
+
+void Session::draw_marks(Control *canvas) {
+	draw_selection(canvas);
+	draw_building_marks(canvas);
+	draw_people_marks(canvas);
+	draw_goal(canvas);
+	if (const float age = (now() - flare_time) / 1000.0; flare_time > 0 && now() - flare_time < FLARE_TIME && !game->camera->is_position_behind(flare)) {
+		canvas->draw_polyline(get_circle(game->camera, flare, 2 + Math::fmod(age * 6, 8.0f)), Color(1, 0.35, 0.2, 1 - Math::fmod(age * 6, 8.0f) / 8), 4, true);
+	}
+	if (dragging) { // a white line on a black one, as in 0 A.D.
+		const Rect2 box = get_box();
+		canvas->draw_rect(Rect2(box.position + Vector2(1, 1), box.size), Color(0, 0, 0), false, 1);
+		canvas->draw_rect(box, Color(1, 1, 1), false, 1);
+	}
+	if (map_marks) {
+		map_marks->queue_redraw();
+	}
+}
+
+namespace godot {
+
+Screen *make_session_screen() {
+	return new Session;
+}
+
+} // namespace godot

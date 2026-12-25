@@ -2,6 +2,8 @@
 
 #include "screens/ui_kit.h"
 
+#include <godot_cpp/classes/input_event_key.hpp>
+
 #include <functional>
 #include <vector>
 
@@ -9,7 +11,6 @@ namespace godot {
 
 class Game;
 struct Person;
-struct Place;
 
 /// One screen of the game. It draws itself in build(), which runs again after every change.
 class Screen {
@@ -17,20 +18,27 @@ public:
 	virtual ~Screen() {}
 
 	virtual void build() = 0;
-	/// Whether the town goes on behind this screen.
+	/// Whether the town goes on while this screen is open.
 	virtual bool is_town_running() const { return true; }
+	/// Whether the screen below is still seen around it.
+	virtual bool is_dialog() const { return false; }
 	/// Draws marks over the town, every frame.
 	virtual void draw_marks(Control *canvas) {}
-	/// A touch on the town. The default opens the person or building that was touched.
-	virtual void tap(const Vector2 &point);
-	/// Whether one finger does something here. Otherwise it moves the map.
-	virtual bool uses_drag() const { return false; }
+	/// Runs every frame while the screen is open, with the seconds since the last one.
+	virtual void process(double delta) {}
+	virtual void closing() {}
+
+	// The mouse on the town: a click of the left button, or a move while it is held down.
+	virtual void tap(const Vector2 &point) {}
 	virtual void drag(const Vector2 &point) {}
 	virtual void drop(const Vector2 &point) {}
 	virtual void cancel_drag() {}
-	virtual void closing() {}
-	/// Runs every frame while the screen is open.
-	virtual void process() {}
+	/// A click of the right button on the town.
+	virtual void order(const Vector2 &point) {}
+	/// A key was pressed. Returns whether it meant something.
+	virtual bool press(const Ref<InputEventKey> &key) { return false; }
+	/// Escape, or Android's back gesture.
+	virtual void cancel();
 
 	Game *game = nullptr;
 
@@ -39,57 +47,48 @@ public:
 	void forget_live() { live.clear(); }
 
 protected:
-	void top_bar();
-	/// A panel over the lower part of the town, with a close button. Returns where to put things.
-	Control *bottom_panel(float height);
-	/// A panel over the whole window, with a title and a close button.
+	/// A panel in the middle of the window, with a close button. Positions are those of the
+	/// design, 844 by 390, where the panel ends at 384. Returns where to put things.
+	Control *low_panel(float height, bool closable = true);
+	/// A bigger one, with a title.
 	Control *full_panel(const String &title);
-	/// Marks over people: idle ones, those who can advance, and those who wait for something.
-	void people_marks(Control *canvas) const;
-	/// How far the builders are, over every site, and how many people are inside a building.
-	void building_marks(Control *canvas) const;
-	/// A button above a panel that selects those who are in a building.
-	void select_inside(const Place *place, float y);
 	/// A text that is asked for again and again.
 	void keep(Label *label, const std::function<String()> &text);
 	/// A drawing that is made again and again.
 	void keep(Control *drawing);
-	/// The cost of something. What there is too little of is red.
-	void costs(Control *parent, const Dictionary &cost, Vector2 position, float step, float size = 30, int font_size = 17) const;
 
 private:
+	/// Clicks beside a dialog close nothing and reach nothing.
+	void block();
+
 	std::vector<std::function<void()>> live;
 };
 
-// The town
-Screen *make_map_screen();
-Screen *make_build_screen();
-Screen *make_place_screen(const String &kind);
-/// Gives a task to these people, or to those who are idle when there are none.
-Screen *make_task_screen(const std::vector<Person *> &people = {}, const String &task = "wood");
-Screen *make_gather_screen(const std::vector<Person *> &people);
+/// A screen in front of the town.
+class Dialog : public Screen {
+public:
+	bool is_dialog() const override { return true; }
+};
+
+/// The town, with everything the player can do there.
+Screen *make_session_screen();
+
+// Dialogs about the town
 Screen *make_food_screen();
 Screen *make_morale_screen();
-Screen *make_technology_screen();
-
-// People and buildings
-Screen *make_person_screen(Person *person);
+Screen *make_technology_screen(const String &field = "military");
 Screen *make_class_screen(Person *person);
 Screen *make_school_days_screen(Person *person = nullptr);
-/// Barracks have a screen of their own, unless the levels are asked for.
-Screen *make_place_info_screen(Place *place, bool levels = false);
-Screen *make_recruit_screen(Place *place);
-
-// Items
-Screen *make_forge_screen(Place *place);
 Screen *make_items_screen(Person *person);
+/// The mouse and the keys.
+Screen *make_controls_screen();
+Screen *make_question_screen(const String &title, const String &text, const String &yes, const ui::Action &action);
 
 // Menus
 Screen *make_home_screen();
 Screen *make_adventure_screen();
 Screen *make_battle_screen();
 Screen *make_friends_screen();
-Screen *make_pause_screen();
 Screen *make_settings_screen();
 Screen *make_lost_screen(bool story);
 

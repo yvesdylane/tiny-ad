@@ -20,7 +20,13 @@ struct Place {
 	Building *node = nullptr;
 	bool built = true; // false while it is a building site
 	double work_left = 0, work = 0; // seconds of one builder, for building or upgrading
-	bool gone = false; // the site was cancelled. Kept, because a screen may still show it.
+	bool gone = false; // taken away. Kept, because a screen may still show it.
+
+	// Where new people go, and what they work at there.
+	bool has_rally = false;
+	Vector3 rally;
+	Source *rally_source = nullptr;
+	Place *rally_place = nullptr;
 
 	bool needs_builders() const { return work_left > 0 && !gone; }
 	float get_progress() const { return work > 0 ? 1 - work_left / work : 1; }
@@ -45,11 +51,14 @@ struct Order {
 	float get_progress() const { return 1 - work_left / work; }
 };
 
-/// Someone being recruited.
+/// People being recruited together. Each building works on its first ones.
 struct Recruit {
 	Dictionary kind;
-	double seconds_left = 0;
+	int count = 1;
+	double seconds_left = 0, seconds = 0;
 	Place *at = nullptr;
+
+	float get_progress() const { return 1 - seconds_left / seconds; }
 };
 
 /// Something the player should know, shown for a moment.
@@ -88,7 +97,7 @@ public:
 	std::vector<std::unique_ptr<Person>> people, dead;
 	std::vector<std::unique_ptr<Place>> places, cancelled;
 	std::vector<std::unique_ptr<Source>> sources;
-	std::unique_ptr<Recruit> recruit;
+	std::vector<std::unique_ptr<Recruit>> recruits;
 	std::vector<Notice> notices;
 	/// Shows a notice. One with a key comes again only after 8 days.
 	void tell(const String &text, const String &key = "");
@@ -168,15 +177,26 @@ public:
 	String describe(const Person *person) const;
 	std::vector<Person *> get_inside(const Place *place) const;
 	int get_most_workers(const Place *place) const;
+	/// How much someone can carry.
+	int get_load(const Person *person) const;
 	/// Someone goes there and stays a while, then goes on with their task.
 	void gather(Person *person, const Vector3 &goal);
+	/// They go there and stand close together. Workers go back to their task after a while.
+	void gather(const std::vector<Person *> &group, const Vector3 &goal);
+	/// Something to do after what they do now.
+	void add_step(const std::vector<Person *> &group, const Vector3 &goal, Source *source, Place *place);
+	/// Those who were called away or stopped take up their work again.
+	void back_to_work(const std::vector<Person *> &group);
 	void start_upgrade(Place *place);
 	/// Stops an upgrade, or takes away a building site. The cost comes back.
 	void stop_work(Place *place);
-	void start_recruit(const Dictionary &kind, Place *at);
-	void stop_recruit();
+	/// Takes a building away. Only the cost of what was not finished comes back.
+	void remove(Place *place);
+	void start_recruit(const Dictionary &kind, Place *at, int count = 1);
+	void stop_recruit(const Recruit *recruit);
+	void set_rally(Place *place, const Vector3 &goal, Source *source, Place *work);
 	static Dictionary get_upgrade_cost(const Place *place);
-	static Dictionary get_recruit_cost(const Dictionary &kind);
+	static Dictionary get_recruit_cost(const Dictionary &kind, int count = 1);
 
 	/// Whether a building of this kind can stand here.
 	bool is_free(const String &kind, const Vector3 &position, float turn) const;
@@ -209,6 +229,9 @@ private:
 	void assign(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
 	void start_work(const std::vector<Person *> &group);
 	bool go_back(Person *person);
+	bool take_step(Person *person);
+	void come_in(const Recruit *recruit);
+	void advance_recruits(double delta);
 	void go_on_after(Person *person, Place *place);
 	void set_inside(Person *person, bool inside);
 	bool works_indoors(const Person *person) const;
@@ -226,7 +249,6 @@ private:
 	String find_work_animation(const Person *person) const;
 	void move(Person *person, double delta);
 	double get_rate(const Person *person, const String &task) const;
-	int get_load(const Person *person) const;
 	Dictionary find_collecting(const Person *person) const;
 	Source *find_source(const Person *person, const Array &kinds, bool with_amount) const;
 	Place *find_store(const Vector3 &from, const String &resource) const;

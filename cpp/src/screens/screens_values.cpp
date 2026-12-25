@@ -6,10 +6,8 @@ using namespace godot;
 namespace {
 
 // How much food everyone gets.
-class FoodScreen : public Screen {
+class FoodScreen : public Dialog {
 public:
-	bool is_town_running() const override { return false; }
-
 	void build() override {
 		Town *town = game->town;
 		Control *panel = full_panel("Food ration");
@@ -102,10 +100,8 @@ private:
 };
 
 // How people feel, and why.
-class MoraleScreen : public Screen {
+class MoraleScreen : public Dialog {
 public:
-	bool is_town_running() const override { return false; }
-
 	void build() override {
 		Town *town = game->town;
 		Control *panel = full_panel("Town morale");
@@ -131,8 +127,7 @@ public:
 		row(panel, 2, "spear", "Battles", battles > 0 ? "Won battles make people proud" : "None yet", battles, true);
 		row(panel, 3, "skull", "Losses", losses < 0 ? "People miss the dead" : "Nobody has died", losses, true);
 		row(panel, 4, "scales", "Administrator", leader > 0 ? "Keeps the town in order" : "None yet", leader, true);
-		row(panel, 5, "temple", "Religion", temple ? faith > 0 ? "Priests in the temple raise it" : "Nobody prays in the temple" : "No temple yet. Build one to raise morale", faith, true,
-				temple ? ui::Action() : [this] { game->open(make_build_screen()); });
+		row(panel, 5, "temple", "Religion", temple ? faith > 0 ? "Priests in the temple raise it" : "Nobody prays in the temple" : "No temple yet. Build one to raise morale", faith, true);
 	}
 
 private:
@@ -153,9 +148,10 @@ private:
 };
 
 // What the town knows, field by field.
-class TechnologyScreen : public Screen {
+class TechnologyScreen : public Dialog {
 public:
-	bool is_town_running() const override { return false; }
+	explicit TechnologyScreen(const String &field) :
+			chosen(field) {}
 
 	void build() override {
 		Town *town = game->town;
@@ -199,7 +195,7 @@ public:
 	}
 
 private:
-	String chosen = "military";
+	String chosen;
 };
 
 } // namespace
@@ -212,8 +208,8 @@ Screen *make_food_screen() {
 Screen *make_morale_screen() {
 	return new MoraleScreen;
 }
-Screen *make_technology_screen() {
-	return new TechnologyScreen;
+Screen *make_technology_screen(const String &field) {
+	return new TechnologyScreen(field);
 }
 
 } // namespace godot

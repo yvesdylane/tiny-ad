@@ -1,5 +1,6 @@
 #include "game/game.h"
 #include "rules/rules.h"
+#include "screens/hud.h"
 
 #include <godot_cpp/classes/audio_server.hpp>
 #include <godot_cpp/classes/config_file.hpp>
@@ -92,7 +93,10 @@ void Game::show_town(Town *value) {
 		remove_child(town);
 	}
 	town = value;
-	selected.clear();
+	set_paused(false);
+	set_speed(1);
+	set_cursor("arrow");
+	runs = true;
 	if (camera) {
 		camera->queue_free();
 		camera = nullptr;
@@ -120,7 +124,7 @@ void Game::play_story(const String &new_start) {
 	}
 	show_town(story);
 	save_story();
-	open(make_map_screen());
+	open(make_session_screen());
 }
 
 Dictionary Game::get_story() const {
@@ -162,7 +166,7 @@ void Game::play_battle(const String &start_name) {
 	Town *battle = memnew(Town);
 	battle->begin(start_name);
 	show_town(battle);
-	open(make_map_screen());
+	open(make_session_screen());
 }
 
 void Game::leave_town() {
@@ -177,15 +181,42 @@ void Game::leave_town() {
 	show_town(nullptr);
 }
 
-/// What the town has to tell, below the top bar.
+/// What the town has to tell, at the left as messages are in 0 A.D.
 void Game::draw_notices(Control *canvas) const {
-	float y = 98;
-	for (const Notice &notice : town->notices) {
-		const float seen = MIN(notice.seconds_left, 1.0), width = ui::width_of(notice.text, 17), middle = get_window_size().x / 2;
-		canvas->draw_rect(Rect2(middle - width / 2 - 12, y - 17, width + 24, 24), Color(0, 0, 0, 0.55 * seen));
-		canvas->draw_string(ui::font(ui::BOLD), Vector2(middle - width / 2, y), notice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(ui::TITLE, seen));
-		y += 27;
+	const int SIZE = 17;
+	const size_t MOST = 4;
+	float y = 131;
+	for (size_t i = town->notices.size() > MOST ? town->notices.size() - MOST : 0; i < town->notices.size(); i++) {
+		const Notice &notice = town->notices[i];
+		const float seen = MIN(notice.seconds_left, 1.0);
+		canvas->draw_string_outline(ui::font(ui::BOLD), Vector2(8, y), notice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 5, Color(0, 0, 0, seen));
+		canvas->draw_string(ui::font(ui::BOLD), Vector2(8, y), notice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(1, 1, 1, seen));
+		y += 21;
 	}
+}
+
+bool Game::is_mouse_on_panel() const {
+	return get_viewport()->gui_get_hovered_control() != nullptr;
+}
+
+void Game::set_cursor(const String &name) {
+	const Vector2 tip = name == "rally" ? Vector2(5, 31) : Vector2(1, 1);
+	Input::get_singleton()->set_custom_mouse_cursor(ui::load_texture("res://assets/ui/cursors/" + name + ".png"), Input::CURSOR_ARROW, tip);
+}
+
+void Game::set_paused(bool value) {
+	paused = value;
+	refresh();
+}
+
+void Game::set_speed(float value) {
+	speed = value;
+	Engine::get_singleton()->set_time_scale(value);
+}
+
+void Game::quit() {
+	save_story();
+	get_tree()->quit();
 }
 
 void Game::change_settings(const Settings &value) {
@@ -196,6 +227,9 @@ void Game::change_settings(const Settings &value) {
 	file->set_value("sound", "music", settings.music);
 	file->set_value("sound", "sounds", settings.sounds);
 	file->set_value("picture", "quality", settings.quality);
+	file->set_value("picture", "size", settings.size);
+	file->set_value("picture", "full_screen", settings.full_screen);
+	file->set_value("mouse", "edges", settings.edges);
 	file->save(SETTINGS_FILE);
 }
 
@@ -205,23 +239,122 @@ void Game::apply_settings() {
 	Viewport *window = get_viewport();
 	window->set_scaling_3d_scale(settings.quality == 0 ? 0.7 : 1.0);
 	window->set_msaa_3d(settings.quality == 0 ? Viewport::MSAA_DISABLED : settings.quality == 1 ? Viewport::MSAA_2X : Viewport::MSAA_4X);
+	DisplayServer *display = DisplayServer::get_singleton();
+	const bool full = display->window_get_mode() == DisplayServer::WINDOW_MODE_FULLSCREEN;
+	if (full != settings.full_screen) {
+		display->window_set_mode(settings.full_screen ? DisplayServer::WINDOW_MODE_FULLSCREEN : DisplayServer::WINDOW_MODE_MAXIMIZED);
+	}
 	RenderingServer::get_singleton()->directional_shadow_atlas_set_size(settings.quality == 0 ? 1024 : settings.quality == 1 ? 2048 : 4096, true);
 }
 
+/// The panels in a town are as big as in 0 A.D. or a bit bigger, but always fit. Menus fill the window.
+void Game::apply_size() {
+	Window *window = get_window();
+	const Vector2 size = window->get_size();
+	const float least = MIN(size.x / 1024, size.y / 600);
+	const float wanted = town ? MIN(MAX(1.0f, size.y / 1080) * settings.size / 100, least) : MIN(size.x / 1180, size.y / 560);
+	if (Math::abs(window->get_content_scale_factor() - wanted) > 0.001) {
+		window->set_content_scale_factor(wanted);
+	}
+}
+
+void Game::handle_key(const Ref<InputEventKey> &key) {
+	if (!key->is_pressed() || key->is_echo()) {
+		return;
+	}
+	const Key code = key->get_keycode();
+	if (code == KEY_F11 || (code == KEY_ENTER && key->is_alt_pressed())) {
+		Settings changed = settings;
+		changed.full_screen = !changed.full_screen;
+		change_settings(changed);
+	} else if (code == KEY_ESCAPE) {
+		screens.back()->cancel();
+	} else {
+		screens.back()->press(key);
+	}
+}
+
 void Game::_unhandled_input(const Ref<InputEvent> &event) {
-	if (!camera || screens.empty() || !screens.back()->is_town_running()) {
+	if (screens.empty()) {
+		return;
+	}
+	if (const Ref<InputEventKey> key = event; key.is_valid()) {
+		handle_key(key);
 		return;
 	}
 	Screen *screen = screens.back().get();
+	if (!camera || screen->is_dialog() || !screen->is_town_running()) {
+		return;
+	}
 	const Ref<InputEventMouse> mouse = event;
+	const Ref<InputEventMouseButton> button = event;
 	const Vector2 point = mouse.is_valid() ? mouse->get_position() : Vector2();
-	camera->holding = screen->uses_drag();
+	if (button.is_valid() && button->is_pressed() && button->get_button_index() == MOUSE_BUTTON_RIGHT) {
+		screen->order(point);
+		return;
+	}
 	switch (camera->handle(event)) {
 		case TownCamera::TAP: screen->tap(point); break;
 		case TownCamera::DRAG: screen->drag(point); break;
 		case TownCamera::DROP: screen->drop(point); break;
 		case TownCamera::CANCEL: screen->cancel_drag(); break;
 		case TownCamera::NOTHING: break;
+	}
+}
+
+/// The mouse and the keys that are held down. Their speed does not depend on that of the game.
+void Game::move_camera(double delta) {
+	Screen *screen = screens.back().get();
+	if (!screen->is_dialog() && screen->is_town_running()) {
+		camera->steer(delta, get_mouse(), settings.edges && mouse_inside && !camera->is_dragging());
+		if (camera->is_dragging()) { // also while the mouse is over a panel, which keeps its moves
+			if (Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) {
+				screen->drag(get_mouse());
+			} else {
+				camera->let_go();
+				screen->drop(get_mouse());
+			}
+		}
+	}
+	camera->glide(delta);
+}
+
+void Game::pass_time(double delta) {
+	const bool now = screens.back()->is_town_running() && !paused;
+	if (runs != now) {
+		runs = now;
+		town->set_process_mode(runs ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED); // people stand still
+	}
+	if (!runs) {
+		return;
+	}
+	if (town->advance(delta)) {
+		needs_update = true;
+	}
+	if (town == story && (unsaved += delta) > (double)Rules::data()["save_every_seconds"]) {
+		save_story();
+	}
+	if (town->people.empty()) {
+		const bool was_story = town == story;
+		back_to_start();
+		open(make_lost_screen(was_story));
+	}
+}
+
+/// The open screen, and those below that are still seen.
+void Game::build_screens() {
+	content->hide(); // freed only after the button that asked for this is done
+	content->queue_free();
+	content = ui::group(this, Rect2(Vector2(), get_window_size()));
+	move_child(hints, -1);
+	size_t first = screens.size() - 1;
+	while (first > 0 && screens[first]->is_dialog()) {
+		first--;
+	}
+	for (size_t i = first; i < screens.size(); i++) {
+		ui::forget_hints(); // only the one on top explains its buttons
+		screens[i]->forget_live();
+		screens[i]->build();
 	}
 }
 
@@ -235,20 +368,31 @@ void Game::_notification(int what) {
 		set_texture_filter(TEXTURE_FILTER_LINEAR_WITH_MIPMAPS);
 		overlay = ui::drawing(this, Rect2(), [this](Control *canvas) {
 			if (camera && !screens.empty()) {
-				screens.back()->draw_marks(canvas);
-				if (screens.back()->is_town_running()) {
-					draw_notices(canvas);
+				for (const std::unique_ptr<Screen> &screen : screens) {
+					screen->draw_marks(canvas);
 				}
+				draw_notices(canvas);
 			}
 		});
+		overlay->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 		content = ui::group(this, Rect2());
+		hints = ui::drawing(this, Rect2(), [this](Control *canvas) {
+			if (mouse_inside && !Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) {
+				ui::draw_hint(canvas, get_mouse(), town ? town->stock : Dictionary());
+			}
+		});
+		hints->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 		Ref<ConfigFile> file;
 		file.instantiate();
 		file->load(SETTINGS_FILE); // when there is none yet, the values stay as they are
 		settings.music = file->get_value("sound", "music", settings.music);
 		settings.sounds = file->get_value("sound", "sounds", settings.sounds);
 		settings.quality = file->get_value("picture", "quality", settings.quality);
+		settings.size = file->get_value("picture", "size", settings.size);
+		settings.full_screen = file->get_value("picture", "full_screen", settings.full_screen);
+		settings.edges = file->get_value("mouse", "edges", settings.edges);
 		apply_settings();
+		set_cursor("arrow");
 		get_tree()->set_quit_on_go_back(false);
 		get_viewport()->connect("size_changed", callable_mp(this, &Game::refresh));
 		if (FileAccess::file_exists(STORY_FILE)) {
@@ -268,50 +412,39 @@ void Game::_notification(int what) {
 		if (town) {
 			town->draw_portraits();
 		}
-		if (town && !screens.empty() && screens.back()->is_town_running()) {
-			if (town->advance(delta)) {
-				needs_update = true;
-			}
-			camera->glide(delta);
-			if (town == story && (unsaved += delta) > (double)Rules::data()["save_every_seconds"]) {
-				save_story();
-			}
-			if (town->people.empty()) {
-				const bool was_story = town == story;
-				back_to_start();
-				open(make_lost_screen(was_story));
-			}
+		const double real_delta = delta / MAX(Engine::get_singleton()->get_time_scale(), 0.01);
+		if (town) {
+			move_camera(real_delta);
+			pass_time(delta);
 		}
-		if (!screens.empty()) {
-			screens.back()->process();
-		}
+		screens.back()->process(real_delta);
 		if (needs_update && !Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) {
 			needs_refresh = true;
 		}
+		apply_size();
 		if (needs_refresh) {
 			needs_refresh = needs_update = false;
-			content->hide(); // freed only after the button that asked for this is done
-			content->queue_free();
-			content = ui::group(this, Rect2(Vector2(), get_window_size()));
-			screens.back()->forget_live();
-			screens.back()->build();
-		} else if ((texts_age += delta) > 0.2) {
+			build_screens();
+		} else if ((texts_age += real_delta) > 0.2) {
 			texts_age = 0;
-			screens.back()->update_live();
+			for (const std::unique_ptr<Screen> &screen : screens) {
+				screen->update_live();
+			}
 		}
 		overlay->queue_redraw();
+		hints->queue_redraw();
 	} else if (what == NOTIFICATION_WM_GO_BACK_REQUEST && !screens.empty()) { // Android's back gesture
 		if (screens.size() == 1) {
-			save_story();
-			get_tree()->quit();
-		} else if (town && screens.size() == 2) {
-			open(make_pause_screen());
+			quit();
 		} else {
-			back();
+			screens.back()->cancel();
 		}
+	} else if (what == NOTIFICATION_WM_MOUSE_ENTER || what == NOTIFICATION_WM_MOUSE_EXIT) {
+		mouse_inside = what == NOTIFICATION_WM_MOUSE_ENTER;
 	} else if (what == NOTIFICATION_WM_CLOSE_REQUEST || what == NOTIFICATION_APPLICATION_PAUSED) { // phones stop a game without asking
 		save_story();
 	} else if (what == NOTIFICATION_PREDELETE) {
+		Input::get_singleton()->set_custom_mouse_cursor(nullptr);
 		if (story && story != town) {
 			memdelete(story);
 		}

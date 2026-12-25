@@ -91,12 +91,8 @@ Dictionary Town::save() const {
 	saved["people"] = list;
 
 	list = Array();
-	int recruiting_at = 0;
 	for (size_t i = 0; i < places.size(); i++) {
 		const Place *place = places[i].get();
-		if (recruit && recruit->at == place) {
-			recruiting_at = i;
-		}
 		Dictionary entry;
 		entry["kind"] = place->node->get_kind();
 		entry["level"] = place->node->get_level();
@@ -105,12 +101,17 @@ Dictionary Town::save() const {
 		entry["built"] = place->built;
 		entry["work"] = place->work;
 		entry["work_left"] = place->work_left;
+		if (place->has_rally) {
+			entry["rally"] = Array::make(place->rally, get_source_name(place->rally_source), find_number(places, place->rally_place));
+		}
 		list.push_back(entry);
 	}
 	saved["places"] = list;
-	if (recruit) {
-		saved["recruit"] = Array::make(recruit->kind, recruit->seconds_left, recruiting_at);
+	list = Array();
+	for (const std::unique_ptr<Recruit> &recruit : recruits) {
+		list.push_back(Array::make(recruit->kind, recruit->seconds_left, find_number(places, recruit->at), recruit->count, recruit->seconds));
 	}
+	saved["recruits"] = list;
 
 	Dictionary nature;
 	for (const std::unique_ptr<Source> &source : sources) {
@@ -224,12 +225,31 @@ void Town::restore(const Dictionary &saved) {
 	}
 	restore_items(saved);
 
-	const Array recruiting = saved.get("recruit", Array());
-	if (recruiting.size() == 3 && (int)recruiting[2] < (int)places.size()) {
-		recruit = std::make_unique<Recruit>();
-		recruit->kind = recruiting[0];
-		recruit->seconds_left = recruiting[1];
-		recruit->at = places[(int)recruiting[2]].get();
+	list = saved.get("places", Array());
+	for (int i = 0; i < list.size() && list.size() == (int)places.size(); i++) {
+		const Array rally = Dictionary(list[i]).get("rally", Array());
+		if (rally.size() == 3) {
+			Place *place = places[i].get();
+			set_rally(place, rally[0], find_source(rally[1]), get_numbered(places, rally[2]));
+		}
+	}
+	list = saved.get("recruits", Array());
+	if (saved.has("recruit")) { // from before there was a queue
+		list.push_back(saved["recruit"]);
+	}
+	for (int i = 0; i < list.size(); i++) {
+		const Array entry = list[i];
+		Place *at = entry.size() < 3 ? nullptr : get_numbered(places, entry[2]);
+		if (!at) {
+			continue;
+		}
+		recruits.push_back(std::make_unique<Recruit>());
+		Recruit *recruit = recruits.back().get();
+		recruit->kind = entry[0];
+		recruit->seconds_left = entry[1];
+		recruit->at = at;
+		recruit->count = entry.size() > 3 ? (int)entry[3] : 1;
+		recruit->seconds = entry.size() > 4 ? (double)entry[4] : MAX(recruit->seconds_left, 1.0);
 	}
 
 	const Dictionary nature = saved.get("nature", Dictionary());

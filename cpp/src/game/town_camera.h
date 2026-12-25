@@ -3,34 +3,42 @@
 #include "town/town.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
 
 namespace godot {
 
-/// Looks down on the town. Two fingers move and zoom it, or the right mouse button and the
-/// wheel. One finger moves it too, unless a screen uses that for something else.
+/// Looks down on the town. As in 0 A.D., the arrows, W, A, S, D, the middle mouse button and
+/// the edges of the window move it, the wheel zooms, Q and E turn it. Two fingers move and zoom it too.
 class TownCamera : public Camera3D {
 	GDCLASS(TownCamera, Camera3D)
 
 public:
+	TownCamera();
+
 	enum Gesture { NOTHING, TAP, DRAG, DROP, CANCEL };
 
-	/// Follows a touch. Tells when it was a tap, or a move of one finger that began on an empty
+	/// Follows the left button or a touch. Tells when it was a tap, or a move of one finger that began on an empty
 	/// place: DRAG while it moves, then DROP, or CANCEL when a second finger comes.
 	Gesture handle(const Ref<InputEvent> &event);
-	/// When true, one finger does not move the camera, because it moves something else.
-	bool holding = false;
+	/// Whether the button is held down and the mouse has moved. Panels may keep the end of that from handle().
+	bool is_dragging() const { return pressed && moved && !two_fingers; }
+	void let_go() { pressed = false; }
 	/// Where the finger came down.
 	Vector2 get_start() const { return start; }
 
 	void set_reach(float value) { reach = value; }
 	void set_view(const Vector3 &place, float from) {
 		focus = target = place;
-		distance = from;
+		distance = target_distance = from;
 	}
-	/// Glides until this place is in the middle of the part of the screen above a panel.
-	void look_at_place(const Vector3 &place, float panel_height);
 	void go_to(const Vector3 &place) { target = place; }
+	Vector3 get_place() const { return target; }
+	/// Moves with the keys that are held down, and with the mouse at an edge of the window.
+	/// Returns true when it moved.
+	bool steer(double delta, const Vector2 &mouse, bool use_edges);
+	void turn(float angle) { target_yaw += angle; }
+	void turn_back();
 	void glide(double delta);
 
 	Vector3 get_ground(const Vector2 &point) const;
@@ -49,10 +57,12 @@ private:
 	float get_hit(const WorldModel *model, const Vector2 &point) const;
 	void move(const Vector2 &from, const Vector2 &to);
 	void zoom(float factor);
+	void turn_or_zoom(const Ref<InputEventMouseButton> &wheel, int way);
 	void update();
 
 	Vector3 focus, target; // where it looks, and where it glides to
-	float distance = 90; // from the camera to what it looks at
+	float distance = 90, target_distance = 90; // from the camera to what it looks at
+	float yaw = 0, target_yaw = 0, pitch, target_pitch; // radians
 	float reach = 90;
 	HashMap<int, Vector2> fingers;
 	bool pressed = false, moved = false;

@@ -1,5 +1,6 @@
 #include "game/game.h"
 #include "rules/rules.h"
+#include "screens/hud.h"
 
 using namespace godot;
 
@@ -9,7 +10,6 @@ namespace {
 class MenuScreen : public Screen {
 public:
 	bool is_town_running() const override { return false; }
-	void tap(const Vector2 &point) override {}
 
 protected:
 	void backdrop(const String &picture, float darkness) {
@@ -29,28 +29,42 @@ protected:
 
 const char *TOWN_VIEW = "res://assets/ui/view_town.jpg", *VILLAGE_VIEW = "res://assets/ui/view_village.jpg";
 
+// As in 0 A.D.: a column of stone at the left, and the world behind it.
 class HomeScreen : public MenuScreen {
 public:
 	void build() override {
-		backdrop(TOWN_VIEW, 0.35);
-		Control *place = game->at(Game::MIDDLE);
-		ui::panel(place, Rect2(40, 16, 224, 358));
-		ui::image(place, ui::icon("emblem"), Rect2(94, 36, 116, 116));
-		ui::text(place, "Tiny-ad", Rect2(40, 163, 224, 36), 32, ui::TITLE, ui::HEAD, ui::CENTER);
-		ui::text(place, "Choose how to play", Rect2(40, 206, 224, 16), 16, ui::MUTED, ui::BODY, ui::CENTER);
-		ui::button(place, "Settings", Rect2(60, 308, 184, 50), ui::BROWN, [this] { game->open(make_settings_screen()); });
-		mode(place, 280, "Adventure", "One long story. Grow your town, meet monsters and take other towns.", "village", [this] { game->open(make_adventure_screen()); });
-		mode(place, 550, "Single battle", "One battle, against the computer or with friends.", "town", [this] { game->open(make_battle_screen()); });
+		backdrop(TOWN_VIEW, 0.1);
+		const Vector2 size = game->get_window_size();
+		Control *column = ui::group(game->get_layer(), Rect2(60, 0, 240, size.y));
+		ui::drawing(column, Rect2(Vector2(), column->get_size()), [](Control *c) {
+			const Vector2 size = c->get_size();
+			c->draw_rect(Rect2(-14, 0, 14, size.y), Color(0, 0, 0, 0.25));
+			c->draw_rect(Rect2(size.x, 0, 14, size.y), Color(0, 0, 0, 0.25));
+			c->draw_texture_rect(ui::hud_picture("stone"), Rect2(Vector2(), size), true, Color(0.75, 0.68, 0.6));
+			c->draw_rect(Rect2(0, 0, 2, size.y), ui::GOLD);
+			c->draw_rect(Rect2(size.x - 2, 0, 2, size.y), ui::GOLD);
+		});
+		ui::image(column, ui::icon("emblem"), Rect2(68, 14, 104, 104));
+		ui::text(column, "Tiny-ad", Rect2(0, 122, 240, 36), 32, ui::TITLE, ui::HEAD, ui::CENTER);
+		const struct {
+			const char *name;
+			ui::Action action;
+		} ENTRIES[] = {
+			{ "Adventure", [this] { game->open(make_adventure_screen()); } },
+			{ "Single battle", [this] { game->open(make_battle_screen()); } },
+			{ "Controls", [this] { game->open(make_controls_screen()); } },
+			{ "Settings", [this] { game->open(make_settings_screen()); } },
+			{ "Leave the game", [this] { game->quit(); } },
+		};
+		float y = 180;
+		for (const auto &entry : ENTRIES) {
+			ui::stone_button(column, entry.name, Rect2(10, y, 220, 34), entry.action);
+			y += 40;
+		}
+		ui::paragraph(column, "Art from 0 A.D. by Wildfire Games, CC BY-SA 3.0. See the settings.", Rect2(14, size.y - 44, 214, 40), 13, ui::MUTED, ui::BODY, ui::CENTER);
 	}
 
-private:
-	static void mode(Control *place, float x, const String &name, const String &about, const String &start, const ui::Action &action) {
-		ui::panel(place, Rect2(x, 16, 254, 358));
-		ui::framed(place, get_view(start), Rect2(x + 16, 30, 222, 138));
-		ui::text(place, name, Rect2(x + 16, 179, 222, 24), 21, ui::TITLE, ui::HEAD);
-		ui::paragraph(place, about, Rect2(x + 16, 210, 226, 80));
-		ui::button(place, "Play", Rect2(x + 16, 308, 222, 50), ui::GOLDEN, action, 20);
-	}
+	void cancel() override {}
 };
 
 class AdventureScreen : public MenuScreen {
@@ -234,19 +248,77 @@ void sound_sliders(Game *game, Control *panel, const Rect2 &area) {
 	}
 }
 
-class PauseScreen : public MenuScreen {
+// Asks before something that can't be undone.
+class QuestionScreen : public Dialog {
 public:
+	QuestionScreen(const String &title, const String &text, const String &yes, const ui::Action &action) :
+			title(title), text(text), yes(yes), action(action) {}
+
 	void build() override {
-		const Vector2 size = game->get_window_size();
-		Control *place = game->at(Game::MIDDLE);
-		ui::shade(place, Rect2((Vector2(844, 390) - size) / 2, size), Color(0, 0, 0, 0.5));
-		ui::panel(place, Rect2(232, 18, 380, 354));
-		ui::text(place, "Game paused", Rect2(232, 38, 380, 26), 24, ui::TITLE, ui::HEAD, ui::CENTER);
-		ui::button(place, "Continue", Rect2(260, 85, 324, 54), ui::GOLDEN, [this] { game->back(); }, 21);
-		sound_sliders(game, place, Rect2(260, 160, 324, 92));
-		const bool story = game->town == game->story;
-		ui::button(place, story ? "Save and leave" : "Leave the battle", Rect2(260, 273, 324, 50), ui::BROWN, [this] { game->leave_town(); });
-		ui::text(place, story ? "You come back to this same moment." : "This battle ends when you leave.", Rect2(232, 332, 380, 16), 16, ui::MUTED, ui::BODY, ui::CENTER);
+		Control *place = low_panel(180, false);
+		ui::text(place, title, Rect2(54, 226, 690, 26), 22, ui::TITLE, ui::HEAD);
+		ui::paragraph(place, text, Rect2(54, 262, 720, 44), 18, ui::TEXT);
+		ui::button(place, "Cancel", Rect2(54, 322, 200, 46), ui::BROWN, [this] { game->back(); });
+		ui::button(place, yes, Rect2(590, 322, 200, 46), ui::GOLDEN, [this] {
+			const ui::Action todo = action;
+			game->back();
+			todo();
+		});
+	}
+
+private:
+	String title, text, yes;
+	ui::Action action;
+};
+
+class ControlsScreen : public Dialog {
+public:
+	bool is_town_running() const override { return false; }
+
+	void build() override {
+		Control *panel = full_panel("Controls");
+		const String wasd = ui::key_name(KEY_W) + " " + ui::key_name(KEY_A) + " " + ui::key_name(KEY_S) + " " + ui::key_name(KEY_D);
+		const auto key = [](Key value) { return ui::key_name(value); };
+		const std::vector<std::pair<String, String>> columns[] = {
+			{
+					{ "Click, or draw a box", "Select" },
+					{ "Double click", "All alike on the screen" },
+					{ "Shift, Ctrl and click", "Add, leave out" },
+					{ "Right click", "Go there, work there" },
+					{ "Double click on a place", "The same" },
+					{ "Shift and right click", "Do that afterwards" },
+					{ "Right click, with a building", "Where new people go" },
+					{ key(KEY_G) + ", " + key(KEY_P) + ", " + key(KEY_J) + " and right click", "Guard, patrol, build" },
+					{ key(KEY_H) + ", " + key(KEY_Y), "Stop, back to work" },
+					{ "Ctrl and 1 to 0", "Make a group" },
+					{ "1 to 0", "Select it, twice to see it" },
+					{ key(KEY_PERIOD) + ", " + key(KEY_SLASH), "Next idle person, soldier" },
+			},
+			{
+					{ "Arrows, " + wasd + ", edges", "Move the camera" },
+					{ "Middle button", "Pull the map along" },
+					{ "Wheel", "Closer, farther" },
+					{ key(KEY_Q) + ", " + key(KEY_E) + ", Shift and wheel", "Turn the camera" },
+					{ key(KEY_R) + ", " + key(KEY_F), "Turn it back, follow someone" },
+					{ "Ctrl and F5 to F8, F5 to F8", "Keep a place, go there" },
+					{ key(KEY_Z) + " " + key(KEY_X) + " " + key(KEY_C) + " ..., with Shift", "Recruit 1, recruit 5" },
+					{ key(KEY_U) + ", " + key(KEY_DELETE), "Let people out, destroy" },
+					{ key(KEY_BRACKETLEFT) + " and " + key(KEY_BRACKETRIGHT) + ", or drag", "Turn a new building" },
+					{ key(KEY_K), "Send up a flare" },
+					{ "Pause, Shift and space", "Pause the game" },
+					{ "Alt and " + key(KEY_G) + ", F10, F11", "Hide panels, menu, full screen" },
+			},
+		};
+		for (int i = 0; i < 2; i++) {
+			float y = 74;
+			for (const std::pair<String, String> &row : columns[i]) {
+				const float x = 54 + i * 378;
+				const int size = ui::width_of(row.first, 15) > 188 ? 13 : 15;
+				ui::text(panel, row.first, Rect2(x, y, 190, 18), size, ui::TITLE);
+				ui::text(panel, row.second, Rect2(x + 194, y, 176, 18), 15, ui::TEXT, ui::BODY);
+				y += 25;
+			}
+		}
 	}
 };
 
@@ -273,33 +345,47 @@ public:
 		ui::button(place, "Leave", Rect2(260, 280, 324, 44), ui::BROWN, [this] { game->leave_town(); });
 	}
 
+	void cancel() override { game->leave_town(); }
+
 private:
 	bool story;
 };
 
 class SettingsScreen : public MenuScreen {
 public:
+	bool is_dialog() const override { return game->town != nullptr; }
+
 	void build() override {
-		backdrop(TOWN_VIEW, 0);
+		if (!game->town) {
+			backdrop(TOWN_VIEW, 0);
+		}
 		Control *panel = full_panel("Settings");
-		ui::text(panel, "Sound", Rect2(54, 72, 200, 19), 17, ui::TITLE, ui::HEAD);
-		sound_sliders(game, panel, Rect2(54, 98, 355, 92));
-		ui::text(panel, "Picture quality", Rect2(54, 206, 250, 19), 17, ui::TITLE, ui::HEAD);
-		ui::choices(panel, { "Low", "Medium", "High" }, Rect2(54, 236, 355, 48), game->settings.quality, [this](int i) {
-			Settings settings = game->settings;
-			settings.quality = i;
-			game->change_settings(settings);
-			game->refresh();
-		});
-		static const char *NOTES[] = { "Smoother on older phones.", "Good for most phones.", "For strong phones and PC." };
-		ui::text(panel, NOTES[game->settings.quality], Rect2(54, 294, 355, 16), 16, ui::MUTED, ui::BODY);
-		ui::text(panel, "Credits", Rect2(435, 72, 200, 19), 17, ui::TITLE, ui::HEAD);
-		ui::box(panel, Rect2(435, 101, 355, 172));
+		ui::text(panel, "Sound", Rect2(54, 66, 200, 19), 17, ui::TITLE, ui::HEAD);
+		sound_sliders(game, panel, Rect2(54, 86, 355, 92));
+		const auto row = [&](float y, const String &name, const PackedStringArray &names, int chosen, const std::function<void(Settings &, int)> &change) {
+			ui::text(panel, name, Rect2(54, y + 10, 130, 18), 16);
+			ui::choices(panel, names, Rect2(176, y, 233, 38), chosen, [this, change](int i) {
+				Settings settings = game->settings;
+				change(settings, i);
+				game->change_settings(settings);
+				game->refresh();
+			});
+		};
+		const Settings &now = game->settings;
+		row(186, "Picture", { "Low", "Medium", "High" }, now.quality, [](Settings &settings, int i) { settings.quality = i; });
+		row(232, "Size of panels", { "100%", "125%", "150%" }, (now.size - 100) / 25, [](Settings &settings, int i) { settings.size = 100 + i * 25; });
+		row(278, "Full screen", { "Off", "On" }, now.full_screen, [](Settings &settings, int i) { settings.full_screen = i == 1; });
+		row(324, "Move at the edges", { "Off", "On" }, now.edges, [](Settings &settings, int i) { settings.edges = i == 1; });
+		ui::text(panel, "Credits", Rect2(435, 66, 200, 19), 17, ui::TITLE, ui::HEAD);
+		ui::box(panel, Rect2(435, 95, 355, 190));
 		ui::paragraph(panel,
-				"Panels, buttons, icons, ground, tools, weapons and people's movements come from 0 A.D. by Wildfire Games (wildfiregames.com), under the licence CC BY-SA 3.0 "
+				"Panels, buttons, icons, cursors, ground, tools, weapons and people's movements come from 0 A.D. by Wildfire Games (wildfiregames.com), under the licence CC BY-SA 3.0 "
 				"(creativecommons.org/licenses/by-sa/3.0). Some were changed.\n\nFonts: Alegreya Sans by Juan Pablo del Peral, and Cinzel by "
 				"Natanael Gama, under the SIL Open Font License.",
-				Rect2(450, 113, 326, 150), 16, ui::TEXT);
+				Rect2(450, 107, 326, 170), 16, ui::TEXT);
+		if (!game->town) {
+			ui::text(panel, "Panels change their size only in a town.", Rect2(435, 338, 355, 18), 15, ui::MUTED, ui::BODY);
+		}
 	}
 };
 
@@ -319,8 +405,11 @@ Screen *make_battle_screen() {
 Screen *make_friends_screen() {
 	return new FriendsScreen;
 }
-Screen *make_pause_screen() {
-	return new PauseScreen;
+Screen *make_controls_screen() {
+	return new ControlsScreen;
+}
+Screen *make_question_screen(const String &title, const String &text, const String &yes, const ui::Action &action) {
+	return new QuestionScreen(title, text, yes, action);
 }
 Screen *make_settings_screen() {
 	return new SettingsScreen;

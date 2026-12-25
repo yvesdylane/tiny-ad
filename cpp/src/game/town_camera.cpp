@@ -1,5 +1,6 @@
 #include "game/town_camera.h"
 
+#include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_magnify_gesture.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
@@ -11,13 +12,20 @@ using namespace godot;
 
 namespace {
 
-const float PITCH = 0.583; // radians below the horizon
-const float TAP_REACH = 9; // a finger that moves less than this is a tap
+const float PITCH = 0.61; // radians below the horizon, 35 degrees as in 0 A.D.
+const float LEAST_PITCH = 0.45, MOST_PITCH = 1.4;
+const float TAP_REACH = 6; // a mouse that moves less than this is a click
+const float EDGE = 3; // the part of the window at its sides that moves the camera
+const float SCROLL = 1.1; // of the distance, in a second
+const float TURN = 1.6; // radians in a second
 const float PERSON_REACH = 24;
 const float SMALL_REACH = 22; // of a touch beside a bush or a deposit
 const float NO_HIT = 1e9;
 
 } // namespace
+
+TownCamera::TownCamera() :
+		pitch(PITCH), target_pitch(PITCH) {}
 
 void TownCamera::_notification(int what) {
 	if (what == NOTIFICATION_READY) {
@@ -29,8 +37,8 @@ void TownCamera::_notification(int what) {
 }
 
 void TownCamera::update() {
-	set_position(focus + Vector3(0, Math::sin(PITCH), -Math::cos(PITCH)) * distance);
-	set_rotation(Vector3(-PITCH, Math::PI, 0));
+	set_position(focus + Vector3(0, Math::sin(pitch), -Math::cos(pitch)).rotated(Vector3(0, 1, 0), yaw) * distance);
+	set_rotation(Vector3(-pitch, Math::PI + yaw, 0));
 }
 
 Vector3 TownCamera::get_ground(const Vector2 &point) const {
@@ -49,8 +57,50 @@ void TownCamera::move(const Vector2 &from, const Vector2 &to) {
 }
 
 void TownCamera::zoom(float factor) {
-	distance = CLAMP(distance * factor, 32.0f, MAX(130.0f, reach * 2.0f));
-	update();
+	target_distance = CLAMP(target_distance * factor, 24.0f, MAX(130.0f, reach * 2.0f));
+}
+
+bool TownCamera::steer(double delta, const Vector2 &mouse, bool use_edges) {
+	const Input *input = Input::get_singleton();
+	const auto held = [&](Key key) { return input->is_physical_key_pressed(key); };
+	const bool turning = held(KEY_CTRL);
+	const Vector2 size = get_viewport()->get_visible_rect().size;
+	const auto at_edge = [&](bool near) { return use_edges && near; };
+	Vector2 way;
+	way.x = (held(KEY_RIGHT) || (held(KEY_D) && !turning) || at_edge(mouse.x >= size.x - EDGE)) - (held(KEY_LEFT) || (held(KEY_A) && !turning) || at_edge(mouse.x < EDGE));
+	way.y = (held(KEY_UP) || held(KEY_W) || at_edge(mouse.y < EDGE)) - (held(KEY_DOWN) || (held(KEY_S) && !turning) || at_edge(mouse.y >= size.y - EDGE));
+	target_yaw += (held(KEY_E) - held(KEY_Q)) * TURN * delta;
+	if (turning) { // with Ctrl the same keys turn it
+		target_yaw += way.x * TURN * delta;
+		target_pitch = CLAMP(target_pitch - way.y * TURN * delta, (double)LEAST_PITCH, (double)MOST_PITCH);
+		return false;
+	}
+	if (way == Vector2()) {
+		return false;
+	}
+	way = way.normalized() * target_distance * SCROLL * delta;
+	target += Vector3(-way.x, 0, way.y).rotated(Vector3(0, 1, 0), yaw);
+	target.x = CLAMP(target.x, -reach, reach);
+	target.z = CLAMP(target.z, -reach, reach);
+	return true;
+}
+
+void TownCamera::turn_back() {
+	yaw = Math::wrapf(yaw, (float)-Math::PI, (float)Math::PI);
+	target_yaw = 0;
+	target_pitch = PITCH;
+}
+
+/// A step of the wheel. With Shift it turns.
+void TownCamera::turn_or_zoom(const Ref<InputEventMouseButton> &wheel, int way) {
+	if (!wheel->is_pressed()) {
+		return;
+	}
+	if (wheel->is_shift_pressed()) {
+		turn(0.15 * way);
+	} else {
+		zoom(Math::pow(1.14f, (float)way));
+	}
 }
 
 TownCamera::Gesture TownCamera::handle(const Ref<InputEvent> &event) {
@@ -87,9 +137,9 @@ TownCamera::Gesture TownCamera::handle(const Ref<InputEvent> &event) {
 		zoom(1 / pinch->get_factor());
 	} else if (button.is_valid()) {
 		if (button->get_button_index() == MOUSE_BUTTON_WHEEL_UP) {
-			zoom(0.92);
+			turn_or_zoom(button, -1);
 		} else if (button->get_button_index() == MOUSE_BUTTON_WHEEL_DOWN) {
-			zoom(1.08);
+			turn_or_zoom(button, 1);
 		} else if (button->get_button_index() == MOUSE_BUTTON_LEFT) {
 			const bool released = pressed && !button->is_pressed();
 			pressed = button->is_pressed();
@@ -99,33 +149,25 @@ TownCamera::Gesture TownCamera::handle(const Ref<InputEvent> &event) {
 			}
 			return !released || two_fingers ? NOTHING : moved ? DROP : TAP;
 		}
-	} else if (motion.is_valid() && (motion->get_button_mask().has_flag(MOUSE_BUTTON_MASK_RIGHT) || motion->get_button_mask().has_flag(MOUSE_BUTTON_MASK_MIDDLE))) {
+	} else if (motion.is_valid() && motion->get_button_mask().has_flag(MOUSE_BUTTON_MASK_MIDDLE)) {
 		move(motion->get_position() - motion->get_relative(), motion->get_position());
-	} else if (motion.is_valid() && pressed && fingers.size() < 2 && !(two_fingers && holding)) {
+	} else if (motion.is_valid() && pressed && fingers.size() < 2 && !two_fingers) {
 		if (!moved && motion->get_position().distance_to(start) < TAP_REACH) {
 			return NOTHING;
 		}
-		if (!holding) {
-			move(moved ? motion->get_position() - motion->get_relative() : start, motion->get_position());
-		}
 		moved = true;
-		return two_fingers ? NOTHING : DRAG;
+		return DRAG;
 	}
 	return NOTHING;
 }
 
-void TownCamera::look_at_place(const Vector3 &place, float panel_height) {
-	const Vector2 size = get_viewport()->get_visible_rect().size;
-	const Vector2 seen = get_screen(place);
-	const Rect2 open = Rect2(60, 80, size.x - 120, size.y - panel_height - 100);
-	const Vector2 wanted = seen.clamp(open.position, open.get_end());
-	target = focus + get_ground(seen) - get_ground(wanted);
-	target.y = 0;
-}
-
 void TownCamera::glide(double delta) {
-	if (focus.distance_to(target) > 0.05) {
-		focus = focus.lerp(target, 1 - Math::exp(-8 * delta));
+	const float share = 1 - Math::exp(-10 * delta);
+	if (focus.distance_to(target) > 0.02 || Math::abs(distance - target_distance) > 0.02 || Math::abs(yaw - target_yaw) > 0.0005 || Math::abs(pitch - target_pitch) > 0.0005) {
+		focus = focus.lerp(target, share);
+		distance = Math::lerp(distance, target_distance, share);
+		yaw = Math::lerp(yaw, target_yaw, share);
+		pitch = Math::lerp(pitch, target_pitch, share);
 		update();
 	}
 }

@@ -163,6 +163,7 @@
 			] }
 	},
 	"recruit_seconds": 10,
+	"recruit_together": 0.8,
 	"recruits": [
 		{ "name": "Citizen", "icon": "people", "food": 50, "points": 20, "points_text": "20", "general": 0 },
 		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },

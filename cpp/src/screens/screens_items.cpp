@@ -1,32 +1,12 @@
 #include "game/game.h"
 #include "rules/rules.h"
+#include "screens/advice.h"
 
 #include <algorithm>
 
 using namespace godot;
 
 namespace {
-
-/// What an item does for its owner, in a line.
-String describe(const Item &item, const Person *person = nullptr) {
-	const Dictionary rules = Rules::get("item_rules"), kind = item.get_kind_rules();
-	if (item.get_extra_load() > 0) {
-		return vformat("Carries %d%% more", Math::round(item.get_extra_load() * 100));
-	}
-	const int pace = Math::round((double)Array(rules["pace"])[item.level - 1] * (person ? person->get_weapon_factor(item) : 1.0) * 100), bare = Math::round((double)rules["bare_hands"] * 100);
-	return vformat(kind.has("tool") || item.kind == "lance" || item.kind == "bow" ? "Speed %d%%, bare hands %d%%" : "Hits with %d%%, bare hands %d%%", pace, bare);
-}
-
-/// "Needs 6 strength and 3 defence"
-String describe_needs(const Item &item) {
-	const Dictionary needs = item.get_needs();
-	const Array names = needs.keys();
-	PackedStringArray list;
-	for (int i = 0; i < names.size(); i++) {
-		list.push_back(String(needs[names[i]]) + " " + String(names[i]));
-	}
-	return list.is_empty() ? String("Anyone can use it") : "Needs " + String(" and ").join(list);
-}
 
 /// A small number in the corner of a picture.
 void badge(Control *panel, const Rect2 &picture, const String &value) {
@@ -36,138 +16,8 @@ void badge(Control *panel, const Rect2 &picture, const String &value) {
 	ui::text(panel, value, rect, 15, ui::TITLE, ui::HEAVY, ui::CENTER);
 }
 
-// Ordering items at the camp, the town centre or the blacksmith.
-class ForgeScreen : public Screen {
-public:
-	explicit ForgeScreen(Place *place) :
-			place(place) {}
-
-	void build() override {
-		Town *town = game->town;
-		const Dictionary forge = town->get_forge(place);
-		if (forge.is_empty()) { // the town centre has taken over
-			game->back();
-			return;
-		}
-		top_bar();
-		Control *panel = bottom_panel(234);
-		if (item.is_empty()) {
-			item = { Array(Rules::data()["item_order"])[1], 1 };
-		}
-		show_item(panel);
-
-		ui::divider(panel, 274, 164, 206);
-		const int most = forge["level"];
-		for (int level = 1; level <= Item::LEVELS; level++) {
-			const Rect2 rect = Rect2(287 + (level - 1) * 54.5, 163, 51, 34);
-			ui::shade(panel, rect, Color(0, 0, 0, item.level == level ? 0.5 : 0.2));
-			ui::shade(panel, Rect2(rect.position + Vector2(0, 32), Vector2(51, 3)), item.level == level ? ui::SELECTED : Color::hex(0x5C4B28FF));
-			ui::text(panel, level == item.level ? "Level " + itos(level) : itos(level), rect, level == item.level ? 15 : 17, level > most ? Color(ui::MUTED, 0.45) : item.level == level ? ui::TITLE : ui::TEXT, ui::BOLD, ui::CENTER);
-			ui::touch(panel, rect.grow_individual(1, 4, 2, 4), [this, level] {
-				item.level = level;
-				game->refresh();
-			});
-		}
-		const Array order = Rules::data()["item_order"];
-		for (int i = 0; i < order.size(); i++) {
-			const Item other = { order[i], item.level };
-			const float x = 284.5 + i % 5 * 65.6, y = 207 + i / 5 * 83;
-			const Rect2 picture = Rect2(x + 5.5, y, 54, 54);
-			const bool possible = other.exists() && !other.get_cost().has("leather") && item.level <= most;
-			ui::framed(panel, ui::item_picture(other.kind, item.level), picture, other == item, possible ? 1 : 0.35);
-			if (!possible) {
-				ui::image(panel, ui::icon("lock"), Rect2(x + 16, y + 11, 32, 32));
-			}
-			if (const int count = town->count_items(other); count > 0) {
-				badge(panel, picture, itos(count));
-			}
-			ui::text(panel, other.get_kind_rules()["name"], Rect2(x, y + 58, 65, 15), 15, possible ? ui::TEXT : ui::MUTED, ui::BOLD, ui::CENTER);
-			ui::touch(panel, Rect2(x, y, 65, 76), [this, other] {
-				item = other;
-				game->refresh();
-			});
-		}
-
-		ui::divider(panel, 624, 164, 206);
-		show_orders(panel, forge);
-	}
-
-private:
-	void show_item(Control *panel) {
-		Town *town = game->town;
-		ui::framed(panel, ui::item_picture(item.kind, item.level), Rect2(52, 164, 60, 60));
-		const String name = item.get_name();
-		ui::paragraph(panel, name, Rect2(121, 161, 146, 40), ui::width_of(name, 17, ui::HEAD) > 270 ? 14 : 16, ui::TITLE, ui::HEAD);
-		const int free = town->count_items(item);
-		ui::text(panel, free > 0 ? itos(free) + " free in the store" : String("None in the store"), Rect2(121, 208, 146, 15), 15, ui::MUTED, ui::BODY);
-		ui::paragraph(panel, item.get_kind_rules()["info"], Rect2(52, 230, 214, 36), 15);
-		const Rect2 rect = Rect2(52, 328, 212, 42);
-		if (!item.exists()) {
-			ui::message(panel, "Begins at level 2", rect);
-			return;
-		}
-		ui::text(panel, describe(item), Rect2(52, 267, 214, 15), 15);
-		ui::text(panel, describe_needs(item), Rect2(52, 284, 214, 15), 15);
-		const bool can_melt = town->find_missing_to_melt(item).is_empty();
-		if (can_melt) {
-			ui::button(panel, "Melt: " + itos(town->get_iron_back(item)) + " iron", Rect2(154, 328, 110, 42), ui::BROWN, [this] {
-				game->town->melt(item);
-				game->refresh();
-			}, 15);
-		}
-		const Rect2 make = can_melt ? Rect2(52, 328, 98, 42) : rect;
-		costs(panel, town->get_item_cost(item), Vector2(52, 300), 62, 26, 16);
-		const String missing = town->find_missing_to_make(item, place);
-		if (missing.is_empty()) {
-			ui::button(panel, can_melt ? "Make" : "Make one", make, ui::GOLDEN, [this] {
-				game->town->order(item);
-				game->refresh();
-			}, 19);
-		} else {
-			ui::message(panel, missing, make, can_melt ? 12 : ui::width_of(missing, 16) > 200 ? 14 : 16);
-		}
-	}
-
-	void show_orders(Control *panel, const Dictionary &forge) {
-		Town *town = game->town;
-		ui::text(panel, "Orders", Rect2(640, 163, 80, 19), 17, ui::TITLE, ui::HEAD);
-		const auto get_smiths = [this, town, most = (int)forge["people"]] { return vformat("%d of %d at work", town->count_smiths(place), most); };
-		keep(ui::text(panel, get_smiths(), Rect2(690, 165, 102, 15), 14, ui::MUTED, ui::BODY, ui::RIGHT), get_smiths);
-		const size_t shown = town->orders.size() > 4 ? 3 : town->orders.size();
-		for (size_t i = 0; i < shown; i++) {
-			const Order *order = town->orders[i].get();
-			const float y = 189 + i * 34;
-			ui::framed(panel, ui::item_picture(order->item.kind, order->item.level), Rect2(640, y, 30, 30));
-			ui::text(panel, vformat("%s %d", order->item.get_kind_rules()["name"], order->item.level), Rect2(677, y + 1, 84, 14), 14);
-			keep(ui::live_meter(panel, Rect2(677, y + 19, 80, 8), [town, order]() -> float { // it may be ready before the screen knows
-				for (const std::unique_ptr<Order> &other : town->orders) {
-					if (other.get() == order) {
-						return order->get_progress() * 100;
-					}
-				}
-				return 100;
-			}));
-			ui::button(panel, String::utf8("×"), Rect2(763, y, 30, 30), ui::BROWN, [this, order] {
-				game->town->stop_order(order);
-				game->refresh();
-			}, 18);
-		}
-		if (town->orders.empty()) {
-			ui::paragraph(panel, "Nothing yet. Choose an item and make it.", Rect2(640, 191, 152, 50), 15);
-		} else if (shown < town->orders.size()) {
-			ui::text(panel, itos(town->orders.size() - shown) + " more after these", Rect2(640, 293, 152, 15), 15, ui::MUTED, ui::BODY);
-		}
-		const int smiths = town->count_working("forge");
-		ui::button(panel, smiths == 0 ? "Send a smith" : "Change smiths", Rect2(640, 328, 152, 42), smiths == 0 && !town->orders.empty() ? ui::GOLDEN : ui::BROWN,
-				[this] { game->open(make_task_screen({}, "forge")); }, 17);
-	}
-
-	Place *place;
-	Item item;
-};
-
 // What someone has in their hands, and what else they could take.
-class ItemsScreen : public Screen {
+class ItemsScreen : public Dialog {
 public:
 	explicit ItemsScreen(Person *person) :
 			person(person) {}
@@ -177,8 +27,7 @@ public:
 			game->back();
 			return;
 		}
-		top_bar();
-		Control *panel = bottom_panel(234);
+		Control *panel = low_panel(234);
 		Town *town = game->town;
 		const Dictionary work = Rules::get_task(person->task), uses = work.get("items", Dictionary());
 		ui::framed(panel, game->town->get_portrait(person), Rect2(52, 164, 60, 60));
@@ -225,8 +74,8 @@ public:
 
 		ui::divider(panel, 624, 164, 206);
 		ui::paragraph(panel, chosen.get_name(), Rect2(640, 162, 154, 40), 16, ui::TITLE, ui::HEAD);
-		ui::paragraph(panel, describe(chosen, person), Rect2(640, 206, 154, 36), 15, ui::TEXT);
-		ui::paragraph(panel, describe_needs(chosen), Rect2(640, 244, 154, 36), 15);
+		ui::paragraph(panel, advice::describe_item(chosen, person), Rect2(640, 206, 154, 36), 15, ui::TEXT);
+		ui::paragraph(panel, advice::describe_needs(chosen), Rect2(640, 244, 154, 36), 15);
 		if (!uses.is_empty() && !uses.has(chosen.kind)) {
 			ui::paragraph(panel, "It does not help with their task.", Rect2(640, 284, 154, 36), 15, ui::BAD);
 		}
@@ -279,9 +128,6 @@ private:
 
 namespace godot {
 
-Screen *make_forge_screen(Place *place) {
-	return new ForgeScreen(place);
-}
 Screen *make_items_screen(Person *person) {
 	return new ItemsScreen(person);
 }

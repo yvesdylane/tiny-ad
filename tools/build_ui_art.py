@@ -3,7 +3,7 @@
 
 Usage: python3 tools/build_ui_art.py /path/to/0ad/public      (from the project folder)
 
-Writes assets/ui (icons, items, panel, buttons), assets/ground, and the CREDITS.md of both.
+Writes assets/ui (icons, items, panel, buttons, session, cursors), assets/ground, and the CREDITS.md of all.
 Needs Python with Pillow. assets/ui/buildings.jpg and the three views are not made here.
 """
 import json
@@ -39,13 +39,34 @@ ITEMS = {  # the pictures of low, medium and high items. The game's list is ITEM
     "bow": [((120, 78, 40), (150, 150, 150), 13), ((140, 74, 34), (190, 196, 200), 17), ((92, 44, 28), (230, 236, 240), 22)],
     "shield": ["shields_generic_wood", "shields_generic_bronze", "shields_generic_silver"],
     "bag": ["gather_basket_empty", "grain_bag", "wheelbarrow_empty"]}
+SESSION = {  # the pictures of the panels while playing, each in its own file: file below ui
+    "line_horizontal": "global/border/line_horiz", "line_vertical": "global/border/line_vert",
+    "stone": "global/tile/stone_background", "menu_button": "global/button/button_stone_unselected",
+    "menu_button_over": "global/button/button_stone_selected", "ribbon": "session/ribbon_bg", "panels": "session/hud_panels",
+    "shade": "session/panel_shader", "shade_edge": "session/panel_shader_bottom_edge",
+    "bar_light": "session/bar_lighting_horizontal", "bar_light_vertical": "session/bar_lighting_vertical",
+    "map_ring": "session/minimap_circle_modern", "map_background": "session/icons/bkg/background_circle_athen",
+    "idle": "session/minimap-idle", "idle_over": "session/minimap-idle-highlight", "idle_off": "session/minimap-idle-disabled",
+    "flare": "session/minimap-player-flare", "flare_over": "session/minimap-player-flare-highlight",
+    "diplomacy": "session/minimap-diplomacy-off", "emblem_over": "session/portraits/emblems/states/hover",
+    "button": "session/icons/bkg/portrait_black", "production": "session/icons/production", "corners": "session/icons/corners",
+    "upgrade": "session/icons/upgrade", "groups": "session/icons/groups", "cancel": "session/icons/cancel", "kill": "session/icons/kill_small",
+    "garrison": "session/icons/garrison", "garrison_out": "session/icons/garrison-out", "remove_guard": "session/icons/remove-guard",
+    "focus": "session/icons/focus-rally", "repair": "session/icons/repair", "promote": "session/icons/promote",
+    "manual": "session/icons/encyclopaedia", "settings": "session/icons/match-settings", "time": "session/icons/resources/time_small",
+    "tree": "session/portraits/gaia/flora_tree_generic", "bush": "session/portraits/gaia/flora_bush_berry",
+    "stone_deposit": "session/portraits/gaia/geology_stone", "iron_deposit": "session/portraits/gaia/geology_metal"}
+CURSORS = {  # in the game: file below cursors
+    "arrow": "arrow-default-down", "build": "action-build", "repair": "action-repair", "wood": "action-gather-tree",
+    "fruit": "action-gather-fruit", "stone": "action-gather-rock", "iron": "action-gather-ore", "farm": "action-gather-grain",
+    "enter": "action-garrison", "guard": "action-guard", "patrol": "action-patrol", "rally": "cursor-rally", "flare": "action-player-flare"}
 GROUND = {"grass": "aegean_anatolia/grass_01", "grass_green": "aegean_anatolia/grass_03", "dirt": "aegean_anatolia/dirt_01"}
 
 used = []
 
 
 def load(name):
-    path = next(SOURCE.glob(name + ".*.dds"))
+    path = next(SOURCE.glob(name + ".*.dds"), SOURCE / (name + ".png"))
     used.append(str(path.relative_to(SOURCE)).split(".cached")[0])
     return Image.open(path).convert("RGBA")
 
@@ -148,6 +169,18 @@ def gold_button():
     image.save("assets/ui/button_gold.png")
 
 
+def session():
+    Path("assets/ui/session").mkdir(exist_ok=True)
+    for name, file in SESSION.items():
+        load("ui/" + file).save(f"assets/ui/session/{name}.png")
+
+
+def cursors():
+    Path("assets/ui/cursors").mkdir(exist_ok=True)
+    for name, file in CURSORS.items():
+        load("cursors/" + file).save(f"assets/ui/cursors/{name}.png")
+
+
 def credits(folder, what, extra=""):
     files = "\n".join(f"- art/textures/{name}" for name in dict.fromkeys(used))
     Path(folder, "CREDITS.md").write_text(f"""# {what}
@@ -166,6 +199,8 @@ items()
 panel()
 brown_button()
 gold_button()
+session()
+cursors()
 credits("assets/ui", "Interface pictures", """
 The bows in items.jpg are drawn by the same tool.
 

@@ -47,10 +47,21 @@ struct Person {
 	String earlier_task; // they go back to it after a building or an order. Empty when there is none.
 	Source *earlier_source = nullptr;
 	Place *earlier_place = nullptr;
+	String last_task; // before they were stopped
+	Source *last_source = nullptr;
+	Place *last_place = nullptr;
 	bool ready = false; // for a new class. Looked up again as time goes on.
 	bool gone = false; // dead. Kept, because a screen may still show them.
 
+	/// Somewhere to go, and what to work at there.
+	struct Step {
+		Vector3 goal;
+		Source *source = nullptr;
+		Place *place = nullptr;
+	};
+
 	// What they are doing at this moment. Not saved: people decide again.
+	std::vector<Step> steps; // that the player gave them for later
 	Stage stage = RESTING;
 	double seconds = 0; // left of this stage
 	double rate = 1; // how fast they work

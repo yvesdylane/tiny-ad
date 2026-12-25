@@ -19,6 +19,7 @@ using namespace godot;
 namespace {
 
 const int MASK_SIZE = 256;
+const Vector3 UP = Vector3(0, 1, 0);
 
 Vector2 flat(const Vector3 &point) {
 	return Vector2(point.x, point.z);
@@ -320,6 +321,13 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		if (person->load_amount > 0 && (int)stock[person->load] >= get_space(person->load)) {
 			hold(person, person->load, 0); // no store takes it, and it would keep them from the new task
 		}
+		if (task == "idle" && person->task != "idle") {
+			const bool aside = !person->earlier_task.is_empty();
+			person->last_task = aside ? person->earlier_task : person->task;
+			person->last_source = aside ? person->earlier_source : person->chosen_source;
+			person->last_place = aside ? person->earlier_place : person->chosen_place;
+		}
+		person->steps.clear();
 		person->task = task;
 		person->chosen_source = source;
 		person->chosen_place = place;
@@ -411,6 +419,9 @@ bool Town::go_back(Person *person) {
 /// As in 0 A.D., those who were sent to build a field farm it, and those who built a
 /// woodcutter's hut cut the trees near it. The others go on building or go back to work.
 void Town::go_on_after(Person *person, Place *place) {
+	if (take_step(person)) {
+		return;
+	}
 	const String kind = place->node->get_kind();
 	if (person->chosen_place == place && place->node->get_level() == 1) {
 		const int farmers = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other->place == place && other->task == "farm"; });
@@ -437,7 +448,7 @@ void Town::patrol(const std::vector<Person *> &group, const Vector3 &to) {
 	assign(group, "patrol");
 	int count = 0;
 	for (Person *person : group) { // side by side
-		const Vector3 beside = Vector3(1.8 * Math::sqrt((float)count), 0, 0).rotated(Vector3(0, 1, 0), count * 2.4);
+		const Vector3 beside = Vector3(1.8 * Math::sqrt((float)count), 0, 0).rotated(UP, count * 2.4);
 		person->patrol_ends[0] = to + beside;
 		person->patrol_ends[1] = person->node->get_position();
 		person->has_patrol_ends = true;
@@ -506,6 +517,67 @@ void Town::gather(Person *person, const Vector3 &goal) {
 	}
 }
 
+void Town::gather(const std::vector<Person *> &group, const Vector3 &goal) {
+	int count = 0;
+	for (Person *person : group) {
+		if (person->school_days <= 0 && !person->refusing && !person->gone) {
+			const Vector3 beside = Vector3(1.8 * Math::sqrt((float)count), 0, 0).rotated(UP, count * 2.4);
+			person->steps.clear();
+			gather(person, goal + beside);
+			count++;
+		}
+	}
+}
+
+void Town::add_step(const std::vector<Person *> &group, const Vector3 &goal, Source *source, Place *place) {
+	std::vector<Person *> free; // they begin at once
+	for (Person *person : group) {
+		if (person->gathering || !person->is_idle()) {
+			person->steps.push_back({ goal, source, place });
+		} else {
+			free.push_back(person);
+		}
+	}
+	if (!free.empty() && !find_task_at(source, place).is_empty()) {
+		send(free, source, place);
+	} else {
+		gather(free, goal);
+	}
+}
+
+/// Goes on with the next thing the player told them. Returns false when there is none.
+bool Town::take_step(Person *person) {
+	if (person->steps.empty()) {
+		return false;
+	}
+	const std::vector<Person::Step> steps = person->steps;
+	const Person::Step next = steps[0];
+	const String task = next.place && next.place->gone ? String() : find_task_at(next.source, next.place);
+	if (task.is_empty()) {
+		gather(person, next.goal);
+	} else {
+		set_task({ person }, task, next.source, next.place);
+	}
+	person->steps.assign(steps.begin() + 1, steps.end());
+	return true;
+}
+
+void Town::back_to_work(const std::vector<Person *> &group) {
+	for (Person *person : group) {
+		if (person->gone) {
+			continue;
+		}
+		if (person->task == "idle" && !person->last_task.is_empty()) {
+			const bool there = !person->last_place || !person->last_place->gone;
+			set_task({ person }, person->last_task, person->last_source, there ? person->last_place : nullptr);
+		} else if (person->gathering || person->stage == Person::RESTING) {
+			person->gathering = false;
+			person->steps.clear();
+			decide(person);
+		}
+	}
+}
+
 Dictionary Town::get_upgrade_cost(const Place *place) {
 	const Array levels = Rules::get_building(place->node->get_kind())["levels"];
 	Dictionary cost;
@@ -517,10 +589,10 @@ Dictionary Town::get_upgrade_cost(const Place *place) {
 	return cost;
 }
 
-Dictionary Town::get_recruit_cost(const Dictionary &kind) {
+Dictionary Town::get_recruit_cost(const Dictionary &kind, int count) {
 	Dictionary cost;
-	cost["food"] = kind.get("food", 0);
-	cost["iron"] = kind.get("iron", 0);
+	cost["food"] = (int)kind.get("food", 0) * count;
+	cost["iron"] = (int)kind.get("iron", 0) * count;
 	return cost;
 }
 
@@ -541,22 +613,12 @@ void Town::start_upgrade(Place *place) {
 }
 
 void Town::stop_work(Place *place) {
-	place->work = place->work_left = 0;
-	if (place->built) {
-		pay(get_upgrade_cost(place), -1);
-	} else {
-		pay(Rules::get_building(place->node->get_kind())["cost"], -1);
-		place->gone = true;
-		place->node->set_visible(false);
-		world->remove_child(place->node);
-		add_child(place->node); // out of the way, until the town goes
-		const auto here = std::find_if(places.begin(), places.end(), [&](const std::unique_ptr<Place> &other) { return other.get() == place; });
-		cancelled.push_back(std::move(*here));
-		places.erase(here);
-		paths_changed = true;
-		show_ground();
-		show_map();
+	if (!place->built) {
+		remove(place);
+		return;
 	}
+	place->work = place->work_left = 0;
+	pay(get_upgrade_cost(place), -1);
 	for (const std::unique_ptr<Person> &person : people) {
 		if (person->place == place) {
 			decide(person.get());
@@ -564,19 +626,73 @@ void Town::stop_work(Place *place) {
 	}
 }
 
-void Town::start_recruit(const Dictionary &kind, Place *at) {
-	pay(get_recruit_cost(kind));
-	recruit = std::make_unique<Recruit>();
+void Town::remove(Place *place) {
+	if (place->gone) {
+		return;
+	}
+	for (size_t i = recruits.size(); i > 0; i--) {
+		if (recruits[i - 1]->at == place) {
+			stop_recruit(recruits[i - 1].get());
+		}
+	}
+	if (!place->built) {
+		pay(Rules::get_building(place->node->get_kind())["cost"], -1);
+	} else if (place->needs_builders()) {
+		pay(get_upgrade_cost(place), -1);
+	}
+	place->work = place->work_left = 0;
+	place->gone = true;
+	place->node->set_visible(false);
+	world->remove_child(place->node);
+	add_child(place->node); // out of the way, until the town goes
+	const auto here = std::find_if(places.begin(), places.end(), [&](const std::unique_ptr<Place> &other) { return other.get() == place; });
+	cancelled.push_back(std::move(*here));
+	places.erase(here);
+	paths_changed = true;
+	show_ground();
+	show_map();
+	for (const std::unique_ptr<Place> &other : places) {
+		if (other->rally_place == place) {
+			other->rally_place = nullptr;
+		}
+	}
+	for (const std::unique_ptr<Person> &person : people) {
+		for (Place **chosen : { &person->chosen_place, &person->earlier_place, &person->last_place }) {
+			if (*chosen == place) {
+				*chosen = nullptr;
+			}
+		}
+		if (person->place == place) {
+			set_inside(person.get(), false);
+			decide(person.get());
+		}
+	}
+}
+
+void Town::start_recruit(const Dictionary &kind, Place *at, int count) {
+	pay(get_recruit_cost(kind, count));
+	recruits.push_back(std::make_unique<Recruit>());
+	Recruit *recruit = recruits.back().get();
 	recruit->kind = kind;
-	recruit->seconds_left = (double)Rules::data()["recruit_seconds"] / (double)Array(Rules::data()["level_speed"])[at->node->get_level() - 1];
+	recruit->count = count;
+	const double alone = (double)Rules::data()["recruit_seconds"] / (double)Array(Rules::data()["level_speed"])[at->node->get_level() - 1];
+	recruit->seconds = recruit->seconds_left = alone * Math::pow((double)count, (double)Rules::data()["recruit_together"]);
 	recruit->at = at;
 }
 
-void Town::stop_recruit() {
-	if (recruit) {
-		pay(get_recruit_cost(recruit->kind), -1);
-		recruit.reset();
+void Town::stop_recruit(const Recruit *recruit) {
+	const auto here = std::find_if(recruits.begin(), recruits.end(), [&](const std::unique_ptr<Recruit> &other) { return other.get() == recruit; });
+	if (here != recruits.end()) {
+		pay(get_recruit_cost(recruit->kind, recruit->count), -1);
+		recruits.erase(here);
 	}
+}
+
+void Town::set_rally(Place *place, const Vector3 &goal, Source *source, Place *work) {
+	place->has_rally = work != place; // on the building itself there is none
+	place->rally = goal;
+	place->rally_source = source;
+	place->rally_place = work == place ? nullptr : work;
 }
 
 bool Town::is_free(const String &kind, const Vector3 &position, float turn) const {
@@ -623,7 +739,7 @@ Place *Town::build(const String &kind, const Vector3 &position, float turn, cons
 	if (!group.empty()) {
 		send(group, nullptr, place);
 	} else if (count_working("build") == 0) {
-		tell("Nobody builds yet. Select people and double tap the site");
+		tell("Nobody builds yet. Select people and right click the site");
 	}
 	for (const std::unique_ptr<Person> &person : people) { // builders without work come at once
 		if (person->task == "build" && person->stage == Person::WAITING) {

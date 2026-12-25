@@ -55,20 +55,7 @@ bool Town::advance(double delta) {
 			finish(person);
 		}
 	}
-	if (recruit && (recruit->seconds_left -= delta) <= 0) {
-		Citizen *citizen = memnew(Citizen);
-		citizen->randomize_look(random);
-		const Place *door = recruit->at;
-		const Vector3 front = Vector3(0, 0, -1).rotated(UP, door->node->get_rotation().y);
-		citizen->set_position(get_door(door));
-		world->add_child(citizen);
-		Person *person = add_person(citizen, recruit->kind);
-		person->home = get_door(door) + front * 5 + Vector3(random->randf_range(-6, 6), 0, 0);
-		walk(person, person->home);
-		tell("A new " + person->title.to_lower() + " has come");
-		recruit.reset();
-		changed = true;
-	}
+	advance_recruits(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
 		slice = 0;
@@ -80,6 +67,53 @@ bool Town::advance(double delta) {
 	const bool result = changed;
 	changed = false;
 	return result;
+}
+
+void Town::advance_recruits(double delta) {
+	for (size_t i = 0; i < recruits.size(); i++) {
+		Recruit *recruit = recruits[i].get();
+		if (std::any_of(recruits.begin(), recruits.begin() + i, [&](const std::unique_ptr<Recruit> &other) { return other->at == recruit->at; })) {
+			continue; // others come first there
+		}
+		if ((recruit->seconds_left = MAX(recruit->seconds_left - delta, 0.0)) > 0) {
+			continue;
+		}
+		if (count_people() + recruit->count > get_room()) {
+			tell("There is no room for new people. Build a house", "no room");
+			continue;
+		}
+		come_in(recruit);
+		recruits.erase(recruits.begin() + i--);
+		changed = true;
+	}
+}
+
+/// New people come out of the building and go where the player wants them.
+void Town::come_in(const Recruit *recruit) {
+	const Place *door = recruit->at;
+	const Vector3 front = Vector3(0, 0, -1).rotated(UP, door->node->get_rotation().y);
+	std::vector<Person *> group;
+	for (int i = 0; i < recruit->count; i++) {
+		Citizen *citizen = memnew(Citizen);
+		citizen->randomize_look(random);
+		citizen->set_position(get_door(door));
+		world->add_child(citizen);
+		Person *person = add_person(citizen, recruit->kind);
+		person->home = get_door(door) + front * 5 + Vector3(random->randf_range(-6, 6), 0, 0);
+		walk(person, person->home);
+		group.push_back(person);
+	}
+	const String title = group[0]->title.to_lower();
+	tell(group.size() == 1 ? "A new " + title + " has come" : vformat("%d new people have come: %s", (int)group.size(), title));
+	if (!door->has_rally) {
+		return;
+	}
+	const String task = find_task_at(door->rally_source, door->rally_place);
+	if (task.is_empty()) {
+		gather(group, door->rally);
+	} else {
+		set_task(group, task, door->rally_source, door->rally_place);
+	}
 }
 
 void Town::move(Person *person, double delta) {
@@ -408,6 +442,9 @@ Vector3 Town::get_door(const Place *place) const {
 void Town::arrive(Person *person) {
 	if (person->gathering) {
 		person->gathering = false;
+		if (take_step(person)) {
+			return;
+		}
 		const Array seconds = Rules::get("walking")["rest"];
 		rest(person, seconds[1]);
 		return;
