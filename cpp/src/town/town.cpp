@@ -168,14 +168,9 @@ Person *Town::add_person(Citizen *node, const Dictionary &source) {
 		for (int i = 0; i < 4; i++) {
 			person->stats[i] = stats[i];
 		}
-	} else { // points spread randomly over the four stats, with at least one in each
-		const int least = source.get("points", 20);
-		for (int &stat : person->stats) {
-			stat = 1;
-		}
-		for (int left = random->randi_range(least, source.get("points_most", least)) - 4; left > 0; left--) {
-			person->stats[random->randi() % 4]++;
-		}
+	} else {
+		const Dictionary citizen = Array(Rules::data()["recruits"])[0];
+		person->spread_points(source.get("points", citizen["points"]), random);
 	}
 	if (source.has("skills")) {
 		person->skills = Dictionary(source["skills"]).duplicate(true);

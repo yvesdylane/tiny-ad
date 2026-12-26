@@ -482,11 +482,11 @@ void Session::person_details(Control *panel, Person *person) {
 	const String activity = work.get("activity", "");
 	for (int i = 0; i < 4; i++) {
 		const Array stat = stats[i];
-		const float x = 103 + i * 30, way = activity.is_empty() ? 0.0 : person->get_stat_speed(i, activity);
-		ui::image(panel, ui::icon(stat[0]), Rect2(x, 77, 16, 16));
-		keep(ui::text(panel, itos(person->stats[i]), Rect2(x + 16, 77, 16, 16), 13, way > 0 ? ui::GOOD : way < 0 ? ui::BAD : ui::TEXT), [person, i] { return itos(person->stats[i]); });
+		const float x = 101 + i * 31, way = activity.is_empty() ? 0.0 : person->get_stat_speed(i, activity);
+		ui::image(panel, ui::icon(stat[0]), Rect2(x, 79, 12, 12));
+		keep(ui::text(panel, itos(person->stats[i]), Rect2(x + 12, 77, 19, 16), 12, way > 0 ? ui::GOOD : way < 0 ? ui::BAD : ui::TEXT), [person, i] { return itos(person->stats[i]); });
 		const String name = stat[1];
-		ui::hint(ui::group(panel, Rect2(x, 74, 30, 22)), [person, i, name, way]() -> ui::Hint {
+		ui::hint(ui::group(panel, Rect2(x, 74, 31, 22)), [person, i, name, way]() -> ui::Hint {
 			return { name + String(" ") + itos(person->stats[i]), KEY_NONE, way > 0 ? "It may grow with what they do now." : way < 0 ? "It falls with this training." : "It does not grow with what they do now." };
 		});
 	}
@@ -909,7 +909,7 @@ void Session::recruit_buttons(Control *panel) {
 		const Key key = i < std::size(KEYS) ? KEYS[i] : KEY_NONE;
 		button.hint = [this, kind, key]() -> ui::Hint {
 			const bool many = Input::get_singleton()->is_key_pressed(KEY_SHIFT), full = game->town->count_people() >= game->town->get_room();
-			return { (many ? "5 times: " : "") + String(kind["name"]), key, String(kind.get("info", "Starts")) + (kind.has("info") ? " Starts" : "") + " with " + String(kind.get("points_text", kind["points"])) + " points, spread by chance over the 4 stats.",
+			return { (many ? "5 times: " : "") + String(kind["name"]), key, String(kind.get("info", "Starts")) + (kind.has("info") ? " Starts" : "") + " with " + itos(kind["points"]) + " points, at least " + itos(PersonClass::find(kind["name"]).get_least_health()) + " of them in health. The rest is spread by chance.",
 				Town::get_recruit_cost(kind, many ? 5 : 1), !find_recruit_lock(kind).is_empty() ? find_recruit_lock(kind) : full ? String("No room. Build a house") : String(), "Shift and click for 5 at once, which goes faster than one by one." };
 		};
 		ui::icon_button(panel, get_slot(i, 0), button);

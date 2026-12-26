@@ -135,7 +135,7 @@ public:
 	double get_pace(const Person *person, const String &task) const;
 	/// Whether they train with a weapon that they don't have.
 	bool lacks_weapon(const Person *person) const;
-	/// What someone lacks for even the simplest weapon of a training, such as "Needs 5 strength".
+	/// What someone lacks for even the simplest weapon of a training, such as "Needs 25 strength".
 	static String find_weakness(const Person *person, const String &task);
 	void give_item(Person *person, const Item &item);
 	/// Takes back what the player gave. They choose for themselves again.

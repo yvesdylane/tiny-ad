@@ -2,8 +2,8 @@
 	"about": "Time, food, morale, religion and work. A day lasts day_seconds real seconds, and what is called days is counted in those.",
 	"day_seconds": 30,
 	"save_every_seconds": 60,
-	"walking": { "speed": 4.5, "per_speed_point": 0.2, "wander": 7, "rest": [8, 24] },
-	"carrying": { "amount": 5, "per_strength_point": 0.5 },
+	"walking": { "speed": 4.5, "per_speed_point": 0.04, "wander": 7, "rest": [8, 24] },
+	"carrying": { "amount": 5, "per_strength_point": 0.1 },
 	"working": {
 		"per_skill_level": 0.05, "own_class": 0.25, "per_field_level": 0.1, "unhappy": 0.6, "very_happy": 1.1,
 		"low_ration": 0.7, "lazy": 0.8, "no_food": 0.6, "extra_meal": 1.1

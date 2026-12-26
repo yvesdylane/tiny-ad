@@ -9,11 +9,11 @@
 			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
 			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
 			"people_list": [
-				{ "task": "idle", "stats": [5, 5, 4, 6], "skills": {}, "traits": "patient" },
-				{ "task": "idle", "stats": [4, 6, 7, 3], "skills": {}, "traits": "quick feet" },
-				{ "task": "idle", "stats": [6, 5, 5, 4], "skills": {}, "traits": "careful, early riser" },
-				{ "task": "idle", "stats": [4, 8, 5, 3], "skills": {}, "traits": "strong arms, early riser" },
-				{ "task": "idle", "stats": [3, 4, 6, 7], "skills": {}, "traits": "calm" }
+				{ "task": "idle", "stats": [75, 25, 20, 30], "skills": {}, "traits": "patient" },
+				{ "task": "idle", "stats": [70, 30, 35, 15], "skills": {}, "traits": "quick feet" },
+				{ "task": "idle", "stats": [80, 25, 25, 20], "skills": {}, "traits": "careful, early riser" },
+				{ "task": "idle", "stats": [70, 40, 25, 15], "skills": {}, "traits": "strong arms, early riser" },
+				{ "task": "idle", "stats": [65, 20, 30, 35], "skills": {}, "traits": "calm" }
 			]
 		},
 		"village": {
@@ -23,11 +23,11 @@
 			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
 			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
 			"people_list": [
-				{ "task": "idle", "stats": [5, 5, 4, 6], "skills": {}, "traits": "patient" },
-				{ "task": "idle", "stats": [4, 6, 7, 3], "skills": {}, "traits": "quick feet" },
-				{ "task": "farm", "stats": [6, 5, 5, 4], "skills": {}, "traits": "careful, early riser" },
-				{ "task": "wood", "stats": [4, 8, 5, 3], "skills": {}, "traits": "strong arms, early riser" },
-				{ "task": "idle", "stats": [3, 4, 6, 7], "skills": {}, "traits": "calm" }
+				{ "task": "idle", "stats": [75, 25, 20, 30], "skills": {}, "traits": "patient" },
+				{ "task": "idle", "stats": [70, 30, 35, 15], "skills": {}, "traits": "quick feet" },
+				{ "task": "farm", "stats": [80, 25, 25, 20], "skills": {}, "traits": "careful, early riser" },
+				{ "task": "wood", "stats": [70, 40, 25, 15], "skills": {}, "traits": "strong arms, early riser" },
+				{ "task": "idle", "stats": [65, 20, 30, 35], "skills": {}, "traits": "calm" }
 			]
 		},
 		"town": {

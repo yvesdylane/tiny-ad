@@ -68,8 +68,9 @@ double Person::get_stat_speed(int stat, const String &activity) const {
 		return 0;
 	}
 	const String size = Array(work["grows"])[stat];
-	const double points = Dictionary(rules["points_in_100_days"]).get(size, 0);
-	const double slowing = MIN(1.0, (double)rules["full_speed_until"] / MAX(stats[stat], 1));
+	const double full_speed_until = Array(rules["full_speed_until"])[stat];
+	const double points = (double)Dictionary(rules["percent_in_100_days"]).get(size, 0) / 100 * full_speed_until;
+	const double slowing = MIN(1.0, full_speed_until / MAX(stats[stat], 1));
 	return points / 100 * (double)work["speed"] * slowing * limit_gain(mine.get_gain(activity) * (1 + get_trait_bonus(traits, "growth", stat)));
 }
 
@@ -247,6 +248,30 @@ bool Person::learn_lessons(const Ref<RandomNumberGenerator> &random, String &new
 		result = true;
 	}
 	return result;
+}
+
+void Person::spread_points(int points, const Ref<RandomNumberGenerator> &random) {
+	const Dictionary rules = Rules::data();
+	std::fill(stats, stats + 4, (int)rules["least_stat"]);
+	stats[0] = get_class().get_least_health();
+	int left = points - stats[0] - stats[1] - stats[2] - stats[3];
+	while (left > 0) { // a few at a time, or everyone would be nearly the same
+		const int some = MIN(random->randi_range(1, rules["most_at_once"]), left);
+		stats[random->randi() % 4] += some;
+		left -= some;
+	}
+	std::copy(stats, stats + 4, class_stats);
+}
+
+void Person::enlarge_old_stats() {
+	const Array times = Rules::get("growing")["old_story_times"];
+	for (int i = 0; i < 4; i++) {
+		stats[i] *= (int)times[i];
+		class_stats[i] *= (int)times[i];
+	}
+	const int least = get_class().get_least_health();
+	stats[0] = MAX(stats[0], least);
+	class_stats[0] = MAX(class_stats[0], least);
 }
 
 void Person::guess_level() {

@@ -1,7 +1,9 @@
 {
-	"about": "What people can become, what it takes, and what each class learns by chance. own, near and opposite are the activities of skills.json that suit a class or not, all others are far from it, and gains says how much more or less someone then grows. opposite_lowers is the stat that opposite training costs, from 0 to 3. A new class only needs an entry here.",
+	"about": "What people can become, what it takes, and what each class learns by chance. own, near and opposite are the activities of skills.json that suit a class or not, all others are far from it, and gains says how much more or less someone then grows. opposite_lowers is the stat that opposite training costs, from 0 to 3. A new class only needs an entry here. Someone new has at least least_health and least_stat in the others, and the rest of their points go to the stats by chance, 1 to most_at_once at a time.",
 	"gains": { "own": 1.25, "near": 1, "far": 0.75, "opposite": 0.5 },
-	"opposite_loss_in_100_days": 2,
+	"opposite_loss_in_100_days": 10,
+	"least_health": { "citizen": 50, "worker": 75, "soldier": 100 },
+	"least_stat": 5, "most_at_once": 9,
 	"most_bonus": 1.4,
 	"learning_chances": { "fits": 3, "partly": 2, "other": 1 },
 	"old_names": { "Great archer": "Archer", "Great swordsman": "Swordsman" },
@@ -166,18 +168,18 @@
 	"recruit_together": 0.8,
 	"on_wall_cost": 0.8,
 	"recruits": [
-		{ "name": "Citizen", "icon": "people", "food": 50, "points": 20, "points_text": "20", "general": 0 },
-		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Miner", "icon": "pickaxe", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 },
-		{ "name": "Priest", "icon": "pray", "food": 80, "points": 25, "points_most": 30, "points_text": "25 to 30", "general": 2 }
+		{ "name": "Citizen", "icon": "people", "food": 50, "points": 150, "general": 0 },
+		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 200, "general": 2 },
+		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 200, "general": 2 },
+		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 200, "general": 2 },
+		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 200, "general": 2 },
+		{ "name": "Miner", "icon": "pickaxe", "food": 80, "points": 200, "general": 2 },
+		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 200, "general": 2 },
+		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 200, "general": 2 },
+		{ "name": "Priest", "icon": "pray", "food": 80, "points": 200, "general": 2 }
 	],
 	"soldiers": [
-		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 40, "general": 2, "military": 2 },
-		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 40, "general": 3, "military": 3 }
+		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 300, "general": 2, "military": 2 },
+		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 300, "general": 3, "military": 3 }
 	]
 }

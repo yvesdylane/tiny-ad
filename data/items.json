@@ -23,75 +23,75 @@
 	"items": {
 		"axe": { "tool": true, "name": "Axe", "slot": "hands", "hand": "right_hand", "info": "Cuts wood. Needed for axe training.", "levels": [
 			{ "name": "Stone axe", "cost": { "wood": 1, "stone": 1 } },
-			{ "name": "Strong stone axe", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 6 } },
-			{ "name": "Iron axe", "cost": { "wood": 2, "iron": 4 }, "needs": { "strength": 12 } },
-			{ "name": "Broad iron axe", "cost": { "wood": 3, "iron": 7 }, "needs": { "strength": 18 } },
-			{ "name": "Great axe", "cost": { "wood": 6, "iron": 11 }, "needs": { "strength": 26 } },
-			{ "name": "Master's great axe", "cost": { "wood": 8, "iron": 16 }, "needs": { "strength": 32 } }
+			{ "name": "Strong stone axe", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 30 } },
+			{ "name": "Iron axe", "cost": { "wood": 2, "iron": 4 }, "needs": { "strength": 60 } },
+			{ "name": "Broad iron axe", "cost": { "wood": 3, "iron": 7 }, "needs": { "strength": 90 } },
+			{ "name": "Great axe", "cost": { "wood": 6, "iron": 11 }, "needs": { "strength": 130 } },
+			{ "name": "Master's great axe", "cost": { "wood": 8, "iron": 16 }, "needs": { "strength": 160 } }
 		] },
 		"hammer": { "tool": true, "name": "Hammer", "slot": "hands", "hand": "right_hand", "info": "Builds and forges faster. A good first item.", "levels": [
 			{ "name": "Stone hammer", "cost": { "wood": 1, "stone": 1 } },
-			{ "name": "Strong stone hammer", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 4 } },
-			{ "name": "Iron hammer", "cost": { "wood": 2, "iron": 4 }, "needs": { "strength": 8 } },
-			{ "name": "Heavy iron hammer", "cost": { "wood": 3, "iron": 7 }, "needs": { "strength": 12 } },
-			{ "name": "Steel hammer", "cost": { "wood": 6, "iron": 11 }, "needs": { "strength": 16 } },
-			{ "name": "Master's hammer", "cost": { "wood": 8, "iron": 16 }, "needs": { "strength": 20 } }
+			{ "name": "Strong stone hammer", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 20 } },
+			{ "name": "Iron hammer", "cost": { "wood": 2, "iron": 4 }, "needs": { "strength": 40 } },
+			{ "name": "Heavy iron hammer", "cost": { "wood": 3, "iron": 7 }, "needs": { "strength": 60 } },
+			{ "name": "Steel hammer", "cost": { "wood": 6, "iron": 11 }, "needs": { "strength": 80 } },
+			{ "name": "Master's hammer", "cost": { "wood": 8, "iron": 16 }, "needs": { "strength": 100 } }
 		] },
 		"pickaxe": { "tool": true, "name": "Pickaxe", "slot": "hands", "hand": "right_hand", "info": "Digs stone and iron.", "levels": [
 			{ "name": "Stone pick", "cost": { "wood": 1, "stone": 1 } },
-			{ "name": "Strong stone pick", "cost": { "wood": 3, "stone": 2 }, "needs": { "health": 2, "strength": 5 } },
-			{ "name": "Iron pickaxe", "cost": { "wood": 2, "iron": 4 }, "needs": { "health": 4, "strength": 10 } },
-			{ "name": "Heavy iron pickaxe", "cost": { "wood": 3, "iron": 7 }, "needs": { "health": 6, "strength": 14 } },
-			{ "name": "Steel pickaxe", "cost": { "wood": 6, "iron": 11 }, "needs": { "health": 8, "strength": 18 } },
-			{ "name": "Master's pickaxe", "cost": { "wood": 8, "iron": 16 }, "needs": { "health": 10, "strength": 22 } }
+			{ "name": "Strong stone pick", "cost": { "wood": 3, "stone": 2 }, "needs": { "health": 30, "strength": 25 } },
+			{ "name": "Iron pickaxe", "cost": { "wood": 2, "iron": 4 }, "needs": { "health": 60, "strength": 50 } },
+			{ "name": "Heavy iron pickaxe", "cost": { "wood": 3, "iron": 7 }, "needs": { "health": 90, "strength": 70 } },
+			{ "name": "Steel pickaxe", "cost": { "wood": 6, "iron": 11 }, "needs": { "health": 120, "strength": 90 } },
+			{ "name": "Master's pickaxe", "cost": { "wood": 8, "iron": 16 }, "needs": { "health": 150, "strength": 110 } }
 		] },
 		"farm_tool": { "tool": true, "name": "Farm tool", "slot": "hands", "hand": "right_hand", "info": "Works the fields.", "levels": [
 			{ "name": "Stone sickle", "cost": { "wood": 1, "stone": 1 } },
-			{ "name": "Strong stone sickle", "cost": { "wood": 3, "stone": 2 }, "needs": { "health": 3, "strength": 2 } },
-			{ "name": "Iron sickle", "cost": { "wood": 2, "iron": 4 }, "needs": { "health": 6, "strength": 4 } },
-			{ "name": "Long iron sickle", "cost": { "wood": 3, "iron": 7 }, "needs": { "health": 9, "strength": 6 } },
-			{ "name": "Plough", "cost": { "wood": 6, "iron": 11 }, "needs": { "health": 14, "strength": 12 } },
-			{ "name": "Steel plough", "cost": { "wood": 8, "iron": 16 }, "needs": { "health": 18, "strength": 15 } }
+			{ "name": "Strong stone sickle", "cost": { "wood": 3, "stone": 2 }, "needs": { "health": 45, "strength": 10 } },
+			{ "name": "Iron sickle", "cost": { "wood": 2, "iron": 4 }, "needs": { "health": 90, "strength": 20 } },
+			{ "name": "Long iron sickle", "cost": { "wood": 3, "iron": 7 }, "needs": { "health": 135, "strength": 30 } },
+			{ "name": "Plough", "cost": { "wood": 6, "iron": 11 }, "needs": { "health": 210, "strength": 60 } },
+			{ "name": "Steel plough", "cost": { "wood": 8, "iron": 16 }, "needs": { "health": 270, "strength": 75 } }
 		] },
 		"bag": { "tool": true, "name": "Bag", "slot": "back", "hand": "back", "info": "Carries more on each trip.", "carries": [0.25, 0.5, 0.75, 1.0, 1.25, 1.5], "levels": [
 			{ "name": "Basket", "cost": { "wood": 2 } },
 			{ "name": "Leather bag", "cost": { "leather": 3 } },
-			{ "name": "Big leather bag", "cost": { "leather": 5 }, "needs": { "strength": 3 } },
-			{ "name": "Leather backpack", "cost": { "wood": 2, "leather": 6 }, "needs": { "strength": 6 } },
-			{ "name": "Wheelbarrow", "cost": { "wood": 10, "iron": 3 }, "needs": { "strength": 5 } },
-			{ "name": "Handcart", "cost": { "wood": 16, "iron": 6 }, "needs": { "strength": 8 } }
+			{ "name": "Big leather bag", "cost": { "leather": 5 }, "needs": { "strength": 15 } },
+			{ "name": "Leather backpack", "cost": { "wood": 2, "leather": 6 }, "needs": { "strength": 30 } },
+			{ "name": "Wheelbarrow", "cost": { "wood": 10, "iron": 3 }, "needs": { "strength": 25 } },
+			{ "name": "Handcart", "cost": { "wood": 16, "iron": 6 }, "needs": { "strength": 40 } }
 		] },
 		"lance": { "skill": "lance", "name": "Lance", "slot": "hands", "hand": "right_hand", "info": "Hunts. Needed for lance training.", "levels": [
 			{ "name": "Stone lance", "cost": { "wood": 1, "stone": 1 } },
-			{ "name": "Strong stone lance", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 4, "defence": 2 } },
-			{ "name": "Iron lance", "cost": { "wood": 3, "iron": 3 }, "needs": { "strength": 8, "defence": 4 } },
-			{ "name": "Long iron lance", "cost": { "wood": 4, "iron": 5 }, "needs": { "strength": 12, "defence": 6 } },
-			{ "name": "Steel lance", "cost": { "wood": 6, "iron": 8 }, "needs": { "strength": 16, "defence": 8 } },
-			{ "name": "Master's lance", "cost": { "wood": 8, "iron": 12 }, "needs": { "strength": 20, "defence": 10 } }
+			{ "name": "Strong stone lance", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 20, "defence": 10 } },
+			{ "name": "Iron lance", "cost": { "wood": 3, "iron": 3 }, "needs": { "strength": 40, "defence": 20 } },
+			{ "name": "Long iron lance", "cost": { "wood": 4, "iron": 5 }, "needs": { "strength": 60, "defence": 30 } },
+			{ "name": "Steel lance", "cost": { "wood": 6, "iron": 8 }, "needs": { "strength": 80, "defence": 40 } },
+			{ "name": "Master's lance", "cost": { "wood": 8, "iron": 12 }, "needs": { "strength": 100, "defence": 50 } }
 		] },
 		"sword": { "skill": "sword", "name": "Sword", "slot": "hands", "hand": "right_hand", "info": "Needed for sword training.", "levels": [
 			null,
-			{ "name": "Wooden sword", "cost": { "wood": 4, "stone": 2 }, "needs": { "strength": 5 } },
-			{ "name": "Iron sword", "cost": { "wood": 1, "iron": 6 }, "needs": { "strength": 10 } },
-			{ "name": "Long iron sword", "cost": { "wood": 2, "iron": 10 }, "needs": { "strength": 15 } },
-			{ "name": "Steel sword", "cost": { "wood": 6, "iron": 15 }, "needs": { "strength": 20 } },
-			{ "name": "Master's sword", "cost": { "wood": 8, "iron": 22 }, "needs": { "strength": 25 } }
+			{ "name": "Wooden sword", "cost": { "wood": 4, "stone": 2 }, "needs": { "strength": 25 } },
+			{ "name": "Iron sword", "cost": { "wood": 1, "iron": 6 }, "needs": { "strength": 50 } },
+			{ "name": "Long iron sword", "cost": { "wood": 2, "iron": 10 }, "needs": { "strength": 75 } },
+			{ "name": "Steel sword", "cost": { "wood": 6, "iron": 15 }, "needs": { "strength": 100 } },
+			{ "name": "Master's sword", "cost": { "wood": 8, "iron": 22 }, "needs": { "strength": 125 } }
 		] },
 		"bow": { "skill": "archery", "name": "Bow", "slot": "hands", "hand": "left_hand", "info": "Hunts 20% faster than a lance. Needed for bow training.", "levels": [
 			null,
-			{ "name": "Wooden bow", "cost": { "wood": 5, "stone": 1 }, "needs": { "strength": 3 } },
-			{ "name": "Hunting bow", "cost": { "wood": 6, "iron": 1 }, "needs": { "strength": 5 } },
-			{ "name": "War bow", "cost": { "wood": 8, "iron": 3 }, "needs": { "strength": 9 } },
-			{ "name": "Long war bow", "cost": { "wood": 10, "iron": 5 }, "needs": { "strength": 15 } },
-			{ "name": "Master's bow", "cost": { "wood": 14, "iron": 8 }, "needs": { "strength": 25 } }
+			{ "name": "Wooden bow", "cost": { "wood": 5, "stone": 1 }, "needs": { "strength": 15 } },
+			{ "name": "Hunting bow", "cost": { "wood": 6, "iron": 1 }, "needs": { "strength": 25 } },
+			{ "name": "War bow", "cost": { "wood": 8, "iron": 3 }, "needs": { "strength": 45 } },
+			{ "name": "Long war bow", "cost": { "wood": 10, "iron": 5 }, "needs": { "strength": 75 } },
+			{ "name": "Master's bow", "cost": { "wood": 14, "iron": 8 }, "needs": { "strength": 125 } }
 		] },
 		"shield": { "skill": "shield", "name": "Shield", "slot": "hands", "hand": "left_hand", "info": "Needed for shield training. Protects in a fight.", "with": "small_spear", "with_until": 4, "levels": [
 			null,
-			{ "name": "Wooden shield", "cost": { "wood": 6, "stone": 1 }, "needs": { "strength": 6, "defence": 3 } },
-			{ "name": "Shield with iron edge", "cost": { "wood": 6, "iron": 3 }, "needs": { "strength": 12, "defence": 6 } },
-			{ "name": "Iron shield", "cost": { "wood": 8, "iron": 6 }, "needs": { "strength": 18, "defence": 9 } },
-			{ "name": "Steel shield", "cost": { "wood": 8, "iron": 11 }, "needs": { "strength": 24, "defence": 12 } },
-			{ "name": "Master's shield", "cost": { "wood": 10, "iron": 16 }, "needs": { "strength": 30, "defence": 15 } }
+			{ "name": "Wooden shield", "cost": { "wood": 6, "stone": 1 }, "needs": { "strength": 30, "defence": 15 } },
+			{ "name": "Shield with iron edge", "cost": { "wood": 6, "iron": 3 }, "needs": { "strength": 60, "defence": 30 } },
+			{ "name": "Iron shield", "cost": { "wood": 8, "iron": 6 }, "needs": { "strength": 90, "defence": 45 } },
+			{ "name": "Steel shield", "cost": { "wood": 8, "iron": 11 }, "needs": { "strength": 120, "defence": 60 } },
+			{ "name": "Master's shield", "cost": { "wood": 10, "iron": 16 }, "needs": { "strength": 150, "defence": 75 } }
 		] }
 	}
 }

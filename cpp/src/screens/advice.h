@@ -19,7 +19,7 @@ String describe_fit(const Town *town, const std::vector<Person *> &people, const
 
 /// What an item does for its owner, in a line.
 String describe_item(const Item &item, const Person *person = nullptr);
-/// "Needs 6 strength and 3 defence"
+/// "Needs 30 strength and 15 defence"
 String describe_needs(const Item &item);
 
 /// "miners", "footmen"

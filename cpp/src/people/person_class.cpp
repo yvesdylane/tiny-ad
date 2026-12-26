@@ -51,3 +51,7 @@ double PersonClass::get_gain(const String &activity) const {
 	static const char *NAMES[] = { "opposite", "far", "near", "own" };
 	return Rules::get("gains")[NAMES[get_fit(activity)]];
 }
+
+int PersonClass::get_least_health() const {
+	return Rules::get("least_health")[is_soldier() ? "soldier" : get_tier() == 0 ? "citizen" : "worker"];
+}

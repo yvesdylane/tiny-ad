@@ -18,10 +18,16 @@ Dictionary PersonCheck::live(const Dictionary &source, const Array &steps, int s
 	person.traits = source.get("traits", "");
 	person.level = source.get("level", 1);
 	person.skills = Dictionary(source.get("skills", Dictionary())).duplicate(true);
-	const Array stats = source.get("stats", Array::make(5, 5, 5, 5)), class_stats = source.get("class_stats", stats);
+	const Array stats = source.get("stats", Array::make(75, 25, 25, 25)), class_stats = source.get("class_stats", stats);
 	for (int i = 0; i < 4; i++) {
 		person.stats[i] = stats[i];
 		person.class_stats[i] = class_stats[i];
+	}
+	if (source.has("points")) {
+		person.spread_points(source["points"], random);
+	}
+	if (source.get("old", false)) {
+		person.enlarge_old_stats();
 	}
 	if (source.get("guess", false)) {
 		person.guess_level();

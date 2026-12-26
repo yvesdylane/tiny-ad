@@ -32,6 +32,8 @@ public:
 	/// How well an activity suits this class, and how much more or less they gain from it.
 	Fit get_fit(const String &activity) const;
 	double get_gain(const String &activity) const;
+	/// The health that someone who begins in this class has at least.
+	int get_least_health() const;
 	/// The stat that opposite training costs, or -1.
 	int get_lowered_stat() const { return rules.get("opposite_lowers", -1); }
 	/// The skills this class learns by chance.

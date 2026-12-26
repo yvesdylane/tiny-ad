@@ -109,7 +109,7 @@ struct Person {
 	/// With a weapon it also depends on their skill.
 	double get_use(const Dictionary &uses) const;
 
-	/// What it takes to use an item and they don't have, such as "Needs 6 strength". Empty when they can.
+	/// What it takes to use an item and they don't have, such as "Needs 30 strength". Empty when they can.
 	String find_missing_for(const Item &item) const;
 
 	/// Lets them do something for a while. boost makes only the skill grow faster,
@@ -122,6 +122,10 @@ struct Person {
 	void take_class(const PersonClass &next, const Ref<RandomNumberGenerator> &random, String &news);
 	/// The chance of each skill that they don't know yet, when their class learns one.
 	std::vector<double> get_lesson_chances() const;
+	/// Gives someone new their stats: enough health for their class, and the rest by chance.
+	void spread_points(int points, const Ref<RandomNumberGenerator> &random);
+	/// Brings the stats of a save from before 2026-12-26 to the size they have now.
+	void enlarge_old_stats();
 	/// Sets what a save from before the personal levels does not have.
 	void guess_level();
 

@@ -39,6 +39,7 @@ Dictionary Town::save() const {
 	saved["extra_meal_given"] = extra_meal_given;
 	saved["automatic_rations"] = Array::make(automatic_rations[0], automatic_rations[1], automatic_rations[2]);
 	saved["start"] = start_name;
+	saved["big_stats"] = true;
 	saved["items"] = items.duplicate(true);
 	saved["orders"] = save_orders();
 	saved["religion"] = religion;
@@ -210,6 +211,9 @@ void Town::restore(const Dictionary &saved) {
 			}
 		} else { // from before the class system
 			person->guess_level();
+		}
+		if (!saved.has("big_stats")) { // from before people had 150 points and more
+			person->enlarge_old_stats();
 		}
 		person->held = Item::load(entry.get("held", Array()));
 		person->worn = Item::load(entry.get("worn", Array()));
