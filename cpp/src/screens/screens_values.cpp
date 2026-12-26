@@ -128,6 +128,8 @@ public:
 		row(panel, 3, "skull", "Losses", losses < 0 ? "People miss the dead" : "Nobody has died", losses, true);
 		row(panel, 4, "scales", "Administrator", leader > 0 ? "Keeps the town in order" : "None yet", leader, true);
 		row(panel, 5, "temple", "Religion", temple ? faith > 0 ? "Priests in the temple raise it" : "Nobody prays in the temple" : "No temple yet. Build one to raise morale", faith, true);
+		const int beauty = town->get_morale_part("decorations");
+		row(panel, 6, "fountain", "Decorations", beauty > 0 ? vformat("People like a beautiful town, up to %d", rules["decorations_most"]) : String("Trees, flags and fountains please people"), beauty, true);
 	}
 
 private:

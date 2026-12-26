@@ -77,10 +77,10 @@ private:
 	bool free = true;
 };
 
-/// A wall from one point to another, as in 0 A.D.: two clicks, or one drag. It holds on to the ends of other walls.
+/// A wall, fence or pavement from one point to another, as in 0 A.D.: two clicks, or one drag. It holds on to the ends of other walls.
 class WallPlacement : public Placement {
 public:
-	WallPlacement(Town *town, int level);
+	WallPlacement(Town *town, const String &kind, int level);
 	~WallPlacement() override;
 
 	void move(const Vector3 &place) override;

@@ -46,6 +46,16 @@ void Town::update_territory() {
 		person->border_next = share * territory.get_route(person->border_part).size();
 	}
 	show_border();
+
+	double paved = 0;
+	for (const std::unique_ptr<Place> &place : places) {
+		if (place->built && place->node->get_kind() == "pavement" && territory.has(place->node->get_position())) {
+			const Vector2 plot = get_plot(place->node);
+			paved += plot.x * plot.y;
+		}
+	}
+	const float area = territory.get_area();
+	paved_share = area > 0 ? paved / area : 0;
 }
 
 /// A line on the ground, that fades towards the inside.

@@ -213,9 +213,16 @@ void Building::set_length(float value) {
 	}
 }
 
+void Building::set_open(bool value) {
+	if (open != value) {
+		open = value;
+		show_model();
+	}
+}
+
 void Building::set_rise(float value) {
 	rise = value;
-	set_scale(Vector3(is_wall() ? length / (is_short() ? WALL_LENGTH / 2 : WALL_LENGTH) : 1.0f, rise, 1));
+	set_scale(Vector3(is_line() ? length / (is_short() ? WALL_LENGTH / 2 : WALL_LENGTH) : 1.0f, rise, 1));
 }
 
 void Building::_bind_methods() {
@@ -224,7 +231,8 @@ void Building::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_level_count"), &Building::get_level_count);
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM,
 						 "town_centre,house,farm,field,storehouse,woodcutter,blacksmith,barracks,archery_range,stable,"
-						 "temple,school,watchtower,wall,wall_post,wall_tower,gate,camp"),
+						 "temple,school,watchtower,wall,wall_post,wall_tower,gate,camp,"
+						 "animal_pen,fence,fence_gate,pavement,flag,fountain,decorative_tree,fruit_bush,planted_tree"),
 			"set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "level", PROPERTY_HINT_RANGE, "1,3,1,or_greater"), "set_level", "get_level");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "team_color"), "set_team_color", "get_team_color");

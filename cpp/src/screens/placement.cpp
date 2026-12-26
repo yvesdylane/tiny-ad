@@ -28,8 +28,8 @@ String describe(const Dictionary &cost) {
 } // namespace
 
 std::unique_ptr<Placement> Placement::make(Town *town, const String &kind, int level) {
-	if (kind == "wall") {
-		return std::make_unique<WallPlacement>(town, level);
+	if (Building::get_line(kind) == kind) {
+		return std::make_unique<WallPlacement>(town, kind, level);
 	}
 	return std::make_unique<BuildingPlacement>(town, kind, level);
 }
@@ -112,9 +112,9 @@ BuildingPlacement::BuildingPlacement(Town *town, const String &kind, int level, 
 void BuildingPlacement::move(const Vector3 &place) {
 	Vector3 here = keep_on_map(place);
 	if (kind == "wall_tower") {
-		town->find_wall_end(here, TOWER_REACH, here);
-	} else if (kind == "gate") {
-		const Place *wall = town->find_wall_for_gate(here, GATE_REACH);
+		town->find_wall_end("wall", here, TOWER_REACH, here);
+	} else if (Building::is_gate(kind)) {
+		const Place *wall = town->find_wall_for_gate(kind, here, GATE_REACH);
 		if (wall) {
 			here = wall->node->get_position();
 			ghost->set_rotation(wall->node->get_rotation());
@@ -133,7 +133,7 @@ void BuildingPlacement::turn(float angle) {
 void BuildingPlacement::drag(const Vector3 &from, const Vector3 &to) {
 	move(from);
 	const Vector3 way = to - ghost->get_position();
-	if (Vector2(way.x, way.z).length() > 1 && !(kind == "gate" && town->find_wall_for_gate(ghost->get_position(), 0.5))) {
+	if (Vector2(way.x, way.z).length() > 1 && !(Building::is_gate(kind) && town->find_wall_for_gate(kind, ghost->get_position(), 0.5))) {
 		ghost->set_rotation(Vector3(0, Math::atan2(-way.x, -way.z), 0));
 		update();
 	}
@@ -152,8 +152,8 @@ String BuildingPlacement::get_advice() const {
 		const String trouble = find_trouble();
 		return trouble.is_empty() ? vformat("Moving it costs %s. It stays closed until builders set it up again", describe(get_cost())) : trouble;
 	}
-	if (kind != "gate" && kind != "wall_tower") {
-		const bool outside = kind != "town_centre" && is_outside(ghost->get_position());
+	if (!Building::is_gate(kind) && kind != "wall_tower") {
+		const bool outside = kind != "town_centre" && !Rules::get_building(kind).has("small") && is_outside(ghost->get_position());
 		return outside ? "Outside your border it is easier to capture. Click to build here" : "Click to build here. Drag to turn it, hold Shift to build more";
 	}
 	const String trouble = find_trouble();
@@ -161,9 +161,9 @@ String BuildingPlacement::get_advice() const {
 		return trouble;
 	}
 	if (town->find_wall_under(kind, ghost->get_position())) {
-		return vformat("On this wall it costs only %s. Click to build", describe(get_cost()));
+		return vformat("On this %s it costs only %s. Click to build", Building::get_line(kind) == "fence" ? "fence" : "wall", describe(get_cost()));
 	}
-	return vformat("It costs %s here, and less on a finished wall", describe(get_cost()));
+	return vformat("It costs %s here, and less on a finished %s", describe(get_cost()), Building::get_line(kind) == "fence" ? "fence" : "wall");
 }
 
 Dictionary BuildingPlacement::get_cost() const {
@@ -182,12 +182,13 @@ void BuildingPlacement::update() {
 	show_free(floor, free);
 }
 
-// A wall
+// A wall, fence or pavement
 
-WallPlacement::WallPlacement(Town *town, int level) :
-		Placement(town, "wall", level) {
+WallPlacement::WallPlacement(Town *town, const String &kind, int level) :
+		Placement(town, kind, level) {
 	for (Building *&post : posts) {
-		post = add_ghost("wall_post");
+		post = add_ghost(kind == "wall" ? String("wall_post") : kind);
+		post->set_length(Building::WALL_LENGTH / 2); // the others show a short piece until the first click
 	}
 	posts[1]->set_visible(false);
 }
@@ -203,7 +204,7 @@ WallPlacement::~WallPlacement() {
 
 Vector3 WallPlacement::hold_on(const Vector3 &place) const {
 	Vector3 end = keep_on_map(place);
-	town->find_wall_end(end, WALL_REACH, end);
+	town->find_wall_end(kind, end, WALL_REACH, end);
 	return end;
 }
 
@@ -237,7 +238,7 @@ void WallPlacement::update() {
 	pieces = town->plan_wall(from, to);
 	while (ghosts.size() < pieces.size()) {
 		Ghost ghost;
-		ghost.node = add_ghost("wall");
+		ghost.node = add_ghost(kind);
 		ghost.floor = add_floor(ghost.node, Vector2(Building::WALL_LENGTH, 8));
 		ghosts.push_back(ghost);
 	}
@@ -258,36 +259,37 @@ void WallPlacement::update() {
 	}
 	posts[0]->set_position(from);
 	posts[1]->set_position(to);
-	posts[1]->set_visible(!pieces.empty());
+	posts[0]->set_visible(kind == "wall" || pieces.empty());
+	posts[1]->set_visible(kind == "wall" && !pieces.empty());
 }
 
 String WallPlacement::find_trouble() const {
 	if (pieces.empty()) {
-		return "Make the wall a bit longer";
+		return "Make it a bit longer";
 	}
 	if (!free) {
-		return "Something is in the way of the wall";
+		return "Something is in the way of the " + kind;
 	}
-	return town->find_missing(town->get_wall_cost(pieces, level));
+	return town->find_missing(town->get_wall_cost(kind, pieces, level));
 }
 
 void WallPlacement::build(const std::vector<Person *> &group) {
-	town->build_wall(pieces, group, level);
+	town->build_wall(kind, pieces, group, level);
 	from = to; // with Shift the next one goes on from here
 	update();
 }
 
 String WallPlacement::get_advice() const {
 	if (!begun) {
-		return "Press where the wall begins and drag to its other end";
+		return "Press where the " + kind + " begins and drag to its other end";
 	}
 	if (pieces.empty()) {
-		return drawing ? "Drag to where the wall ends" : "Click where the wall ends";
+		return (drawing ? String("Drag to where the ") : String("Click where the ")) + kind + " ends";
 	}
 	if (!free) {
 		return find_trouble();
 	}
 	const String trouble = find_trouble();
-	const bool outside = std::any_of(pieces.begin(), pieces.end(), [this](const WallPiece &piece) { return is_outside(piece.place); });
-	return vformat(outside ? "This wall costs %s, and leaves your border. " : "This wall costs %s. ", describe(town->get_wall_cost(pieces, level))) + (!trouble.is_empty() ? trouble : drawing ? String("Let go to build it") : String("Click to build it"));
+	const bool outside = kind == "wall" && std::any_of(pieces.begin(), pieces.end(), [this](const WallPiece &piece) { return is_outside(piece.place); });
+	return vformat(outside ? "This %s costs %s, and leaves your border. " : "This %s costs %s. ", kind, describe(town->get_wall_cost(kind, pieces, level))) + (!trouble.is_empty() ? trouble : drawing ? String("Let go to build it") : String("Click to build it"));
 }

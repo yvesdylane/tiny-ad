@@ -61,6 +61,7 @@ bool Town::advance(double delta) {
 	advance_recruits(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
+		open_gates();
 		slice = 0;
 	}
 	if (map_changed) {
@@ -381,7 +382,7 @@ void Town::decide_work(Person *person, const Place *was_in) {
 	} else if (task == "build") { // somewhere along the walls
 		const float along = random->randf_range(-1, 1);
 		const Vector3 sides[] = { Vector3(half.x, 0, half.y * along), Vector3(-half.x, 0, half.y * along), Vector3(half.x * along, 0, half.y), Vector3(half.x * along, 0, -half.y) };
-		const bool wall = place->node->is_wall(); // its short sides touch the next piece
+		const bool wall = place->node->is_line(); // its short sides touch the next piece
 		Vector3 spot = sides[wall ? 2 + random->randi() % 2 : random->randi() % 4];
 		for (const Vector3 &side : sides) { // of two sides, the nearer
 			if (wall && side.x != sides[2].x) {
@@ -433,7 +434,7 @@ void Town::decide_patrol(Person *person) {
 	}
 	std::vector<Place *> stops;
 	for (const std::unique_ptr<Place> &place : places) {
-		if (person->chosen_place ? place.get() == person->chosen_place : place->node->get_kind() != "wall") {
+		if (person->chosen_place ? place.get() == person->chosen_place : place->node->get_kind() != "wall" && !Rules::get_building(place->node->get_kind()).has("small")) {
 			stops.push_back(place.get());
 		}
 	}
@@ -653,6 +654,13 @@ void Town::finish(Person *person) {
 		if (person->stage == Person::RESTING && person->is_idle() && !person->refusing && person->load_amount == 0 && person->steps.empty()) {
 			const float reach = Rules::get("walking")["wander"];
 			std::vector<Vector3> taken = get_taken_places({ person });
+			if (random->randf() < 0.4) { // a fountain is where people like to be
+				const auto fountain = std::find_if(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->built && place->node->get_kind() == "fountain" && place->node->get_position().distance_to(person->home) < 50; });
+				if (fountain != places.end()) {
+					walk(person, find_room((*fountain)->node->get_position() + Vector3(random->randf_range(5, 8), 0, 0).rotated(UP, random->randf_range(0, Math::TAU)), taken));
+					return;
+				}
+			}
 			walk(person, find_room(person->home + Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach)), taken));
 		} else {
 			decide(person);
@@ -789,7 +797,11 @@ void Town::finish_building(Place *place) {
 		place->built = true;
 		tell(name + String(" is ready"));
 	}
-	if (!moved) {
+	if (const String growing = Rules::get_building(place->node->get_kind()).get("plants", ""); !growing.is_empty()) {
+		plant(place, growing);
+		return;
+	}
+	if (!moved && !Rules::get_building(place->node->get_kind()).has("small")) {
 		raise_field_by_making("building", place->node->get_kind(), place->node->get_level());
 	}
 	show_progress(place);
@@ -805,6 +817,18 @@ void Town::finish_building(Place *place) {
 		}
 	}
 	paths_changed = changed = map_changed = true;
+}
+
+/// What was planted grows in the place of its site, and belongs to nature from now on.
+void Town::plant(Place *place, const String &kind) {
+	Source *source = add_nature(kind, 1 + random->randi() % 3, place->node->get_position(), place->node->get_rotation().y);
+	source->plant->set_variant(1 + random->randi() % source->plant->get_variant_count());
+	source->variant = source->plant->get_variant();
+	source->amount = 0;
+	source->days_to_grow = (double)Dictionary(Rules::get("nature")[kind])["days"] * (source->is_bush() ? 1 : 1 - STUMP_TIME);
+	show_source(source);
+	remove(place, true); // those who planted it go on
+	changed = map_changed = true;
 }
 
 /// A felled tree leaves a stump and grows again, a bush carries berries again, another animal comes, a deposit is gone.

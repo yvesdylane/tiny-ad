@@ -86,6 +86,25 @@ String TownCheck::build(const String &kind, const Vector3 &position, int level, 
 	return missing;
 }
 
+String TownCheck::draw(const String &kind, const Vector3 &from, const Vector3 &to, bool finish) {
+	const std::vector<WallPiece> pieces = town->plan_wall(from, to);
+	for (const WallPiece &piece : pieces) {
+		if (!town->is_free(kind, piece.place, piece.turn, piece.length)) {
+			return "In the way";
+		}
+	}
+	String missing = town->find_missing_level(Rules::get_building(kind).get("needs", Dictionary()));
+	missing = missing.is_empty() ? town->find_missing(town->get_wall_cost(kind, pieces)) : missing;
+	if (missing.is_empty()) {
+		const size_t before = town->places.size();
+		town->build_wall(kind, pieces, {});
+		for (size_t i = before; finish && i < town->places.size(); i++) {
+			town->finish_building(town->places[i].get());
+		}
+	}
+	return missing;
+}
+
 String TownCheck::upgrade(int number, bool finish) {
 	Place *place = town->places[number].get();
 	String missing = town->find_upgrade_lock(place);
@@ -136,6 +155,9 @@ Dictionary TownCheck::look() const {
 	Dictionary seen;
 	seen["effects"] = town->effects;
 	seen["general"] = town->general_level;
+	seen["paved"] = town->paved_share;
+	seen["decorations"] = town->get_morale_part("decorations");
+	seen["speed"] = town->get_speed(town->people[0].get());
 	const Place *forge = town->find_forge();
 	seen["forge"] = forge ? forge->node->get_kind() : String();
 	seen["item_bonus"] = town->get_item_bonus();
@@ -170,6 +192,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("send", "group", "place"), &TownCheck::send);
 	ClassDB::bind_method(D_METHOD("send_to_school", "number", "days"), &TownCheck::send_to_school);
 	ClassDB::bind_method(D_METHOD("build", "kind", "position", "level", "finish"), &TownCheck::build);
+	ClassDB::bind_method(D_METHOD("draw", "kind", "from", "to", "finish"), &TownCheck::draw);
 	ClassDB::bind_method(D_METHOD("upgrade", "place", "finish"), &TownCheck::upgrade);
 	ClassDB::bind_method(D_METHOD("move", "place", "position", "finish"), &TownCheck::move);
 	ClassDB::bind_method(D_METHOD("remove", "place", "lost"), &TownCheck::remove);

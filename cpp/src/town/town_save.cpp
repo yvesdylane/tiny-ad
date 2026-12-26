@@ -133,9 +133,16 @@ Dictionary Town::save() const {
 
 	Dictionary nature;
 	for (const std::unique_ptr<Source> &source : sources) {
-		nature[String(source->node->get_name())] = Array::make(source->amount, source->days_to_grow);
+		nature[String(source->node->get_name())] = Array::make(source->amount, source->days_to_grow, source->full);
 	}
 	saved["nature"] = nature;
+	list = Array();
+	for (const std::unique_ptr<Source> &source : sources) {
+		if (source->added && !source->is_gone()) {
+			list.push_back(Array::make(source->node->get_name(), source->kind, source->variant, source->node->get_position(), source->node->get_rotation().y));
+		}
+	}
+	saved["added"] = list;
 	saved["animals"] = save_creatures();
 	return saved;
 }
@@ -223,7 +230,12 @@ void Town::restore(const Dictionary &saved) {
 	hungry_days = saved.get("hungry_days", 0);
 
 	const Dictionary kinds = Rules::data()["buildings"], tasks = Rules::get("tasks");
-	Array list = saved.get("places", Array());
+	Array list = saved.get("added", Array());
+	for (int i = 0; i < list.size(); i++) {
+		const Array entry = list[i];
+		add_nature(entry[1], entry[2], entry[3], entry[4], entry[0]);
+	}
+	list = saved.get("places", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Dictionary entry = list[i];
 		if (!kinds.has(entry["kind"])) {
@@ -356,7 +368,8 @@ void Town::restore(const Dictionary &saved) {
 	const Dictionary nature = saved.get("nature", Dictionary());
 	for (const std::unique_ptr<Source> &source : sources) {
 		const Array entry = nature.get(String(source->node->get_name()), Array());
-		if (entry.size() == 2) {
+		if (entry.size() >= 2) {
+			source->full = entry.size() > 2 ? (double)entry[2] : source->full;
 			source->amount = entry[0];
 			source->days_to_grow = entry[1];
 			show_source(source.get());

@@ -65,22 +65,32 @@ public:
 	/// How many levels this kind of building has.
 	int get_level_count() const { return get_meshes().size(); }
 
-	/// Walls and gates can be a bit longer or shorter, to fit in a line. Very short walls have a model of their own.
+	/// What is drawn from one point to another: "wall", "fence" or "pavement". Gates belong to the
+	/// line that they stand in. Empty for the other buildings.
+	static String get_line(const String &kind) { return kind == "gate" ? String("wall") : kind == "fence_gate" ? String("fence") : kind == "wall" || kind == "fence" || kind == "pavement" ? kind : String(); }
+	static bool is_gate(const String &kind) { return kind == "gate" || kind == "fence_gate"; }
+	String get_line() const { return get_line(kind); }
+	bool is_line() const { return !get_line().is_empty(); }
+	bool is_wall() const { return get_line() == "wall"; }
+
+	/// Pieces of a line can be a bit longer or shorter, to fit in it. Very short ones have a model of their own.
 	static constexpr float WALL_LENGTH = 14.7;
-	bool is_wall() const { return kind == "wall" || kind == "gate"; }
 	void set_length(float value);
 	float get_length() const { return length; }
-	bool is_short() const { return kind == "wall" && length < WALL_LENGTH * 0.75; }
+	bool is_short() const { return is_line() && !is_gate(kind) && length < WALL_LENGTH * 0.75; }
+	/// Fence gates open for people.
+	void set_open(bool value);
 	/// How much of it stands above the ground, from 0 to 1.
 	void set_rise(float value);
 
 protected:
 	static void _bind_methods();
 	String get_folder() const override { return "buildings"; }
-	String get_file() const override { return is_short() ? String("wall_short") : kind; }
+	String get_file() const override { return is_short() ? String(kind + String("_short")) : open ? String(kind + String("_open")) : kind; }
 
 private:
 	float length = WALL_LENGTH, rise = 1;
+	bool open = false;
 };
 
 /// A tree, bush, rock or deposit. Variants are different shapes of the same thing.

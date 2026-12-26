@@ -41,6 +41,7 @@ public:
 	/// From the border to the inside, for a point of a closed line.
 	static Vector3 get_inwards(const PackedVector3Array &line, int number);
 
+	float get_area() const;
 	float get_distance_to_border(const Vector3 &place) const;
 	float get_direction(const Vector3 &place) const;
 	/// The part that has all these places of the border.

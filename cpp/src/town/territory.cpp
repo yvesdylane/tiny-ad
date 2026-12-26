@@ -156,6 +156,17 @@ Vector3 Territory::get_inwards(const PackedVector3Array &line, int number) {
 	return Vector3(-way.z, 0, way.x).normalized();
 }
 
+float Territory::get_area() const {
+	float area = 0;
+	for (const PackedVector3Array &line : lines) {
+		for (int i = 0; i < line.size(); i++) {
+			const Vector3 a = line[i], b = line[(i + 1) % line.size()];
+			area += (a.x * b.z - b.x * a.z) / 2;
+		}
+	}
+	return Math::abs(area);
+}
+
 float Territory::get_distance_to_border(const Vector3 &place) const {
 	float least = 1e9;
 	for (const PackedVector3Array &line : lines) {
