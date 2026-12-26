@@ -187,6 +187,7 @@ func move(point: Vector2, buttons: int) -> void:
 	add_modifiers(event)
 	Input.parse_input_event(event)
 	Input.warp_mouse(point) # the game also asks where it is
+	root.propagate_notification(Node.NOTIFICATION_WM_MOUSE_ENTER) # the hints of buttons need it
 
 
 func touch(point: Vector2, button: MouseButton, pressed: bool) -> void:
