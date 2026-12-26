@@ -82,7 +82,7 @@
 		"weapons": {
 			"hands": { "damage": 2, "seconds": 1.6, "lands": 0.6, "reach": 2.4, "animation": "quarrel", "activity": "patrol", "skill": "guarding" },
 			"knife": { "share": 0.23, "seconds": 1.4, "lands": 0.55, "reach": 2.4, "animation": "stab", "activity": "bow", "skill": "archery" },
-			"lance": { "seconds": 1.9, "lands": 0.55, "reach": 3.4, "animation": "stab", "activity": "lance", "skill": "lance", "brave": true },
+			"lance": { "seconds": 1.6, "lands": 0.55, "reach": 3.4, "animation": "stab", "activity": "lance", "skill": "lance", "brave": true },
 			"sword": { "seconds": 1.4, "lands": 0.55, "reach": 2.7, "animation": "strike", "activity": "sword", "skill": "sword", "brave": true },
 			"axe": { "seconds": 1.7, "lands": 0.55, "reach": 2.7, "animation": "swing_axe", "activity": "axe", "skill": "axe", "brave": true },
 			"shield": { "seconds": 1.9, "lands": 0.55, "reach": 2.8, "animation": "bash", "activity": "shield", "skill": "shield", "brave": true, "block": [0.2, 0.3, 0.4, 0.5, 0.6, 0.7] },

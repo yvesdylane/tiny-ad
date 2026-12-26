@@ -62,7 +62,7 @@
 			{ "name": "Wheelbarrow", "cost": { "wood": 10, "iron": 3 }, "needs": { "strength": 25 } },
 			{ "name": "Handcart", "cost": { "wood": 16, "iron": 6 }, "needs": { "strength": 40 } }
 		] },
-		"lance": { "skill": "lance", "name": "Lance", "slot": "hands", "hand": "right_hand", "info": "Hunts. Needed for lance training.", "damage": [7, 9, 12, 15, 18, 22], "levels": [
+		"lance": { "skill": "lance", "name": "Lance", "slot": "hands", "hand": "right_hand", "info": "Hunts. Needed for lance training.", "damage": [5, 6, 8, 10, 12, 15], "levels": [
 			{ "name": "Stone lance", "cost": { "wood": 1, "stone": 1 } },
 			{ "name": "Strong stone lance", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 20, "defence": 10 } },
 			{ "name": "Iron lance", "cost": { "wood": 3, "iron": 3 }, "needs": { "strength": 40, "defence": 20 } },

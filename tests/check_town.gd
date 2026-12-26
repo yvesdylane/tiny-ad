@@ -205,6 +205,8 @@ func check_weapons() -> void:
 	check("a wooden sword does 7 x 200/50 x 0.7: %.1f" % plain, is_equal_approx(plain, 19.6))
 	check("a master's sword more than twice as much", hits.call(6, 0).damage > plain * 2)
 	check("skill 10 makes it 1.3 / 0.7", is_equal_approx(hits.call(2, 10).damage, plain * 1.3 / 0.7))
+	for level in range(2, 7):
+		check("level %d: an axe hits harder than a sword, a sword harder than a lance" % level, hits.call(level, 0, "axe").damage > hits.call(level, 0).damage and hits.call(level, 0).damage > hits.call(level, 0, "lance").damage)
 	var near: float = hits.call(2, 0, "bow").reach
 	check("a simple bow shoots 15 far", is_equal_approx(near, 15))
 	check("a master's bow 25", is_equal_approx(hits.call(6, 0, "bow").reach, 25))
