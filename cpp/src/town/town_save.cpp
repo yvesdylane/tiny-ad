@@ -81,6 +81,8 @@ Dictionary Town::save() const {
 		entry["school_days"] = person->school_days;
 		entry["refusing"] = person->refusing;
 		entry["held"] = person->held.save();
+		entry["book"] = person->book;
+		entry["reads"] = person->reads;
 		entry["worn"] = person->worn.save();
 		entry["keeps_item"] = person->keeps_item;
 		entry["load"] = person->load;
@@ -146,10 +148,21 @@ Dictionary Town::save() const {
 	list = Array();
 	for (const std::unique_ptr<Source> &source : sources) {
 		if (source->added && !source->is_gone()) {
-			list.push_back(Array::make(source->node->get_name(), source->kind, source->variant, source->node->get_position(), source->node->get_rotation().y));
+			list.push_back(Array::make(source->node->get_name(), source->kind, source->variant, source->node->get_position(), source->node->get_rotation().y, source->book));
 		}
 	}
 	saved["added"] = list;
+	list = Array();
+	const TypedArray<Node> nodes = world->get_children();
+	for (int i = 0; i < nodes.size(); i++) {
+		const NatureObject *ruin = Object::cast_to<NatureObject>(nodes[i]);
+		if (ruin && ruin->get_kind() == "ruin") {
+			list.push_back(Array::make(ruin->get_variant(), ruin->get_position(), ruin->get_rotation().y));
+		}
+	}
+	saved["ruins"] = list;
+	saved["books"] = books.duplicate();
+	saved["known"] = known.duplicate();
 	saved["animals"] = save_creatures();
 	return saved;
 }
@@ -241,8 +254,15 @@ void Town::restore(const Dictionary &saved) {
 	Array list = saved.get("added", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Array entry = list[i];
-		add_nature(entry[1], entry[2], entry[3], entry[4], entry[0]);
+		add_nature(entry[1], entry[2], entry[3], entry[4], entry[0])->book = entry.size() > 5 ? (String)entry[5] : String();
 	}
+	list = saved.get("ruins", Array());
+	for (int i = 0; i < list.size(); i++) {
+		const Array entry = list[i];
+		add_ruin(entry[0], entry[1], entry[2]);
+	}
+	books = Array(saved.get("books", Array())).duplicate();
+	known = Dictionary(saved.get("known", Dictionary())).duplicate();
 	list = saved.get("places", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Dictionary entry = list[i];
@@ -314,6 +334,8 @@ void Town::restore(const Dictionary &saved) {
 		}
 		person->health = MIN((double)entry.get("health", 1e9), person->get_stat(Fighter::HEALTH));
 		person->held = Item::load(entry.get("held", Array()));
+		person->book = entry.get("book", "");
+		person->reads = entry.get("reads", "");
 		person->worn = Item::load(entry.get("worn", Array()));
 		person->keeps_item = entry.get("keeps_item", false);
 		hold(person, entry["load"], entry["load_amount"]);

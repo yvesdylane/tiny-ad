@@ -186,7 +186,7 @@ double Town::get_school_points(const Person *person, const String &field) const 
 		points = Dictionary(Rules::get("fields")[field])["school"];
 		points *= person->get_skill_level(work.get("skill", "")) >= (int)rules["skilled_from"] ? (double)rules["skilled"] : 1.0;
 	} else { // scholars raise every field
-		points = (double)rules["scholar"] * (field == "military" ? (double)rules["scholar_military"] : 1.0) * (1 + person->get_bonus("technology"));
+		points = (double)rules["scholar"] * (field == "military" ? (double)rules["scholar_military"] : 1.0) * (1 + person->get_bonus("technology")) * (has_building("library") ? (double)Rules::get_building("library")["scholars"] : 1.0);
 	}
 	return points * get_school_speed(person);
 }

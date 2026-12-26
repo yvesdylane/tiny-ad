@@ -112,11 +112,18 @@ void Town::learn(Person *person, double days) {
 		if (person->stage != Person::WORKING) {
 			return; // still on the way
 		}
-		const double lessons = days * (1 + get_help("school", "study"));
-		study(person, lessons);
+		const bool reads = !person->reads.is_empty();
+		const double lessons = reads ? days : days * (1 + get_help("school", "study"));
+		if (!reads) {
+			study(person, lessons);
+		}
 		if ((person->school_days -= lessons) <= 0) {
 			person->school_days = 0;
-			tell("Someone is back from school");
+			if (reads) {
+				finish_book(person);
+			} else {
+				tell("Someone is back from school");
+			}
 			share_items();
 			decide(person);
 		}
@@ -139,7 +146,7 @@ void Town::learn(Person *person, double days) {
 	}
 	// School is for the field, not for the person, but those without a field learn to read.
 	const Dictionary work = Rules::get_task(person->task);
-	if (at_school && !String(work["field"]).is_empty()) {
+	if (at_school ? !String(work["field"]).is_empty() : !work.has("activity")) {
 		return;
 	}
 	const String skill = at_school ? "knowledge" : work["skill"], activity = at_school ? "study" : work["activity"];
@@ -181,6 +188,7 @@ void Town::send_to_school(Person *person, int days) {
 }
 
 void Town::call_back(Person *person) {
+	stop_reading(person);
 	person->school_days = 0;
 	share_items();
 	decide(person);
@@ -374,6 +382,7 @@ void Town::die(Person *person, const String &how) {
 	person->source = nullptr;
 	person->place = nullptr;
 	leave_order(person);
+	drop_book(person);
 	add_item(person->held); // the others can use them
 	add_item(person->worn);
 	person->held = person->worn = Item();

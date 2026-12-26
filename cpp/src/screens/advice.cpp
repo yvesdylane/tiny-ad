@@ -15,6 +15,9 @@ String get_item_name(const Dictionary &work) {
 
 String find_building_lock(const Town *town, const String &kind, int level) {
 	const Dictionary building = Rules::get_building(kind);
+	if (!town->is_known(kind)) {
+		return "Nobody knows how to build it. A book may tell";
+	}
 	if (!building.has("once") && !building.has("early") && !town->has_building("town_centre")) {
 		return "Needs a town centre";
 	}
@@ -48,7 +51,7 @@ String find_task_lock(const Town *town, const String &task) {
 	if (work.has("needs") && !town->has_building(work["needs"])) {
 		return work["locked"];
 	}
-	const bool trains = Dictionary(Rules::get("activities")[work["activity"]]).get("training", false);
+	const bool trains = Dictionary(Rules::get("activities")[work.get("activity", "")]).get("training", false);
 	return !trains || !work.has("items") || town->has_item_for(task) ? String() : vformat("Needs %s. Order one at the forge", Person::with_article(get_item_name(work)));
 }
 

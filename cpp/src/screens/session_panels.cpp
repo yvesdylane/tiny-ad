@@ -33,11 +33,17 @@ String get_source_name(const Source *source) {
 	if (source->creature) {
 		return source->creature->kind->name;
 	}
+	if (!source->book.is_empty()) {
+		return Town::describe_book(source->book)["name"];
+	}
 	const String name = source->kind.replace("_", " ");
 	return name.left(1).to_upper() + name.substr(1);
 }
 
 Ref<Texture2D> get_source_picture(const Source *source) {
+	if (!source->book.is_empty()) {
+		return ui::icon("scroll");
+	}
 	return ui::hud_picture(source->is_bush() ? String("bush") : source->creature || source->kind.ends_with("deposit") ? source->kind : String("tree"));
 }
 
@@ -627,6 +633,13 @@ void Session::source_details(Control *panel, Source *source) {
 		creature_details(panel, source->creature);
 		return;
 	}
+	if (!source->book.is_empty()) {
+		const Dictionary book = Town::describe_book(source->book);
+		ui::paragraph(panel, "Send someone to bring it home.", Rect2(105, 8, 115, 60), 14, ui::TEXT);
+		names(panel, get_source_name(source), [] { return String("Lies in old ruins"); }, "Book");
+		ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [this, book]() -> ui::Hint { return { book["name"], KEY_NONE, String(book["about"]) + vformat(" It takes a school of level %d and the general level %d to read it.", book["school"], book["general"]) }; });
+		return;
+	}
 	const String task = rules["task"], resource = source->kind == "iron_deposit" ? "Iron" : task == "mine" ? "Stone" : task == "wood" ? "Wood" : "Food";
 	if (task == "fight") {
 		names(panel, get_source_name(source), [] { return String("Dead"); }, "");
@@ -819,6 +832,20 @@ void Session::right_panel(Control *panel) {
 		button.action = [this] { game->open(make_school_days_screen()); };
 		button.hint = []() -> ui::Hint { return { "Send someone to school", KEY_NONE, "Choose who learns, and for how many days." }; };
 		ui::icon_button(panel, get_slot(0, 1), button);
+		for (int i = 0; i < game->town->books.size() && i < 9; i++) {
+			const String book = game->town->books[i];
+			const Dictionary rules = Town::describe_book(book);
+			ui::IconButton read;
+			read.picture = rules.has("building") ? ui::picture(rules["building"]) : ui::icon(rules["icon"]);
+			read.over = ui::hud_picture("upgrade");
+			read.state = game->town->find_missing_to_read(book).is_empty() ? ui::IconButton::READY : ui::IconButton::LOCKED;
+			read.action = [this, book] {
+				game->town->read(book);
+				game->refresh();
+			};
+			read.hint = [this, book, rules]() -> ui::Hint { return { "Read: " + String(rules["name"]), KEY_NONE, String(rules["about"]) + vformat(" A scholar needs %d days, anyone else %d.", Rules::get("books")["scholar_days"], Rules::get("books")["days"]), {}, game->town->find_missing_to_read(book), "Your best scholar reads it, or someone without work." }; };
+			ui::icon_button(panel, get_slot(i + 1, 1), read);
+		}
 	}
 	if (alike) {
 		upgrade_button(panel, 3);
@@ -894,7 +921,8 @@ void Session::building_buttons(Control *panel) {
 		ui::IconButton button;
 		button.picture = ui::picture(kind, level);
 		button.zoom = 1.2;
-		button.count = level > 1 ? itos(level) : String();
+		const bool known = game->town->is_known(kind);
+		button.count = !known ? String("?") : level > 1 ? itos(level) : String();
 		button.state = !lock.is_empty() ? ui::IconButton::LOCKED : pays ? ui::IconButton::READY : ui::IconButton::TOO_EXPENSIVE;
 		button.chosen = placement && placement->get_kind() == kind;
 		button.action = [this, kind, level] {
@@ -906,6 +934,9 @@ void Session::building_buttons(Control *panel) {
 			}
 		};
 		button.hint = [this, kind, rules, level]() -> ui::Hint {
+			if (!game->town->is_known(kind)) {
+				return { "Unknown building", KEY_NONE, "Nobody knows how to build it. A book in some old ruins may tell.", {}, "Needs its book" };
+			}
 			const String lock = level < build_level ? game->town->find_level_lock(kind, level + 1) : String();
 			return { String(rules["name"]) + (level > 1 ? ", level " + itos(level) : String()), KEY_NONE, rules["info"], game->town->get_build_cost(kind, Building::WALL_LENGTH, false, level), advice::find_building_lock(game->town, kind), lock.is_empty() ? lock : vformat("Level %d at once: %s.", level + 1, lock.to_lower()) };
 		};
@@ -930,7 +961,7 @@ void Session::building_buttons(Control *panel) {
 			build_page = (build_page + 1) % PAGES;
 			game->refresh();
 		};
-		more.hint = [this]() -> ui::Hint { return { build_page == 0 ? "More to build" : "Back to the buildings", KEY_NONE, "Fences, plants and decorations are on the second page." }; };
+		more.hint = [this]() -> ui::Hint { return { build_page == 0 ? "More to build" : "Back to the buildings", KEY_NONE, "Fences, plants, decorations and what books tell of are on the second page." }; };
 		ui::icon_button(panel, get_slot(9, 1), more);
 	}
 }

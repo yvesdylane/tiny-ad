@@ -166,6 +166,9 @@ void Town::begin(const String &name, const Dictionary &saved) {
 	show_posts();
 	update_territory();
 	add_groups();
+	if (!saved.has("ruins")) { // also in older stories
+		add_ruins();
+	}
 	update_morale();
 	show_ground();
 	show_map();
@@ -268,7 +271,7 @@ void Town::find_paths() {
 			continue;
 		}
 		const bool thin = kind == "flag" || kind == "decorative_tree" || kind == "planted_tree"; // only their stem is in the way
-		if ((Object::cast_to<Building>(model) && !thin) || kind.ends_with("deposit") || kind == "rock") {
+		if ((Object::cast_to<Building>(model) && !thin) || kind.ends_with("deposit") || kind == "rock" || kind == "ruin") {
 			paths.close(model->get_transform(), model->get_bounds());
 		} else {
 			if (model->get_scale().x < 0.99) {
@@ -406,6 +409,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->border_next = -1;
 		person->earlier_task = "";
 		person->school_days = 0;
+		stop_reading(person);
 		person->home = person->node->get_position();
 		person->gathering = person->runs = false;
 		person->enemy = nullptr;
@@ -452,7 +456,7 @@ struct Earlier {
 };
 
 Earlier remember(const Person *person) {
-	if (person->task == "build" || person->task == "forge" || person->guarded || !person->patrol_stops.empty()) {
+	if (person->task == "build" || person->task == "forge" || person->task == "fetch" || person->guarded || !person->patrol_stops.empty()) {
 		return { person->earlier_task, person->earlier_source, person->earlier_place };
 	}
 	return { person->task, person->chosen_source, person->chosen_place };
@@ -473,7 +477,7 @@ void Town::begin_task(const std::vector<Person *> &group, const String &task, So
 		earlier.push_back(remember(person));
 	}
 	assign(group, task, source, place);
-	for (size_t i = 0; i < group.size() && (task == "build" || task == "forge"); i++) {
+	for (size_t i = 0; i < group.size() && (task == "build" || task == "forge" || task == "fetch"); i++) {
 		group[i]->earlier_task = earlier[i].task;
 		group[i]->earlier_source = earlier[i].source;
 		group[i]->earlier_place = earlier[i].place;
@@ -493,6 +497,9 @@ void Town::send(const std::vector<Person *> &all, Source *source, Place *place) 
 		if (group.empty()) {
 			return;
 		}
+	}
+	if (task == "fetch" && !group.empty()) { // one is enough for a book
+		group = { *std::min_element(group.begin(), group.end(), [&](const Person *a, const Person *b) { return a->node->get_position().distance_to(source->node->get_position()) < b->node->get_position().distance_to(source->node->get_position()); }) };
 	}
 	begin_task(group, task, source, place);
 	start_work(group);
@@ -621,7 +628,7 @@ void Town::guard(const std::vector<Person *> &group, Place *place, const std::ve
 
 String Town::describe(const Person *person) const {
 	if (person->school_days > 0) {
-		return "At school";
+		return person->reads.is_empty() ? String("At school") : String("Reads a book at school");
 	}
 	if (person->refusing) {
 		return "Refuses to work";
@@ -646,6 +653,9 @@ String Town::describe(const Person *person) const {
 	}
 	if (is_on_border(person) && !territory.is_empty()) {
 		return person->border_part.is_whole() ? String("Patrols the border") : "Patrols the " + person->border_part.get_side() + " border";
+	}
+	if (!person->book.is_empty() && person->delivering) {
+		return "Brings a book home";
 	}
 	if (person->task == "herd" && has_nothing_to_do(person)) {
 		return "Waits for animals";
@@ -1187,8 +1197,13 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
 		const NatureObject *rock = Object::cast_to<NatureObject>(nodes[i]);
-		if (rock && rock->get_kind() == "rock") { // grass and old stumps make way
-			get_corners(rock, theirs);
+		if (rock && (rock->get_kind() == "rock" || rock->get_kind() == "ruin")) { // grass and old stumps make way
+			if (rock->get_kind() == "ruin") {
+				const AABB box = rock->get_bounds();
+				get_corners(Vector2(box.size.x, box.size.z), rock->get_position(), rock->get_rotation().y, theirs);
+			} else {
+				get_corners(rock, theirs);
+			}
 			if (overlap(mine, theirs)) {
 				return false;
 			}

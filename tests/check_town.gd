@@ -19,20 +19,30 @@ func run() -> void:
 	check_levels()
 	check_work_and_school()
 	check_building()
+	check_damage()
 	check_forge()
 	check_small_things()
 	check_pen()
+	check_books()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
 
-## A village with enough of everything. stock changes a saved town, since that is how it is read.
+## A village with enough of everything, and neither wild animals nor old ruins in the way. stock changes a saved town, since that is how it is read.
 func begin(changes := {}) -> void:
 	town.begin("village", {})
 	var saved: Dictionary = town.save()
 	saved.stock = RICH.duplicate()
+	saved.ruins = []
+	saved.added = []
+	remove_animals(saved)
 	saved.merge(changes, true)
 	town.begin("village", saved)
+
+
+func remove_animals(saved: Dictionary) -> void:
+	for group: Array in saved.animals:
+		group[2] = []
 
 
 func check_levels() -> void:
@@ -264,7 +274,7 @@ func check_pen() -> void:
 	town.pass_days(3)
 	var saved: Dictionary = town.save()
 	check("they don't grow by themselves", saved.places[pen].herd.all(func(goat: Array) -> bool: return goat[1] == 0))
-	saved.stock.food = 0
+	saved.stock.food = 200
 	town.begin("village", saved)
 	check("animals are saved", town.look().pens[0][0] == 7)
 	town.set_task([0, 1], "idle")
@@ -273,18 +283,116 @@ func check_pen() -> void:
 	check("without a gate nobody gets in: " + town.look().people[0].trouble, "gate" in town.look().people[0].trouble)
 	for place: Dictionary in town.save().places:
 		if place.kind == "fence" and place.length > 11 and absf(place.position.z - spot.z + 26) < 1:
-			town.build("fence_gate", place.position, 1, true)
+			check("a gate fits: %s" % town.build("fence_gate", place.position, 1, true), true)
 			break
 	town.pass_days(2)
 	seen = town.look().pens[0]
 	check("a gate leaves the pasture closed", seen[3] > 290)
 	var goats: Array = town.save().places[pen].herd
-	check("someone looks after all seven, and they grow: %.2f" % goats[0][1], seen[2] > 0.5 and goats[0][1] > 0.1)
-	town.pass_days(10)
-	saved = town.save()
+	check("someone looks after all seven, and they grow: %.2f, %s" % [goats[0][1], town.look().people[0]], seen[2] > 0.5 and goats[0][1] > 0.1)
+	var carried := false
+	for i in 80:
+		if not carried:
+			town.pass_days(0.25)
+			saved = town.save()
+			carried = saved.people[0].load == "food" and saved.people[0].load_amount > 0
 	check("the grown ones become food: %d left" % saved.places[pen].herd.size(), saved.places[pen].herd.size() < 7)
-	check("which is carried to a store", saved.stock.food > 0 or town.save().people[0].load_amount > 0)
+	check("which is carried to a store", carried)
 	check("and herding is learnt: %s" % [saved.people[0].skills], saved.people[0].skills.has("herding"))
+
+
+func check_books() -> void:
+	print("Books")
+	town.begin("village", {})
+	var lying: Array = town.look().lying_books
+	check("old ruins with a book each: %s" % [lying], lying.size() == 4 and town.save().ruins.size() == 4)
+	check("all outside the border", lying.all(func(book: Array) -> bool: return not book[2]))
+	check("two of them secret", lying.filter(func(book: Array) -> bool: return book[0] in ["herbs", "books"]).size() == 2)
+	town.set_task([0, 1, 2], "idle")
+	town.set_task([0], "wood")
+	town.fetch([0], lying[0][1])
+	town.pass_days(0.1)
+	check("someone goes for it: " + town.look().people[0].does, town.save().people[0].task == "fetch")
+	var saved: Dictionary = town.save()
+	remove_animals(saved)
+	town.begin("village", saved)
+	check("a saved book is still there", town.look().lying_books.size() == 4 and town.save().ruins.size() == 4)
+	town.pass_days(6)
+	check("they bring it home", town.save().books == [lying[0][0]] and town.look().lying_books.size() == 3)
+	check("and go back to their work", town.save().people[0].task == "wood")
+
+	town.add_book("farming 1", Vector3(12, 0, -30))
+	town.fetch([0, 1, 2], Vector3(12, 0, -30))
+	check("one person is enough", town.save().people.filter(func(person: Dictionary) -> bool: return person.task == "fetch").size() == 1)
+	saved = town.save()
+	saved.people[3].book = "mining 2"
+	saved.books = ["farming 1", "herbs"]
+	town.begin("village", saved)
+	town.kill(3)
+	check("the book of a dead person lies there", town.look().lying_books.any(func(book: Array) -> bool: return book[0] == "mining 2"))
+
+	check("a secret one needs a better school", town.read("herbs") == "Needs a school of level 2")
+	town.set_task([0], "idle")
+	check("a simple one can be read", town.read("farming 1") == "" and town.save().books == ["herbs"])
+	town.pass_days(5)
+	check("not in a few days", field("farming")[0] == 1)
+	town.pass_days(8)
+	check("it brings 100 points: %s" % [field("farming")], field("farming")[0] == 2)
+
+	check("nobody knows how to build a house of healing", town.build("house_of_healing", Vector3(-40, 0, 40), 1, true) == "Unknown")
+	saved = town.save()
+	for name: String in saved.fields:
+		saved.fields[name] = [3, 0]
+	for place: Dictionary in saved.places:
+		if place.kind == "school":
+			place.level = 3
+	saved.stock = RICH.duplicate()
+	saved.books = ["herbs", "books"]
+	town.begin("village", saved)
+	town.set_task([1, 2], "idle")
+	check("the secret books can be read now", town.read("herbs") == "" and town.read("books") == "")
+	town.pass_days(1)
+	for number in town.save().people.size():
+		if town.save().people[number].reads == "herbs":
+			town.kill(number)
+			break
+	check("the book of a reader who dies is not lost: %s" % [town.save().books], town.save().books == ["herbs"])
+	town.set_task(range(town.save().people.size()).filter(func(number: int) -> bool: return town.save().people[number].reads == ""), "idle")
+	town.read("herbs")
+	town.pass_days(13)
+	check("both are known: %s" % [town.save().known], town.save().known.size() == 2)
+	for kind: String in ["house_of_healing", "library"]:
+		var missing := "In the way"
+		for i in 200:
+			if missing == "In the way":
+				missing = town.build(kind, Vector3(i % 20 * 8 - 76, 0, i / 20 * 14 - 70), 1, true)
+		check("a %s can be built: %s" % [kind, missing], count_places(kind) == 1)
+
+
+func check_damage() -> void:
+	print("Damage")
+	begin()
+	town.build("house", Vector3(50, 0, 40), 1, true)
+	var house: int = town.save().places.size() - 1
+	town.damage(house, 200)
+	check("a house stands after 200 points", count_places("house") > 0 and town.save().places[house].harm == 200)
+	town.begin("village", town.save())
+	check("the damage is saved", town.save().places[house].harm == 200)
+	town.pass_days(1)
+	check("nobody repairs it without builders", town.save().places[house].harm == 200)
+	town.set_task([0, 1], "build")
+	town.pass_days(3)
+	check("builders do: %s" % town.save().places[house].harm, town.save().places[house].harm == 0)
+	var wood: int = town.save().stock.wood
+	var houses := count_places("house")
+	town.damage(house, 460)
+	check("it falls after 450", count_places("house") == houses - 1)
+	check("nothing of it comes back", town.save().stock.wood == wood)
+	for number in town.save().places.size():
+		if town.save().places[number].kind == "field":
+			town.damage(number, 9000)
+			break
+	check("nothing damages a field", count_places("field") > 0)
 
 
 func count_places(kind: String) -> int:

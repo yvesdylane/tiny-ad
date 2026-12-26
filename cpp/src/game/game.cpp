@@ -163,6 +163,7 @@ void Game::erase_story() {
 void Game::play_battle(const String &start_name) {
 	back_to_start();
 	Town *battle = memnew(Town);
+	battle->all_known = true;
 	battle->begin(start_name);
 	show_town(battle);
 	open(make_session_screen());
