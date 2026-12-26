@@ -206,6 +206,10 @@ void Town::walk(Person *person, const Vector3 &goal) {
 	}
 	if (find_way(person, goal)) {
 		begin_walk(person);
+	} else if (under_attack) { // the gates are shut, no need to tell it at every try
+		rest(person, 3);
+		person->stage = Person::WAITING;
+		person->trouble = "Waits for the gates to open";
 	} else {
 		wait(person, "Someone can't get through. Is there a gate?");
 	}
