@@ -55,6 +55,12 @@ struct Place {
 	bool shut = false; // a gate that nobody gets through now
 	double reload = 0; // seconds until its great bow can shoot again
 
+	// Only a machine can go somewhere.
+	std::vector<Vector3> way;
+	size_t corner = 0;
+	Creature *target = nullptr; // that it was told to shoot at
+	double look_again = 0; // seconds until it looks where that one is
+
 	double harm = 0; // points of health that it lost
 	double hit = 1000; // seconds since it was damaged
 	std::vector<Node3D *> fires; // on a damaged one
@@ -142,7 +148,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -323,6 +329,17 @@ public:
 	/// How far a tower shoots, and how many inside have a bow.
 	double get_tower_reach(const Place *place) const;
 	int count_archers(const Place *place) const;
+	// Siege machines. They are places too, but can go somewhere when their crew is there.
+	static bool is_machine(const Place *place);
+	/// Why a workshop can't make this one. Empty when it can.
+	String find_missing_to_make(const Place *workshop, const String &machine) const;
+	/// Pays for a machine and marks its site in front of the workshop. Builders do the rest.
+	Place *make_machine(Place *workshop, const String &machine);
+	/// They go there, or go near enough to a creature and shoot at it.
+	void drive(const std::vector<Place *> &group, const Vector3 &goal, Creature *target = nullptr);
+	int count_crew(const Place *machine) const;
+	static int get_least_crew(const Place *machine);
+
 	Vector3 alarm; // where someone was hurt last
 	double alarm_left = 0; // seconds that this is shown
 
@@ -411,6 +428,7 @@ private:
 	// town.cpp
 	Person *add_person(Citizen *node, const Dictionary &source);
 	Place *add_place(Building *node);
+	static Building *make_building(const String &kind);
 	Source *add_source(NatureObject *node);
 	Source *add_nature(const String &kind, int variant, const Vector3 &position, float turn, const String &name = "");
 	void show_ground();
@@ -560,6 +578,13 @@ private:
 	Creature *find_target(const Place *place, double least, double most, bool strongest) const;
 	void advance_towers(double delta);
 	void advance_defence(double delta);
+
+	// town_machines.cpp
+	Creature *choose_target(const Place *machine) const;
+	void aim_machine(Place *machine, double delta);
+	void go_through(const Arrow &arrow, const Vector3 &goal);
+	void carry_crew(Place *machine, bool moving);
+	void advance_machines(double delta);
 
 	// town_damage.cpp
 	void repair(Place *place, double seconds);

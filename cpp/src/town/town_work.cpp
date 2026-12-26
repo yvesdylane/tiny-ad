@@ -61,6 +61,7 @@ bool Town::advance(double delta) {
 	advance_herds(delta);
 	advance_recruits(delta);
 	advance_defence(delta);
+	advance_machines(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
 		open_gates();
@@ -233,8 +234,10 @@ void Town::wait(Person *person, const String &trouble) {
 void Town::set_inside(Person *person, bool inside) {
 	if (person->inside != inside) {
 		person->inside = inside;
-		person->node->set_visible(!inside);
-		person->node->set_process_mode(inside ? Node::PROCESS_MODE_DISABLED : Node::PROCESS_MODE_INHERIT);
+		person->in_open = inside && person->place && Rules::get_building(person->place->node->get_kind()).has("stands");
+		const bool hidden = inside && !person->in_open;
+		person->node->set_visible(!hidden);
+		person->node->set_process_mode(hidden ? Node::PROCESS_MODE_DISABLED : Node::PROCESS_MODE_INHERIT);
 	}
 }
 
@@ -382,7 +385,7 @@ void Town::decide_work(Person *person, const Place *was_in) {
 		} else if (task == "farm") {
 			wait(person, person->chosen_place && person->chosen_place->node->get_kind() == "field" ? vformat("A field has room for %d farmers. The others need another one", get_most_workers(person->chosen_place)) : String(collecting["trouble"]));
 		} else if (task == "man" && person->chosen_place && person->chosen_place->built && !person->chosen_place->gone) {
-			wait(person, "There is no more room in that tower");
+			wait(person, "There is no more room for them there");
 		} else if (task == "man") {
 			set_task({ person }, "idle");
 		} else if (task == "study") {
@@ -649,6 +652,10 @@ void Town::arrive(Person *person) {
 			return;
 		}
 		if (person->source && person->source->amount <= 0 && find_task_at(person->source, nullptr) == task) { // others used it up
+			decide(person);
+			return;
+		}
+		if (task == "man" && person->place && is_machine(person->place) && get_door(person->place).distance_to(person->node->get_position()) > 5) { // it went away
 			decide(person);
 			return;
 		}

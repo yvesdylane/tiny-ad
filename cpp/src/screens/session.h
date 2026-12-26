@@ -110,6 +110,7 @@ private:
 	void many_details(Control *panel);
 	void commands(Control *panel);
 	void herd_buttons(Control *panel, Place *pen);
+	void machine_buttons(Control *panel, Place *workshop);
 	void building_buttons(Control *panel);
 	void class_buttons(Control *panel, int row);
 	void item_buttons(Control *panel, int row, Place *forge);

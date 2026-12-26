@@ -98,7 +98,8 @@ void Town::update_gates(const std::vector<Creature *> &attackers) {
 		bool shut = place->order == GateOrder::CLOSED;
 		if (place->order == GateOrder::BY_ITSELF && under_attack) {
 			const bool enemy_comes = std::any_of(attackers.begin(), attackers.end(), [&](const Creature *creature) { return is_near(creature, rules["gate_closes"]); });
-			const bool in_the_way = std::any_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return !person->inside && is_near(person.get(), 3); });
+			const bool in_the_way = std::any_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return !person->inside && is_near(person.get(), 3); }) ||
+					std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &other) { return is_machine(other.get()) && other->node->get_position().distance_to(here) < 7; });
 			shut = place->shut || enemy_comes || (!waits && !in_the_way);
 		}
 		place->node->set_open(!shut);
@@ -152,7 +153,7 @@ void Town::advance_towers(double delta) {
 	for (const std::unique_ptr<Place> &one : places) {
 		Place *place = one.get();
 		const Dictionary shoots = place->built && !place->gone ? (Dictionary)Rules::get_building(place->node->get_kind()).get("shoots", Dictionary()) : Dictionary();
-		if (shoots.is_empty()) {
+		if (shoots.is_empty() || (is_machine(place) && shoots.has("hit"))) {
 			continue;
 		}
 		const std::vector<Person *> inside = get_inside(place);
@@ -184,8 +185,9 @@ void Town::advance_towers(double delta) {
 			continue;
 		}
 		const double foot = get_effect("foot") > 0 ? 0.0 : (double)rules["foot"] + get_thickness(place);
+		int left = shoots.get("archers", 1000);
 		for (Person *person : inside) {
-			if (person->held.kind != "bow") {
+			if (person->held.kind != "bow" || left-- <= 0) {
 				continue;
 			}
 			person->blow = MAX(person->blow - delta, 0.0);

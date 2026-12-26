@@ -39,6 +39,10 @@ public:
 	/// Puts an enemy somewhere, who goes for someone.
 	void bring_enemy(const String &kind, const Vector3 &position, int victim);
 	void clear_enemies();
+	/// Returns what is missing, or nothing when its site stands there, or the machine itself.
+	String make_machine(int workshop, const String &kind, bool finish);
+	/// Sends a machine somewhere, or after the living creature with this number.
+	void drive(int place, const Vector3 &goal, int creature);
 	/// Kills someone.
 	void kill(int number);
 	String upgrade(int place, bool finish);

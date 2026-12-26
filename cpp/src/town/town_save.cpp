@@ -272,8 +272,7 @@ void Town::restore(const Dictionary &saved) {
 		if (!kinds.has(entry["kind"])) {
 			continue; // from an older version of the game
 		}
-		Building *building = memnew(Building);
-		building->set_kind(entry["kind"]);
+		Building *building = make_building(entry["kind"]);
 		building->set_level(entry["level"]);
 		building->set_length(entry.get("length", Building::WALL_LENGTH));
 		building->set_position(entry["position"]);

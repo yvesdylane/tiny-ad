@@ -150,6 +150,26 @@ void TownCheck::bring_enemy(const String &kind, const Vector3 &position, int vic
 	town->enrage(creature, town->people[victim].get());
 }
 
+String TownCheck::make_machine(int workshop, const String &kind, bool finish) {
+	Place *at = town->places[workshop].get();
+	const String missing = town->find_missing_to_make(at, kind);
+	Place *machine = missing.is_empty() ? town->make_machine(at, kind) : nullptr;
+	if (machine && finish) {
+		town->finish_building(machine);
+	}
+	return missing.is_empty() && !machine ? String("No room") : missing;
+}
+
+void TownCheck::drive(int place, const Vector3 &goal, int creature) {
+	Creature *target = nullptr;
+	for (const std::unique_ptr<Creature> &one : town->creatures) {
+		if (one->is_alive() && creature-- == 0) {
+			target = one.get();
+		}
+	}
+	town->drive({ town->places[place].get() }, goal, target);
+}
+
 void TownCheck::clear_enemies() {
 	for (const std::unique_ptr<Creature> &creature : town->creatures) {
 		creature->health = 0;
@@ -293,6 +313,8 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("read", "book"), &TownCheck::read);
 	ClassDB::bind_method(D_METHOD("set_gate_order", "place", "order"), &TownCheck::set_gate_order);
 	ClassDB::bind_method(D_METHOD("bring_enemy", "kind", "position", "victim"), &TownCheck::bring_enemy);
+	ClassDB::bind_method(D_METHOD("make_machine", "workshop", "kind", "finish"), &TownCheck::make_machine);
+	ClassDB::bind_method(D_METHOD("drive", "place", "goal", "creature"), &TownCheck::drive);
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
 	ClassDB::bind_method(D_METHOD("kill", "number"), &TownCheck::kill);
 	ClassDB::bind_method(D_METHOD("upgrade", "place", "finish"), &TownCheck::upgrade);

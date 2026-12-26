@@ -1,4 +1,5 @@
 #include "screens/ui_kit.h"
+#include "rules/rules.h"
 #include "screens/hud.h"
 
 #include <godot_cpp/classes/atlas_texture.hpp>
@@ -25,7 +26,7 @@ const int CELL = 128, COLUMNS = 8; // of icons.png, see tools/build_ui_art.py
 const int BUILDING_CELL = 240, BUILDING_COLUMNS = 8; // of buildings.jpg
 const char *BUILDING_ORDER[] = { "town_centre", "house", "farm", "field", "storehouse", "woodcutter", "blacksmith", "school",
 	"temple", "barracks", "archery_range", "stable", "watchtower", "wall", "wall_tower", "gate",
-	"animal_pen", "fence", "fence_gate", "pavement", "flag", "fountain", "decorative_tree", "fruit_bush", "planted_tree", "house_of_healing", "library", "bolt_tower", "fortress" };
+	"animal_pen", "fence", "fence_gate", "pavement", "flag", "fountain", "decorative_tree", "fruit_bush", "planted_tree", "house_of_healing", "library", "bolt_tower", "fortress", "siege_workshop" };
 
 const char *ITEM_ORDER[] = { "axe", "hammer", "pickaxe", "farm_tool", "lance", "sword", "bow", "shield", "bag" }; // of items.jpg
 
@@ -203,6 +204,9 @@ Ref<Texture2D> item_picture(const String &kind, int level) {
 }
 
 Ref<Texture2D> picture(const String &name, int level) {
+	if (Dictionary(Rules::get("buildings").get(name, Dictionary())).has("workshop")) { // a siege machine
+		return hud_picture(name);
+	}
 	for (size_t i = 0; i < std::size(BUILDING_ORDER); i++) {
 		if (name == BUILDING_ORDER[i] && !library().icon_numbers.has(name)) {
 			const int number = (int)i * 3 + CLAMP(level, 1, 3) - 1;

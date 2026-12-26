@@ -581,6 +581,15 @@ void Session::place_details(Control *panel, Place *place) {
 			return { "Animals", KEY_NONE, vformat("They grow only while someone looks after them. One person can care for %d, someone skilled for more.", Rules::get("herding")["per_herder"]) + String(place->pasture.empty() ? " A closed fence that begins and ends at the pen makes a pasture, with room for more." : vformat(" Its pasture is %d squares big.", (int)place->pasture.size())), {},
 				place->count_animals() > 0 && care < 0.05 ? "Nobody is here, so they don't grow. Select people and right click the pen" : "", place->count_animals() > 0 ? vformat("%d%% of them are cared for now.", (int)Math::round(care * 100)) : String() };
 		});
+	} else if (Town::is_machine(place) && place->built) {
+		const auto get_text = [town, place]() -> String {
+			const int crew = town->count_crew(place), needed = Town::get_least_crew(place), archers = town->count_archers(place);
+			return crew < needed ? vformat("Needs %d people", needed) : place->corner < place->way.size() ? String("On its way") : place->reload > 0 ? String("Loads") : archers > 0 && place->node->get_kind() == "siege_tower" ? vformat(archers == 1 ? "%d archer" : "%d archers", archers) : String("Ready");
+		};
+		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
+		ui::hint(ui::group(panel, Rect2(105, 74, 115, 20)), [town, place, about = String(rules["info"])]() -> ui::Hint {
+			return { "Siege machine", KEY_NONE, about, {}, town->count_crew(place) < Town::get_least_crew(place) ? "Select people and right click it, to give it a crew" : "", vformat("Right click the ground to send it there, or an enemy to shoot at. It reaches %d far.", (int)town->get_tower_reach(place)) };
+		});
 	} else if (rules.has("shoots") && place->built) {
 		const bool bolts = Dictionary(rules["shoots"]).has("hit");
 		const auto get_text = [town, place, bolts]() -> String {
@@ -832,6 +841,9 @@ void Session::right_panel(Control *panel) {
 	if (selected.places.empty()) {
 		return;
 	}
+	if (Place *place = selected.places[0]; selected.places.size() == 1 && place->built && place->node->get_kind() == "siege_workshop") {
+		machine_buttons(panel, place);
+	}
 	Place *forge = get_forge();
 	const bool recruits = !get_recruits().empty();
 	if (recruits) {
@@ -879,6 +891,39 @@ void Session::right_panel(Control *panel) {
 	}
 	if (alike) {
 		upgrade_button(panel, 3);
+	}
+}
+
+/// The siege machines that a workshop can make.
+void Session::machine_buttons(Control *panel, Place *workshop) {
+	const Dictionary all = Rules::get("buildings");
+	const Array kinds = all.keys();
+	int slot = 0;
+	for (int i = 0; i < kinds.size(); i++) {
+		const String kind = kinds[i];
+		const Dictionary rules = all[kind];
+		if (!rules.has("workshop")) {
+			continue;
+		}
+		const Dictionary cost = game->town->get_build_cost(kind);
+		const String missing = game->town->find_missing_to_make(workshop, kind);
+		ui::IconButton button;
+		button.picture = ui::picture(kind);
+		button.state = missing.is_empty() ? ui::IconButton::READY : missing == game->town->find_missing(cost) ? ui::IconButton::TOO_EXPENSIVE : ui::IconButton::LOCKED;
+		button.action = [this, workshop, kind] {
+			const String missing = game->town->find_missing_to_make(workshop, kind);
+			if (missing.is_empty()) {
+				game->town->make_machine(workshop, kind);
+			} else {
+				game->town->tell(missing);
+			}
+			game->refresh();
+		};
+		button.hint = [this, workshop, kind, rules, cost]() -> ui::Hint {
+			const String missing = game->town->find_missing_to_make(workshop, kind);
+			return { rules["name"], KEY_NONE, rules["info"], cost, missing == game->town->find_missing(cost) ? String() : missing, "Builders make it in front of the workshop." };
+		};
+		ui::icon_button(panel, get_slot(slot++, 0), button);
 	}
 }
 

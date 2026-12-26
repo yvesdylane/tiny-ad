@@ -1,4 +1,5 @@
 #include "town/town.h"
+#include "models/machine.h"
 #include "rules/rules.h"
 
 #include <godot_cpp/classes/directional_light3d.hpp>
@@ -203,6 +204,13 @@ Person *Town::add_person(Citizen *node, const Dictionary &source) {
 	return person;
 }
 
+/// The model of a building or machine.
+Building *Town::make_building(const String &kind) {
+	Building *node = Machine::is_machine(kind) ? memnew(Machine) : memnew(Building);
+	node->set_kind(kind);
+	return node;
+}
+
 Place *Town::add_place(Building *node) {
 	places.push_back(std::make_unique<Place>());
 	places.back()->node = node;
@@ -258,7 +266,7 @@ void Town::find_paths() {
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
 		const WorldModel *model = Object::cast_to<WorldModel>(nodes[i]);
-		if (!model || !model->is_visible()) {
+		if (!model || !model->is_visible() || Object::cast_to<Machine>(model)) {
 			continue;
 		}
 		const String kind = model->get_kind();
@@ -1146,7 +1154,7 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 	get_corners(plot, position, turn, mine);
 	get_corners(Vector2(MAX(plot.x - 2 * TOUCHING, 1.0f), plot.y), position, turn, within); // fences and pavement go up to other things
 	for (const std::unique_ptr<Place> &place : places) {
-		if (place.get() == except) {
+		if (place.get() == except || is_machine(place.get())) { // machines make way
 			continue;
 		}
 		const Building *other = place->node;
@@ -1238,8 +1246,7 @@ Place *Town::mark_site(const String &kind, const Vector3 &position, float turn, 
 		}
 		remove(old, old->built);
 	}
-	Building *building = memnew(Building);
-	building->set_kind(kind);
+	Building *building = make_building(kind);
 	building->set_level(level);
 	building->set_length(length);
 	building->set_position(position + get_lift(kind, places.size()));

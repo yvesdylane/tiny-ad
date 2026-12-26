@@ -532,6 +532,84 @@ func check_defence() -> void:
 
 
 ## Someone and a wolf at places seen from the gate.
+func check_machines() -> void:
+	print("Siege machines")
+	begin()
+	var bare: Dictionary = town.save()
+	for name: String in bare.nature:
+		bare.nature[name] = [0, 0, 0]
+	bare.places = bare.places.filter(func(place: Dictionary) -> bool: return place.position.length() < 40)
+	bare.items = { "bow": [0, 9, 0, 0, 0, 0] }
+	for person: Dictionary in bare.people:
+		person.merge({ "task": "idle", "name": "Citizen", "chosen": ["", -1] }, true)
+		person.stats[1] = 60
+	town.begin("village", bare)
+	check("a workshop needs technology", town.build("siege_workshop", Vector3(0, 0, 70), 1, true) != "")
+	for field: Array in [["building", 3], ["military", 3], ["mining", 3], ["farming", 3]]:
+		town.set_field(field[0], field[1], 0)
+	check("and stands: ", town.build("siege_workshop", Vector3(0, 0, 70), 1, true) == "")
+	var workshop := find_place("siege_workshop")
+	check("a ram has nothing to break yet", town.make_machine(workshop, "battering_ram", false).begins_with("There are no enemy"))
+	check("a siege tower needs a better workshop", town.make_machine(workshop, "siege_tower", false) == "Needs a siege workshop of level 2")
+	var iron: int = town.save().stock.iron
+	check("a bolt shooter can be made", town.make_machine(workshop, "bolt_shooter", false) == "")
+	check("and is paid", town.save().stock.iron == iron - 125)
+	var shooter := find_place("bolt_shooter")
+	check("not all at once", not town.save().places[shooter].built)
+	town.send([0, 1, 2], shooter)
+	town.pass_days(4)
+	check("builders make it", town.save().places[shooter].built)
+	var start: Vector3 = town.save().places[shooter].position
+	town.set_task([0, 1, 2], "idle")
+	town.send([0], shooter)
+	town.pass_days(1)
+	town.drive(shooter, start + Vector3(20, 0, 0), -1)
+	town.pass_days(0.3)
+	check("one person can't move it", town.save().places[shooter].position.distance_to(start) < 0.1)
+	town.send([1, 2], shooter)
+	town.pass_days(1)
+	check("two are its crew: %s" % [town.look().towers], town.look().towers.any(func(tower: Array) -> bool: return tower[0] == "bolt_shooter" and tower[1] == 2))
+	town.drive(shooter, start + Vector3(20, 0, 0), -1)
+	town.pass_days(0.4)
+	check("who move it: %s" % [town.save().places[shooter].position - start], town.save().places[shooter].position.distance_to(start + Vector3(20, 0, 0)) < 2)
+	check("and come along", town.save().people[0].position.distance_to(town.save().places[shooter].position) < 8)
+	var saved: Dictionary = town.save()
+	town.begin("village", saved)
+	town.pass_days(1)
+	check("also in a saved story", town.look().towers.any(func(tower: Array) -> bool: return tower[0] == "bolt_shooter" and tower[1] == 2))
+	var here: Vector3 = town.save().places[shooter].position
+	for i in 3: # one behind the other
+		town.bring_enemy("orc", here + Vector3(0, 0, -20 - i * 2.5), 0)
+	town.pass_days(0.09)
+	var health: Array = town.look().creatures.map(func(creature: Array) -> float: return creature[2])
+	check("its bolt goes through several: %s" % [health], health.size() < 3 or health.filter(func(points: float) -> bool: return points < health.max() - 1 or health.max() < 250).size() >= 2)
+	town.clear_enemies()
+
+	town.begin("village", saved)
+	town.pass_days(1)
+	town.bring_enemy("orc", here + Vector3(70, 0, 0), 2)
+	town.drive(shooter, Vector3(), 0)
+	town.pass_days(0.3)
+	check("it goes after an enemy: %.1f" % town.save().places[shooter].position.distance_to(here), town.save().places[shooter].position.distance_to(here) > 3 or town.look().creatures.is_empty() or town.look().creatures[0][2] < 200)
+	town.clear_enemies()
+
+	saved.stock = { "food": 1000, "wood": 1000, "stone": 1000, "iron": 1000 }
+	saved.places[workshop].level = 2
+	town.begin("village", saved)
+	var missing: String = town.make_machine(workshop, "siege_tower", true)
+	check("now a siege tower too " + missing, missing == "")
+	var tower := find_place("siege_tower")
+	town.send([0, 1, 2], tower)
+	town.pass_days(1.5)
+	check("they go inside: %s" % [town.look().towers], town.look().towers.any(func(one: Array) -> bool: return one[0] == "siege_tower" and one[1] == 3))
+	var before: Vector3 = town.save().places[tower].position
+	town.drive(tower, before + Vector3(0, 0, -15), -1)
+	town.pass_days(0.5)
+	check("and ride in it", town.save().places[tower].position.distance_to(before) > 10)
+	town.damage(tower, 1000)
+	check("when it breaks they stand outside", find_place("siege_tower") < 0 and town.save().people.size() == bare.people.size())
+
+
 func begin_at_gate(saved: Dictionary, gate: Vector3, person: Vector3, wolf: Vector3) -> void:
 	saved.people[0].position = gate + person
 	saved.people[0].home = gate + person

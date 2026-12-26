@@ -69,6 +69,7 @@ struct Arrow {
 	Fighter *target = nullptr, *archer = nullptr;
 	Vector3 from; // where it was shot
 	Hit hit;
+	int goes_through = 0; // how many behind the first one it can hit
 	double age = 0, seconds = 1; // of its flight
 };
 

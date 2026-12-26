@@ -39,7 +39,7 @@ protected:
 	virtual String get_file() const { return kind; }
 	const LocalVector<Ref<Mesh>> &get_meshes(const String &file) const;
 	void set_number(int value);
-	void show_model();
+	virtual void show_model();
 	void show_team();
 
 	String kind;

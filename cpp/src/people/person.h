@@ -77,6 +77,7 @@ struct Person : Fighter {
 	double rate = 1; // how fast they work
 	Vector3 home, facing; // where they idle, and what they look at while working
 	bool inside = false; // in a building, so nobody sees them
+	bool in_open = false; // inside means at a machine that hides nobody
 	bool runs = false; // home, from an enemy
 	bool was_told = false; // to fight, so they go on until there is no enemy left
 	Vector3 post; // where they began to fight, and don't go too far from
@@ -96,7 +97,7 @@ struct Person : Fighter {
 
 	Node3D *get_body() const override { return node; }
 	double get_stat(int stat) const override;
-	bool can_be_hurt() const override { return !gone && !inside; }
+	bool can_be_hurt() const override { return !gone && (!inside || in_open); }
 	Person *as_person() override { return this; }
 
 	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone && !enemy; }

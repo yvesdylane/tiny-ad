@@ -182,6 +182,9 @@ void Town::advance_arrows(double delta) {
 			arrow.node->queue_free();
 			const Arrow landed = arrow;
 			arrows.erase(arrows.begin() + i--);
+			if (landed.goes_through > 0) {
+				go_through(landed, goal);
+			}
 			hurt(landed.target, landed.hit, landed.archer);
 			continue;
 		}

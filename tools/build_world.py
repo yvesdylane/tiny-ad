@@ -1348,6 +1348,136 @@ def bolt_tower_1(m):
     flag(m, -1.85, y + 0.6, -1.85, 2.4, 0.9)
 
 
+# --- Siege workshop: a hall that is open in front, with a machine being built. Plot 14 x 12 m ----------
+
+def cart_wheel(m, x, y, z, r=0.5):
+    """Stands along Z."""
+    m.tube((x - 0.07, y, z), (x + 0.07, y, z), r, sides=12, mat="timber", around=True, caps="ab")
+    m.tube((x - 0.13, y, z), (x + 0.13, y, z), r * 0.28, sides=8, mat="iron", caps="ab")
+
+
+def unfinished_machine(m, wheels=4):
+    """The frame of a machine on its wheels, with some of its posts."""
+    for s in (-1, 1):
+        m.beam((s * 0.75, 0.55, -1.7), (s * 0.75, 0.55, 1.7), 0.2)
+        for k in range(wheels // 2):
+            cart_wheel(m, s * 0.98, 0.5, -1.15 + 2.3 * k)
+    for z in (-1.5, -0.5, 0.5, 1.5):
+        m.beam((-0.95, 0.68, z), (0.95, 0.68, z), 0.16)
+    for s, z, h in ((-1, -1.5, 2.3), (1, -1.5, 2.3), (-1, 0.5, 2.3), (1, 0.5, 1.7)):
+        m.beam((s * 0.75, 0.6, z), (s * 0.75, h, z), 0.15)
+    m.beam((-0.75, 2.3, -1.6), (-0.75, 2.3, 0.6), 0.15)
+    m.beam((-0.85, 2.3, -1.5), (0.85, 2.3, -1.5), 0.15)
+    m.beam((0.75, 0.7, 0.4), (0.75, 2.2, -1.4), 0.1)
+
+
+def boards(m, x, z, count, turn=0):
+    with m.at(x, 0, z, turn=turn):
+        for k in range(count):
+            m.box(0, 0.05 + 0.13 * k, 0, 2.6, 0.08, 0.8 - 0.03 * k, "planks", skip="", tint=(1.25, 1.2, 1.1))
+
+
+def workshop_yard(m, better):
+    with m.at(1.1, 0, 2.9, turn=68):
+        unfinished_machine(m)
+    sawhorse(m, -2.6, 2.6, 12)
+    boards(m, -4.9, 3.6, 3 + better, 80)
+    log_pile(m, 5.6, 1.4, 2.8, 3 + (better > 1), 0.19, 90)
+    for k in range(1 + better):  # wheels that wait for their machine
+        with m.at(-3.6 + k * 0.32, 0, 0.5 + k * 0.05, turn=74, roll=0):
+            cart_wheel(m, 0, 0.55, 0, 0.55)
+
+
+@building
+def siege_workshop_1(m):
+    w, d = 10.4, 4.2
+    with m.at(0, 0, -3.2):
+        for x in (-w / 2, -w / 6, w / 6, w / 2):
+            m.tube((x, 0, -d / 2), (x, 2.7, -d / 2), 0.13, sides=6)
+            m.tube((x, 0, d / 2), (x, 2.7, d / 2), 0.13, sides=6)
+        m.box(0, 0, -d / 2, w, 2.3, 0.12, "wattle", skip="d")
+        for s in (-1, 1):
+            m.box(s * w / 2, 0, -0.5, 0.12, 2.3, d - 1.0, "wattle", skip="d")
+            m.beam((-w / 2 - 0.2, 2.7, s * d / 2), (w / 2 + 0.2, 2.7, s * d / 2), 0.2)
+        gable_wall(m, w, d, 2.7, 1.7, "wattle")
+        gable_roof(m, w, d, 2.7, 1.7, "thatch", over=0.5, side=0.4)
+        with m.at(-2.9, 0, 0.1, turn=180):
+            great_bow(m, 0.95)
+        boards(m, 0.6, -0.9, 4)
+        chopping_block(m, 1.2, 1.0)
+        crate(m, 3.4, -1.0, s=0.8, turn=10)
+        crate(m, 4.3, -0.7, s=0.6, turn=-14)
+    workshop_yard(m, 0)
+    flag(m, -5.6, 0, -0.6, 3.6, 0.9)
+
+
+@building
+def siege_workshop_2(m):
+    w, d, h = 11.0, 4.6, 3.1
+    with m.at(0, 0, -3.1):
+        m.box(0, 0, 0, w + 0.3, 0.25, d + 0.3, "rubble", top="planks")
+        m.box(0, 0.25, -d / 2 + 0.1, w, h - 0.25, 0.2, "planks", skip="d")
+        for s in (-1, 1):
+            m.box(s * (w / 2 - 0.1), 0.25, 0, 0.2, h - 0.25, d, "planks", skip="d")
+        for x in (-w / 2 + 0.15, -w / 6, w / 6, w / 2 - 0.15):
+            m.box(x, 0.25, d / 2 - 0.15, 0.45, 0.7, 0.45, "rubble")
+            m.beam((x, 0.95, d / 2 - 0.15), (x, h, d / 2 - 0.15), 0.26, ends=False)
+            for s in (-1, 1):
+                if abs(x + s) < w / 2:
+                    m.beam((x, h - 0.85, d / 2 - 0.15), (x + s * 0.8, h - 0.08, d / 2 - 0.15), 0.14, ends=False)
+        m.beam((-w / 2 - 0.1, h - 0.1, d / 2 - 0.15), (w / 2 + 0.1, h - 0.1, d / 2 - 0.15), 0.26)
+        gable_wall(m, w, d, h, 1.9, "planks", along=UP)
+        gable_roof(m, w, d, h, 1.9, "shingles", over=0.5, side=0.4)
+        with m.at(-3.4, 0.25, 0.0, turn=180):
+            great_bow(m, 1.05)
+        with m.at(0, 0.25, 0):
+            boards(m, 0.2, -1.0, 5)
+            anvil(m, 0.4, 0.9, 20)
+            crate(m, 3.4, -1.0, s=0.9, turn=10)
+            crate(m, 4.4, -0.6, s=0.7, turn=-14)
+    workshop_yard(m, 1)
+    with m.at(0, h - 0.35, -3.1 + d / 2 + 0.02):
+        shield(m, 0, 0.1, 0.1, 0.5)
+    flag(m, -5.9, 0, -0.4, 4.2, 1.0)
+
+
+@building
+def siege_workshop_3(m):
+    w, d, h = 11.4, 4.8, 3.6
+    with m.at(0, 0, -3.1):
+        m.box(0, 0, 0, w + 0.4, 0.3, d + 0.4, "ashlar", top="planks", tint=PALE)
+        m.box(0, 0.3, -d / 2 + 0.2, w, h - 0.3, 0.4, "rubble", skip="d")
+        for s in (-1, 1):
+            m.box(s * (w / 2 - 0.2), 0.3, 0, 0.4, h - 0.3, d, "rubble", skip="d")
+        for x in (-w / 2 + 0.3, -w / 6, w / 6, w / 2 - 0.3):
+            m.box(x, 0.3, d / 2 - 0.25, 0.6, h - 1.0, 0.6, "ashlar", tint=PALE)
+            m.box(x, h - 0.7, d / 2 - 0.25, 0.8, 0.2, 0.8, "ashlar", skip="", tint=PALE)
+        m.box(0, h - 0.5, d / 2 - 0.25, w, 0.5, 0.45, "timber", skip="")
+        gable_wall(m, w, d, h, 2.1, "rubble")
+        gable_roof(m, w, d, h, 2.1, "tiles", over=0.5, side=0.4)
+        with m.at(-3.6, 0.3, 0.0, turn=180):
+            great_bow(m, 1.15)
+        with m.at(0, 0.3, 0):
+            boards(m, 0.2, -1.0, 6)
+            anvil(m, 0.4, 0.9, 20)
+            crate(m, 3.4, -1.0, s=1.0, turn=10)
+            crate(m, 4.4, -0.6, s=0.7, turn=-14)
+        for x in (-w / 3, w / 3):
+            with m.at(x, h - 0.75, d / 2 + 0.02):
+                banner(m, 0, 0.1, 0.6, 1.1, 0.0)
+    workshop_yard(m, 2)
+    # A crane that lifts the heavy parts
+    m.beam((4.0, 0, 3.4), (4.0, 4.6, 3.4), 0.26)
+    m.beam((4.3, 4.5, 3.6), (1.3, 5.0, 2.9), 0.2)
+    m.beam((4.0, 3.0, 3.4), (2.6, 4.7, 3.2), 0.14)
+    for a in (-1, 1):
+        m.beam((4.0 + a * 0.9, 0.05, 3.4), (4.0, 1.1, 3.4), 0.14)
+    m.tube((1.4, 4.95, 2.92), (1.4, 2.6, 2.92), 0.03, sides=4)
+    m.box(1.4, 2.35, 2.92, 1.5, 0.2, 0.2, "timber", skip="")
+    shield(m, 0, h + 0.55, -3.1 + d / 2 + 0.1, 0.55)
+    flag(m, -6.0, 0, -0.3, 4.8, 1.1)
+
+
 # --- Fortress: a keep behind strong walls with four towers. Plot 15 x 14 m -----------------------------
 
 @building

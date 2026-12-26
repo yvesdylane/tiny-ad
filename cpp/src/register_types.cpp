@@ -3,6 +3,7 @@
 #include "models/creature_model.h"
 #include "models/citizen.h"
 #include "models/citizen_crowd.h"
+#include "models/machine.h"
 #include "models/world_model.h"
 #include "people/person_check.h"
 #include "people/person_class.h"
@@ -25,6 +26,7 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(CitizenCrowd);
 	GDREGISTER_ABSTRACT_CLASS(WorldModel);
 	GDREGISTER_CLASS(Building);
+	GDREGISTER_INTERNAL_CLASS(Machine);
 	GDREGISTER_CLASS(NatureObject);
 	GDREGISTER_CLASS(ItemModel);
 	GDREGISTER_CLASS(CreatureModel);

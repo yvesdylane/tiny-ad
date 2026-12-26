@@ -435,6 +435,14 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 		return;
 	}
 	if (selected.people.empty()) {
+		std::vector<Place *> machines;
+		std::copy_if(selected.places.begin(), selected.places.end(), std::back_inserter(machines), [](const Place *place) { return place->built && Town::is_machine(place); });
+		if (!machines.empty()) {
+			Creature *creature = goal.source && goal.source->creature && goal.source->creature->is_alive() ? goal.source->creature : nullptr;
+			town->drive(machines, goal.ground, creature);
+			show_goal({ creature ? creature->get_position() : goal.ground });
+			return;
+		}
 		for (Place *place : selected.places) { // new people go there
 			town->set_rally(place, goal.ground, goal.source, goal.place);
 		}
@@ -655,7 +663,7 @@ void Session::demolish() {
 		destroy(); // the cost of a site comes back
 		return;
 	}
-	const String what = places.size() > 1 ? itos(places.size()) + " buildings" : "the " + String(Rules::get_building(places[0]->node->get_kind())["name"]).to_lower();
+	const String what = places.size() > 1 ? itos(places.size()) + (std::all_of(places.begin(), places.end(), Town::is_machine) ? " machines" : " buildings") : "the " + String(Rules::get_building(places[0]->node->get_kind())["name"]).to_lower();
 	PackedStringArray back;
 	for (const char *name : { "wood", "stone", "iron" }) {
 		int sum = 0;
