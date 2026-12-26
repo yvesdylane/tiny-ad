@@ -2,7 +2,7 @@
 	"about": "What people do, what it teaches them, and what they are like. In growing: experience is what each personal level takes to reach the next, where a day of work gives experience_per_day, or more when it suits the class. After the last one the stats are final, but for the extra points. A stat grows by a percentage of its full_speed_until each 100 days, and more slowly above that. These sizes are 3 times as big for health as for the other stats.",
 	"growing": {
 		"skill_days": 3, "own_class_skill": 2, "most_skill_level": 10,
-		"experience": [100, 200, 300, 400, 500, 600, 700, 800, 900], "experience_per_day": 10, "extra_points": 10,
+		"experience": [100, 200, 300, 400, 500, 600, 700, 800, 900], "experience_per_day": 10, "extra_points": 50,
 		"percent_in_100_days": { "major": 90, "medium": 50, "minor": 20, "tiny": 5 }, "full_speed_until": [150, 50, 50, 50],
 		"old_story_times": [15, 5, 5, 5],
 		"near_training_ground": 1.25
