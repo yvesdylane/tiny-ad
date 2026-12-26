@@ -471,7 +471,7 @@ void Town::look_for_enemies() {
 /// Out of a fight wounds heal, faster for those who rest.
 void Town::heal(double seconds) {
 	const Dictionary rules = get_rules();
-	const double days = seconds / (double)Rules::data()["day_seconds"];
+	const double days = seconds / (double)Rules::data()["day_seconds"] * (has_building("house_of_healing") ? (double)Rules::get_building("house_of_healing")["heals"] : 1.0);
 	for (const std::unique_ptr<Person> &person : people) {
 		person->quiet += seconds;
 		const double full = person->get_stat(Fighter::HEALTH);

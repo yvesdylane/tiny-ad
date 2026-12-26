@@ -78,7 +78,7 @@ void draw_ring(Control *canvas, const PackedVector2Array &ring, const Color &col
 }
 
 float get_ring_size(const Source *source) {
-	return source->creature ? source->creature->kind->ring : source->kind.ends_with("deposit") ? 4 : source->is_bush() ? 3 : 2.4;
+	return source->creature ? source->creature->kind->ring : source->kind.ends_with("deposit") ? 4 : source->is_bush() || !source->book.is_empty() ? 3 : 2.4;
 }
 
 } // namespace

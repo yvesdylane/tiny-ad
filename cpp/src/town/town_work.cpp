@@ -268,9 +268,14 @@ void Town::decide(Person *person) {
 			return;
 		}
 		person->school_days = 0;
+		stop_reading(person);
 	}
 	if (person->refusing) {
 		walk(person, SQUARE + Vector3(3, 0, 0).rotated(UP, random->randf_range(0, Math::TAU)));
+	} else if (Place *shelf = person->book.is_empty() ? nullptr : find_book_place(person->node->get_position())) {
+		person->delivering = true;
+		person->store = shelf;
+		walk(person, get_door(shelf));
 	} else if (person->load_amount > 0) {
 		Place *store = find_store(person->node->get_position(), person->load);
 		if ((int)stock[person->load] >= get_space(person->load) || !store) {
@@ -333,6 +338,18 @@ void Town::decide_work(Person *person, const Place *was_in) {
 		const int others = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() != person && other->source == person->source; });
 		const float around = MIN(0.6 + others * 0.4, Math::PI);
 		walk(person, place + side.rotated(UP, random->randf_range(-around, around)) * distance);
+		return;
+	}
+	if (task == "fetch") {
+		person->source = person->chosen_source;
+		if (!person->source || person->source->amount <= 0) {
+			if (!go_back(person)) {
+				set_task({ person }, "idle");
+			}
+			return;
+		}
+		person->facing = person->source->node->get_position();
+		walk(person, person->facing + (here - person->facing).normalized() * 2.2);
 		return;
 	}
 	if (task == "patrol") {
@@ -586,6 +603,11 @@ void Town::arrive(Person *person) {
 		rest(person, seconds[1]);
 		return;
 	}
+	if (person->delivering && !person->book.is_empty()) {
+		bring_book(person);
+		decide(person);
+		return;
+	}
 	if (person->delivering) {
 		const int brought = CLAMP(get_space(person->load) - (int)stock[person->load], 0, person->load_amount);
 		stock[person->load] = (int)stock[person->load] + brought;
@@ -615,6 +637,10 @@ void Town::arrive(Person *person) {
 		}
 		if (person->source && person->source->amount <= 0 && find_task_at(person->source, nullptr) == task) { // others used it up
 			decide(person);
+			return;
+		}
+		if (task == "fetch" && person->source) {
+			take_book(person);
 			return;
 		}
 		if (lacks_weapon(person)) { // someone took it while they were on the way

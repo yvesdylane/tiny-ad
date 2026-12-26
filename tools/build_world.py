@@ -1961,6 +1961,140 @@ def iron_deposit_2(m):
         rock(m, x, z, r, mat="ore", squash=q, sides=6, rings=3, tint=(1.15, 1.05, 1.0))
 
 
+# --- Ruins and books -------------------------------------------------------------------------
+
+MOSS = (0.83, 0.86, 0.72)
+
+
+def broken_wall(m, w, heights, z=0):
+    """A wall whose top is broken off in steps."""
+    part = w / len(heights)
+    for i, h in enumerate(heights):
+        m.box(-w / 2 + part * (i + 0.5), -0.1, z, part, h + 0.1, 0.5, "ashlar", tint=MOSS if i % 2 else (0.8, 0.8, 0.74))
+
+
+def fallen_stones(m, places):
+    for x, z, turn, size in places:
+        with m.at(x, -0.05, z, turn=turn, tilt=m.vary(-12, 12), roll=m.vary(-12, 12)):
+            m.box(0, 0, 0, 0.7 * size, 0.4 * size, 0.45 * size, "ashlar", skip="", tint=MOSS)
+
+
+@nature
+def ruin_1(m):
+    """The corner of a temple that nobody knows any more."""
+    m.box(0, -0.1, 0, 7.0, 0.32, 5.6, "ashlar", top="cobble", tint=MOSS)
+    with m.at(0, 0.2, -2.4):
+        broken_wall(m, 6.0, [2.7, 3.1, 2.2, 1.4, 0.8, 0.4])
+    with m.at(-2.9, 0.2, -0.2, turn=90):
+        broken_wall(m, 4.0, [0.5, 1.1, 1.9, 2.7])
+    column(m, -1.2, 1.9, 0.2, 2.6, 0.24, 9)
+    column(m, 2.6, 1.9, 0.2, 1.1, 0.24, 9)
+    m.tube((1.1, 0.42, 0.8), (3.1, 0.42, -0.5), 0.23, 0.21, 9, "ashlar", around=True, caps="ab", tint=MOSS)
+    fallen_stones(m, [(3.9, 1.9, 20, 1), (3.3, 3.2, 70, 0.8), (-3.9, 2.7, 10, 1), (1.8, -1.4, 40, 0.8), (-0.6, 3.3, 130, 0.7)])
+
+
+@nature
+def ruin_2(m):
+    """A round tower that fell."""
+    for k in range(11):
+        a = math.radians(-60 + k * 27)
+        h = (0.6, 1.3, 2.4, 3.4, 3.9, 3.5, 2.6, 1.9, 1.0, 0.6, 0.35)[k]
+        with m.at(math.cos(a) * 2.6, 0, -math.sin(a) * 2.6, turn=math.degrees(a) + 90):
+            m.box(0, -0.1, 0, 1.3, h + 0.1, 0.55, "rubble", tint=MOSS)
+    m.disc((0, 0.05, 0), (0, 1, 0), 2.5, 12, "cobble", tint=MOSS)
+    fallen_stones(m, [(2.4, 2.7, 20, 1.1), (3.5, 1.6, 75, 0.9), (1.2, 3.6, 110, 0.8), (0.6, 0.9, 40, 0.8), (-3.4, 2.8, 15, 1), (4.2, 3.0, 50, 0.6)])
+    m.beam((-1.2, 0.1, 0.6), (0.9, 1.7, -1.5), 0.2)
+
+
+def open_book(m, size=1.0):
+    page = (0.97, 0.9, 0.72)
+    for s in (-1, 1):
+        with m.at(0, 0, 0, roll=s * 9):
+            m.box(s * 0.24 * size, 0, 0, 0.5 * size, 0.04 * size, 0.62 * size, "cloth", skip="", tint=(0.5, 0.12, 0.08))
+            m.box(s * 0.23 * size, 0.04 * size, 0, 0.44 * size, 0.07 * size, 0.55 * size, "cloth", tint=page)
+
+
+@nature
+def book_1(m):
+    """An open book on a stone, big enough to be seen from above."""
+    m.tube((0, -0.05, 0), (0, 0.16, 0), 0.62, 0.58, 8, "ashlar", around=True, caps="b", tint=PALE)
+    m.box(0, 0.16, 0, 0.6, 0.62, 0.45, "ashlar", taper=0.05, tint=PALE)
+    m.box(0, 0.78, 0, 0.95, 0.1, 0.75, "gold", skip="")
+    with m.at(0, 0.9, 0, tilt=20):
+        open_book(m, 1.15)
+
+
+@nature
+def carried_book_1(m):
+    """Closed, in a hand."""
+    m.box(0, -0.02, 0.08, 0.3, 0.09, 0.4, "cloth", skip="", tint=(0.5, 0.12, 0.08))
+    m.box(0.02, 0.0, 0.08, 0.29, 0.05, 0.37, "cloth", skip="", tint=(0.97, 0.9, 0.72))
+
+
+# --- What books open. Plots 10 x 9 m ---------------------------------------------------------
+
+@building
+def house_of_healing_1(m):
+    m.box(0, 0, 0, 8.4, 0.2, 7.6, "ashlar", top="cobble", tint=PALE)
+    w, d, h = 6.4, 3.6, 2.7
+    with m.at(0, 0.2, -1.7):
+        m.box(0, 0, 0, w, h, d, "plaster", tint=CREAM)
+        gable_wall(m, w, d, h, 1.7, "plaster", CREAM)
+        gable_roof(m, w, d, h, 1.7, "tiles", over=0.4, side=0.3)
+        for turn, width in around(m, w, d):
+            for x in ((-2.2, 2.2) if turn in (0, 180) else (-0.8, 0.8)):
+                window(m, x, 1.0, 0.7, 1.0)
+        with m.at(0, 0, d / 2):
+            arch(m, 0, 0, 1.2, 2.1, "planks", 0.17, 0.1, bars=True)
+            for x in (-2.9, -1.1, 1.1, 2.9):
+                column(m, x, 1.5, 0, 2.05, 0.17, 8)
+            m.box(0, 2.05, 1.5, 6.2, 0.2, 0.42, "ashlar", skip="", tint=PALE)
+            lean_to(m, w, 1.7, 2.62, 2.25, "tiles", 0.2, 0.08)
+    with m.at(0, 0.2, 0):
+        for x in (-2.9, 2.9):  # beds of herbs
+            m.box(x, 0, 2.4, 1.9, 0.3, 1.3, "timber", top="soil")
+            for i in range(4):
+                for k in range(3):
+                    with m.at(x - 0.66 + i * 0.44, 0.28, 2.0 + k * 0.4, turn=m.vary(0, 180)):
+                        crown(m, 0, 0.12, 0, 0.24, ("olive", "flower", "oak")[k], 5)
+        bench(m, 0, 2.9, 1.5)
+        m.tube((0, 0, 1.5), (0, 0.55, 1.5), 0.32, 0.36, 9, "ashlar", tint=PALE)
+        m.disc((0, 0.5, 1.5), (0, 1, 0), 0.3, 9, "cloth", tint=(0.32, 0.62, 0.8))
+        flag(m, 3.7, 0, 0.8, 3.6, 0.8)
+
+
+@building
+def library_1(m):
+    m.box(0, 0, 0, 8.6, 0.25, 7.8, "ashlar", top="cobble", tint=PALE)
+    w, d, h = 7.0, 4.2, 3.4
+    with m.at(0, 0.25, -1.6):
+        m.box(0, 0, 0, w, h, d, "ashlar", tint=CREAM)
+        m.box(0, h - 0.4, 0, w + 0.08, 0.2, d + 0.08, "cloth", skip="ud", team=True)
+        m.box(0, h - 0.2, 0, w + 0.24, 0.2, d + 0.24, "ashlar", skip="", tint=PALE)
+        hip_roof(m, w, d, h, 1.6, "tiles", over=0.35)
+        for turn, width in around(m, w, d):
+            if turn != 0:
+                for x in ((-2.4, -0.8, 0.8, 2.4) if turn == 180 else (-1.1, 1.1)):
+                    arch(m, x, 1.0, 0.75, 1.7, "dark", 0.14, 0.1, sides=6)
+        with m.at(0, 0, d / 2):  # the front of a temple, with four columns
+            arch(m, 0, 0, 1.3, 2.3, "planks", 0.18, 0.1, bars=True)
+            for x in (-2.5, 2.5):
+                arch(m, x, 0.8, 0.8, 1.5, "dark", 0.13, 0.1, sides=6)
+            for x in (-2.0, -0.95, 0.95, 2.0):
+                column(m, x, 1.5, 0, 2.7, 0.21, 9)
+            m.box(0, 2.7, 0.8, 4.8, 0.34, 1.9, "ashlar", skip="", tint=PALE)
+            with m.at(0, 0, 0.8, turn=90):
+                gable_wall(m, 1.9, 4.8, 3.04, 0.95, "ashlar", CREAM)
+                gable_roof(m, 1.9, 4.8, 3.04, 0.95, "tiles", over=0.15, side=0.15, thick=0.1)
+            with m.at(0, 3.32, 1.78, tilt=78):
+                open_book(m, 0.75)
+    with m.at(0, 0.25, 0):
+        reading_desk(m, -3.0, 2.9, 25)
+        reading_desk(m, 3.0, 2.9, -25)
+        bench(m, -1.5, 3.2, 1.2)
+        bench(m, 1.5, 3.2, 1.2)
+
+
 # --- Output ------------------------------------------------------------------
 
 def main():

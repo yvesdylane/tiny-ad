@@ -10,6 +10,19 @@
 	"walls": { "3": { "skill": 5, "days": 10 }, "5": { "skill": 8, "days": 20 } },
 	"school": { "days": [5, 10, 20], "speed": [1, 1.5, 2],
 		"notes": ["A scholar raises every field, but slowly.", "They raise the field, and don't work until they finish.", "Skilled people raise the field faster. No work until they finish."] },
+	"books_about": "field: how good a book of a field can be, 1 to 3. Simple ones lie in ruins; rare ones are for towns of monsters, ancient ones for bosses. secret: books that tell of a building, for now in the farthest ruins.",
+	"books": {
+		"scholar_days": 5, "days": 10, "simple_in_ruins": 2,
+		"field": [
+			{ "name": "Simple", "points": 100, "school": 1, "general": 1 },
+			{ "name": "Rare", "points": 250, "school": 2, "general": 2 },
+			{ "name": "Ancient", "points": 500, "school": 3, "general": 3 }
+		],
+		"secret": {
+			"herbs": { "name": "Book of herbs", "building": "house_of_healing", "school": 2, "general": 2 },
+			"books": { "name": "Book of books", "building": "library", "school": 3, "general": 3 }
+		}
+	},
 	"general_levels": [
 		["The start", "Every town begins here."],
 		["Town", "Scholars can be called directly."],

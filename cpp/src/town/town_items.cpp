@@ -163,6 +163,11 @@ void Town::show_items(Person *person) {
 	if (!person->worn.is_empty()) {
 		person->node->equip("back", make(person->worn.kind, person->worn.level));
 	}
+	if (!person->book.is_empty()) {
+		NatureObject *book = memnew(NatureObject);
+		book->set_kind("carried_book");
+		person->node->equip("left_hand", book);
+	}
 	if (person->load_amount > 0) {
 		if (person->load != "food") {
 			person->node->equip("right_hand", make_load(person->load));

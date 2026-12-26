@@ -29,6 +29,13 @@ public:
 	String draw(const String &kind, const Vector3 &from, const Vector3 &to, bool finish);
 	/// Buys a young animal for a pen. Returns what is missing.
 	String raise(int place, const String &kind);
+	void add_book(const String &book, const Vector3 &position);
+	/// Sends them all for the book that lies at a place. Only one goes.
+	void fetch(const PackedInt32Array &group, const Vector3 &position);
+	/// Returns what is missing.
+	String read(const String &book);
+	/// Kills someone.
+	void kill(int number);
 	String upgrade(int place, bool finish);
 	String move(int place, const Vector3 &position, bool finish);
 	void remove(int place, bool lost);

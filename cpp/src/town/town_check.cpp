@@ -73,7 +73,7 @@ void TownCheck::send_to_school(int number, int days) {
 }
 
 String TownCheck::build(const String &kind, const Vector3 &position, int level, bool finish) {
-	String missing = town->find_missing_level(Rules::get_building(kind).get("needs", Dictionary()));
+	String missing = town->is_known(kind) ? town->find_missing_level(Rules::get_building(kind).get("needs", Dictionary())) : String("Unknown");
 	missing = missing.is_empty() ? town->find_level_lock(kind, level) : missing;
 	missing = missing.is_empty() ? town->find_missing(town->get_build_cost(kind, Building::WALL_LENGTH, false, level)) : missing;
 	missing = missing.is_empty() && !town->is_free(kind, position, 0) ? String("In the way") : missing;
@@ -115,6 +115,29 @@ String TownCheck::raise(int number, const String &kind) {
 		town->raise_animal(pen, kind);
 	}
 	return missing;
+}
+
+void TownCheck::add_book(const String &book, const Vector3 &position) {
+	town->add_book(book, position);
+}
+
+void TownCheck::fetch(const PackedInt32Array &group, const Vector3 &position) {
+	for (const std::unique_ptr<Source> &source : town->sources) {
+		if (!source->book.is_empty() && source->amount > 0 && source->node->get_position().distance_to(position) < 0.5) {
+			town->send(find(town, group), source.get(), nullptr);
+			return;
+		}
+	}
+}
+
+String TownCheck::read(const String &book) {
+	const String missing = town->find_missing_to_read(book);
+	town->read(book);
+	return missing;
+}
+
+void TownCheck::kill(int number) {
+	town->die(town->people[number].get(), "someone died");
 }
 
 String TownCheck::upgrade(int number, bool finish) {
@@ -192,6 +215,13 @@ Dictionary TownCheck::look() const {
 		}
 	}
 	seen["pens"] = pens; // animals, room, care, pasture
+	Array lying;
+	for (const std::unique_ptr<Source> &source : town->sources) {
+		if (!source->book.is_empty() && source->amount > 0) {
+			lying.push_back(Array::make(source->book, source->node->get_position(), town->territory.has(source->node->get_position())));
+		}
+	}
+	seen["lying_books"] = lying; // which, where, and whether the place is yours
 	Array news;
 	for (const Notice &notice : town->notices) {
 		news.push_back(notice.text);
@@ -213,6 +243,10 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("build", "kind", "position", "level", "finish"), &TownCheck::build);
 	ClassDB::bind_method(D_METHOD("draw", "kind", "from", "to", "finish"), &TownCheck::draw);
 	ClassDB::bind_method(D_METHOD("raise", "place", "kind"), &TownCheck::raise);
+	ClassDB::bind_method(D_METHOD("add_book", "book", "position"), &TownCheck::add_book);
+	ClassDB::bind_method(D_METHOD("fetch", "group", "position"), &TownCheck::fetch);
+	ClassDB::bind_method(D_METHOD("read", "book"), &TownCheck::read);
+	ClassDB::bind_method(D_METHOD("kill", "number"), &TownCheck::kill);
 	ClassDB::bind_method(D_METHOD("upgrade", "place", "finish"), &TownCheck::upgrade);
 	ClassDB::bind_method(D_METHOD("move", "place", "position", "finish"), &TownCheck::move);
 	ClassDB::bind_method(D_METHOD("remove", "place", "lost"), &TownCheck::remove);

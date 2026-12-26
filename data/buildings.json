@@ -61,6 +61,8 @@
 		"fountain": { "name": "Fountain", "tab": 1, "small": true, "cost": { "stone": 40 }, "info": "People without work like to be there. It gives 2 morale.", "morale": [2, 1], "needs": { "general": 2, "building": 3 }, "plot": [9, 9] },
 		"fruit_bush": { "name": "Fruit bush", "tab": 1, "small": true, "plants": "berry_bush", "cost": { "food": 20, "wood": 10 }, "info": "Grows fruit in 12 days, again and again. Farmers pick it.", "needs": { "general": 2, "farming": 2 }, "plot": [4, 4] },
 		"planted_tree": { "name": "Young tree", "tab": 1, "small": true, "plants": "young_tree", "cost": { "wood": 3 }, "info": "Gives a little wood after 11 days, again and again.", "needs": { "woodcutting": 3 }, "plot": [3, 3] },
+		"house_of_healing": { "name": "House of healing", "tab": 1, "book": "herbs", "cost": { "wood": 100, "stone": 60 }, "info": "All wounds in the town heal three times as fast.", "needs": { "general": 2, "building": 2 }, "heals": 3, "territory": [20], "plot": [22, 20], "levels": [["Heals the wounded"]] },
+		"library": { "name": "Library", "tab": 1, "book": "books", "cost": { "wood": 150, "stone": 200 }, "info": "Your scholars count double.", "needs": { "general": 3, "building": 3 }, "scholars": 2, "territory": [34], "plot": [22, 20], "levels": [["Scholars count double"]] },
 		"camp": { "name": "Camp", "outdoors": true, "about": "A home for the first five people. It keeps 150 of each thing.", "room": [5], "territory": [37], "plot": [16, 14], "levels": [["Where it began"]] }
 	}
 }

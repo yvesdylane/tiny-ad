@@ -68,6 +68,7 @@ struct Source {
 	String kind; // what it is when it is full grown
 	int variant = 1;
 	double amount = 0, full = 0;
+	String book; // which one lies here, when it is one
 	bool added = false; // planted or found, so not in the scene
 	double days_to_grow = 0; // more than 0 when it was used up and comes back
 
@@ -128,7 +129,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_herds.cpp those in pens, town_fights.cpp the fights, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -158,6 +159,9 @@ public:
 	std::vector<std::unique_ptr<CreatureGroup>> groups;
 	std::vector<std::unique_ptr<Creature>> creatures;
 	std::vector<std::unique_ptr<Recruit>> recruits;
+	Array books; // that wait to be read
+	Dictionary known; // the secret books that were read
+	bool all_known = false; // in single battles there is no time to look for books. Set before begin().
 	std::vector<Notice> notices;
 	/// Shows a notice. One with a key comes again only after 8 days.
 	void tell(const String &text, const String &key = "");
@@ -219,6 +223,16 @@ public:
 	String find_missing_to_melt(const Item &item) const;
 	int get_iron_back(const Item &item) const;
 	void melt(const Item &item);
+
+	// Books
+	static Dictionary describe_book(const String &book);
+	/// Whether people know how to build this. Some things are only in books.
+	bool is_known(const String &building) const;
+	/// Lays a book on the ground, such as "mining 2" in a town of monsters.
+	Source *add_book(const String &book, const Vector3 &place);
+	String find_missing_to_read(const String &book) const;
+	/// Sends the best reader to school with it.
+	void read(const String &book);
 
 	// Animals in a pen
 	/// How many a pen has room for, with its pasture.
@@ -492,6 +506,17 @@ private:
 	static Array save_herd(const Place *pen);
 	void restore_herd(Place *pen, const Array &list);
 	static bool has_nothing_to_do(const Person *person);
+
+	// town_books.cpp
+	void add_ruins();
+	NatureObject *add_ruin(int variant, const Vector3 &position, float turn);
+	void take_book(Person *person);
+	Place *find_book_place(const Vector3 &from) const;
+	void bring_book(Person *person);
+	void drop_book(Person *person);
+	Person *find_reader() const;
+	void stop_reading(Person *person);
+	void finish_book(Person *person);
 
 	// town_border.cpp
 	void update_territory();
