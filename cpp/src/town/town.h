@@ -508,6 +508,7 @@ private:
 	void flee(Creature *creature, const Vector3 &from);
 	void scare(CreatureGroup *group, const Vector3 &from);
 	void look_out();
+	bool is_in_area(const Person *person, const CreatureGroup *group) const;
 	int count_people_at(const Vector3 &place, float reach) const;
 	int count_alive(const CreatureGroup *group) const;
 	void enrage(Creature *creature, Fighter *enemy);
