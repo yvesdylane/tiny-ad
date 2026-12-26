@@ -277,6 +277,11 @@ void Town::find_paths() {
 			paths.close_spot(model->get_position());
 		}
 	}
+	for (const std::unique_ptr<Place> &place : places) {
+		if (place->node->get_kind() == "animal_pen") {
+			find_pasture(place.get());
+		}
+	}
 	for (const std::unique_ptr<Person> &person : people) { // their way may be closed now
 		if (person->stage == Person::WALKING && !person->way.empty()) {
 			const Vector3 goal = person->way.back(); // a copy, because walk() replaces the way
@@ -523,6 +528,10 @@ void Town::go_on_after(Person *person, Place *place) {
 			set_task({ person }, "farm", nullptr, place);
 			return;
 		}
+		if (kind == "animal_pen") {
+			set_task({ person }, "herd", nullptr, place);
+			return;
+		}
 		if (kind == "woodcutter") {
 			Source *nearest = nullptr;
 			for (const std::unique_ptr<Source> &source : sources) {
@@ -635,6 +644,9 @@ String Town::describe(const Person *person) const {
 	if (is_on_border(person) && !territory.is_empty()) {
 		return person->border_part.is_whole() ? String("Patrols the border") : "Patrols the " + person->border_part.get_side() + " border";
 	}
+	if (person->task == "herd" && has_nothing_to_do(person)) {
+		return "Waits for animals";
+	}
 	if (waits_at_forge(person)) {
 		return "Waits for an order";
 	}
@@ -653,8 +665,8 @@ std::vector<Person *> Town::get_inside(const Place *place) const {
 
 int Town::get_most_workers(const Place *place) const {
 	const String kind = place->node->get_kind();
-	if (kind == "school") {
-		return get_by_level(place, Rules::get_building("school")["places"]);
+	if (const Dictionary rules = Rules::get_building(kind); rules.has("places")) {
+		return get_by_level(place, rules["places"]);
 	}
 	const Dictionary most = Rules::get("most_workers");
 	return (int)most.get(kind, most["other"]) + (kind == "field" ? (int)get_effect("farmers") : 0);
@@ -987,6 +999,11 @@ void Town::remove(Place *place, bool lost) {
 		return;
 	}
 	if (!lost) {
+		Dictionary animals; // they are sold again
+		for (const PenAnimal &animal : place->herd) {
+			animals["food"] = (int)animals.get("food", 0) + (animal.dead ? 0 : (int)Dictionary(Dictionary(Rules::get("herding")["animals"])[animal.kind])["food"]);
+		}
+		pay(animals, -1);
 		pay(get_refund(place), -1);
 	}
 	place->work = place->work_left = 0;

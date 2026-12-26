@@ -27,6 +27,8 @@ public:
 	String build(const String &kind, const Vector3 &position, int level, bool finish);
 	/// The same for a wall, fence or pavement.
 	String draw(const String &kind, const Vector3 &from, const Vector3 &to, bool finish);
+	/// Buys a young animal for a pen. Returns what is missing.
+	String raise(int place, const String &kind);
 	String upgrade(int place, bool finish);
 	String move(int place, const Vector3 &position, bool finish);
 	void remove(int place, bool lost);

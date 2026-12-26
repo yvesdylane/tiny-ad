@@ -105,6 +105,18 @@ String TownCheck::draw(const String &kind, const Vector3 &from, const Vector3 &t
 	return missing;
 }
 
+String TownCheck::raise(int number, const String &kind) {
+	Place *pen = town->places[number].get();
+	if (town->paths_changed) {
+		town->find_paths(); // and the pastures
+	}
+	const String missing = town->find_missing_to_raise(pen, kind);
+	if (missing.is_empty()) {
+		town->raise_animal(pen, kind);
+	}
+	return missing;
+}
+
 String TownCheck::upgrade(int number, bool finish) {
 	Place *place = town->places[number].get();
 	String missing = town->find_upgrade_lock(place);
@@ -173,6 +185,13 @@ Dictionary TownCheck::look() const {
 		people.push_back(entry);
 	}
 	seen["people"] = people;
+	Array pens;
+	for (const std::unique_ptr<Place> &place : town->places) {
+		if (place->node->get_kind() == "animal_pen") {
+			pens.push_back(Array::make(place->count_animals(), town->get_pen_room(place.get()), town->get_care(place.get()), (int)place->pasture.size()));
+		}
+	}
+	seen["pens"] = pens; // animals, room, care, pasture
 	Array news;
 	for (const Notice &notice : town->notices) {
 		news.push_back(notice.text);
@@ -193,6 +212,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("send_to_school", "number", "days"), &TownCheck::send_to_school);
 	ClassDB::bind_method(D_METHOD("build", "kind", "position", "level", "finish"), &TownCheck::build);
 	ClassDB::bind_method(D_METHOD("draw", "kind", "from", "to", "finish"), &TownCheck::draw);
+	ClassDB::bind_method(D_METHOD("raise", "place", "kind"), &TownCheck::raise);
 	ClassDB::bind_method(D_METHOD("upgrade", "place", "finish"), &TownCheck::upgrade);
 	ClassDB::bind_method(D_METHOD("move", "place", "position", "finish"), &TownCheck::move);
 	ClassDB::bind_method(D_METHOD("remove", "place", "lost"), &TownCheck::remove);

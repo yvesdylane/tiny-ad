@@ -27,6 +27,16 @@
 		"wolf": { "task": "fight", "workers": 6, "amount": 1, "days": 40 }
 	},
 	"finding": { "chance": 0.15, "most": 3, "amount": 250, "deep_days": 8, "deep_amount": 60 },
+	"herding": {
+		"about": "Animals in a pen. They cost food, and give their meat after so many days in which someone looks after them. pen is the level that it takes, step how far one round of walking goes. A pasture gives room for one more on so many squares.",
+		"per_herder": 8, "squares_per_animal": 30, "most_with_pasture": 2, "tend_seconds": 6, "walk": 1.1, "young_size": 0.55,
+		"animals": {
+			"goat": { "name": "Goat", "food": 18, "meat": 35, "days": 5, "pen": 1, "step": 1.32 },
+			"sheep": { "name": "Sheep", "food": 25, "meat": 50, "days": 7, "pen": 1, "step": 1.4 },
+			"pig": { "name": "Pig", "food": 38, "meat": 75, "days": 10, "pen": 2, "step": 1.41 },
+			"cow": { "name": "Cow", "food": 75, "meat": 150, "days": 14, "pen": 3, "step": 2.15 }
+		}
+	},
 	"collecting": {
 		"wood": { "resource": "wood", "from": ["oak", "pine", "olive", "young_tree"], "seconds": 1.5, "trouble": "There are no trees left to cut" },
 		"hunt": { "resource": "food", "from": ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear"], "seconds": 1, "trouble": "There are no animals left to hunt" },

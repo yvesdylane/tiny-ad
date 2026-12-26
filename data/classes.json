@@ -18,7 +18,7 @@
 				{ "name": "Heavy swing", "effect": "Hits 15% harder in a fight", "after": "axe", "does": { "hits": 0.15 } }
 			] },
 		"Farmer": { "icon": "harvest", "tier": 1, "from": ["Citizen"], "needs": { "farming": 2 },
-			"own": ["farm"],
+			"own": ["farm"], "near": ["herd"],
 			"learns_at": [3, 4], "learns": [
 				{ "name": "Good sower", "effect": "Fields give 15% more", "does": { "yield": 0.15 } },
 				{ "name": "Big basket", "effect": "Carries 50% more", "does": { "carry": 0.5 } },
@@ -162,6 +162,14 @@
 				{ "name": "Crop rotation", "effect": "Fields never get tired" },
 				{ "name": "Great harvest", "effect": "A big extra harvest now and then" },
 				{ "name": "Full stores", "effect": "Food stores hold 20% more" }
+			] },
+		"Herder": { "icon": "leather", "tier": 2, "from": ["Farmer"], "needs": { "herding": 5 }, "building": "animal_pen",
+			"own": ["herd"], "near": ["farm"],
+			"learns_at": [6, 8], "learns": [
+				{ "name": "Knows each animal", "effect": "Looks after 25% more animals", "does": { "work": 0.25 } },
+				{ "name": "Nothing wasted", "effect": "Animals give 15% more food", "does": { "yield": 0.15 } },
+				{ "name": "Strong shoulders", "effect": "Carries 50% more", "does": { "carry": 0.5 } },
+				{ "name": "Good walker", "effect": "Moves 10% faster", "does": { "walk": 0.1 } }
 			] }
 	},
 	"recruit_seconds": 10,

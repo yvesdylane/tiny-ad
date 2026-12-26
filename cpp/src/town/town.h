@@ -18,6 +18,17 @@
 
 namespace godot {
 
+/// One that is raised in a pen. Its place is as seen from the pen.
+struct PenAnimal {
+	String kind;
+	double grown = 0; // from 0 to 1
+	bool outside = false; // in the pasture, not in the yard
+	bool dead = false;
+	CreatureModel *node = nullptr;
+	Vector3 goal;
+	double seconds = 0; // until it walks on, or is taken away
+};
+
 struct Place {
 	Building *node = nullptr;
 	bool built = true; // false while it is a building site
@@ -36,6 +47,14 @@ struct Place {
 	Dictionary paid; // for all its levels. Empty when it was there from the beginning.
 	Dictionary spending; // on the work that is not finished
 	bool moving = false; // a building that stood elsewhere, and is closed until it stands again
+
+	std::vector<PenAnimal> herd;
+	double meat = 0; // that waits to be carried away
+	bool keeps_grown = false; // until the player uses them. Otherwise the herders do it by themselves.
+	std::vector<Vector3> pasture; // squares of 1 x 1 that fences close in
+	std::vector<uint8_t> pasture_squares;
+	bool is_pasture(const Vector3 &place) const;
+	int count_animals(const String &kind = "", bool only_grown = false) const;
 
 	bool needs_builders() const { return work_left > 0 && !gone; }
 	float get_progress() const { return work > 0 ? 1 - work_left / work : 1; }
@@ -109,7 +128,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_fights.cpp the fights, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_herds.cpp those in pens, town_fights.cpp the fights, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -200,6 +219,17 @@ public:
 	String find_missing_to_melt(const Item &item) const;
 	int get_iron_back(const Item &item) const;
 	void melt(const Item &item);
+
+	// Animals in a pen
+	/// How many a pen has room for, with its pasture.
+	int get_pen_room(const Place *pen) const;
+	/// Why no young animal of this kind can be bought. Empty when it can.
+	String find_missing_to_raise(const Place *pen, const String &kind) const;
+	void raise_animal(Place *pen, const String &kind);
+	/// Kills a grown one for its meat. Any kind when it is empty.
+	void use_animal(Place *pen, const String &kind = "");
+	/// The part of the animals that is looked after.
+	double get_care(const Place *pen) const;
 
 	// Food and morale
 	int get_ration() const; // after the automatic rations
@@ -451,6 +481,17 @@ private:
 	void clear_bodies(double seconds);
 	void come_back(Creature *creature);
 	bool stalks(const Person *person) const;
+
+	// town_herds.cpp
+	void find_pasture(Place *pen);
+	Vector3 find_pen_spot(const Place *pen, bool outside) const;
+	PenAnimal &add_pen_animal(Place *pen, const String &kind, int coat, bool outside);
+	void grow_animals(double days);
+	void tend(Person *person);
+	void advance_herds(double delta);
+	static Array save_herd(const Place *pen);
+	void restore_herd(Place *pen, const Array &list);
+	static bool has_nothing_to_do(const Person *person);
 
 	// town_border.cpp
 	void update_territory();
