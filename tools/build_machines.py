@@ -27,6 +27,16 @@ MACHINES = {
         "mesh": "props/special/wagon_two_wheel_empty", "skeleton": "vehicle_two_wheel", "picture": "props/wooden_wagon.png",
         "wheels": "l_wheel", "cargo": ("props/special/hele_spear_packed", "structural/hele_siege.dds"),
         "clips": {"walk-loop": ("wagon_two_wheel_empty_move", 2)}},
+    "battering_ram": {
+        "mesh": "structural/spart_siege_ram", "skeleton": "six_wheeler", "picture": "structural/spart_siege_ram.png", "wheels": "l_mid",
+        "clips": {"idle-loop": ("spart_siege_ram_idle", 1), "walk-loop": ("spart_siege_ram_move", 2), "attack": ("spart_siege_ram_attack", 1.5)}},
+    "stone_thrower": {
+        "mesh": "props/siege_artillery/lithobolos_med_01", "skeleton": "lithobolos_light", "picture": "props/siege_artillery_01.png",
+        "clips": {"idle-loop": ("siege_artillery/lithobolos_med_idle_01", 1), "attack": ("siege_artillery/lithobolos_med_attack_ranged_01", 7)}},
+    "stone_thrower_packed": {
+        "mesh": "props/special/wagon_four_wheel_empty", "skeleton": "vehicle_four_wheel", "picture": "props/wooden_wagon.png",
+        "wheels": "WheelLeftBack", "cargo": ("props/special/hele_rock_packed", "structural/hele_siege.dds"),
+        "clips": {"walk-loop": ("wagon_four_wheel_empty_move", 2)}},
     "siege_tower": {
         "mesh": "structural/hele_siege_tower", "skeleton": "vehicle_six_wheel", "picture": "structural/hele_siege_tower.dds", "team": True,
         "wheels": "l_mid",

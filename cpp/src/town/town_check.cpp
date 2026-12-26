@@ -29,6 +29,16 @@ CreatureGroup *find_town(const Town *town, int number) {
 	return nullptr;
 }
 
+Dwelling *find_nearest(const Town *town, int number, const String &what, const Vector3 &from) {
+	Dwelling *nearest = nullptr;
+	for (const std::unique_ptr<Dwelling> &dwelling : town->dwellings) {
+		if (dwelling->group == find_town(town, number) && dwelling->what == what && dwelling->health > 0 && (!nearest || dwelling->get_position().distance_to(from) < nearest->get_position().distance_to(from))) {
+			nearest = dwelling.get();
+		}
+	}
+	return nearest;
+}
+
 } // namespace
 
 void TownCheck::begin(const String &start, const Dictionary &saved) {
@@ -231,14 +241,13 @@ void TownCheck::strike(int number, const String &what, const String &weapon, dou
 }
 
 void TownCheck::attack(const PackedInt32Array &group, int number, const String &what) {
-	const Vector3 from = town->people[group[0]]->get_position();
-	Dwelling *nearest = nullptr;
-	for (const std::unique_ptr<Dwelling> &dwelling : town->dwellings) {
-		if (dwelling->group == find_town(town, number) && dwelling->what == what && dwelling->health > 0 && (!nearest || dwelling->get_position().distance_to(from) < nearest->get_position().distance_to(from))) {
-			nearest = dwelling.get();
-		}
-	}
-	town->attack(find(town, group), { nearest });
+	town->attack(find(town, group), { find_nearest(town, number, what, town->people[group[0]]->get_position()) });
+}
+
+void TownCheck::besiege(int machine, int number, const String &what) {
+	Place *place = town->places[machine].get();
+	Dwelling *goal = find_nearest(town, number, what, place->node->get_position());
+	town->drive({ place }, goal->get_position(), goal);
 }
 
 void TownCheck::raid(int number) {
@@ -422,6 +431,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("thin_out", "town", "left"), &TownCheck::thin_out);
 	ClassDB::bind_method(D_METHOD("strike", "town", "what", "weapon", "points"), &TownCheck::strike);
 	ClassDB::bind_method(D_METHOD("attack", "group", "town", "what"), &TownCheck::attack);
+	ClassDB::bind_method(D_METHOD("besiege", "machine", "town", "what"), &TownCheck::besiege);
 	ClassDB::bind_method(D_METHOD("raid", "town"), &TownCheck::raid);
 	ClassDB::bind_method(D_METHOD("trade", "town", "offer"), &TownCheck::trade);
 	ClassDB::bind_method(D_METHOD("place_person", "number", "position"), &TownCheck::place_person);

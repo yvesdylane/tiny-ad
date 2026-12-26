@@ -10,7 +10,7 @@
 	"walls": { "3": { "skill": 5, "days": 10 }, "5": { "skill": 8, "days": 20 } },
 	"school": { "days": [5, 10, 20], "speed": [1, 1.5, 2],
 		"notes": ["A scholar raises every field, but slowly.", "They raise the field, and don't work until they finish.", "Skilled people raise the field faster. No work until they finish."] },
-	"books_about": "field: how good a book of a field can be, 1 to 3. Simple ones lie in ruins; rare ones are for towns of monsters, ancient ones for bosses. secret: books that tell of a building, for now in the farthest ruins.",
+	"books_about": "field: how good a book of a field can be, 1 to 3. Simple ones lie in ruins; rare ones are for towns of monsters, ancient ones for bosses. secret: books that tell of a building, in the farthest ruins, or for in_towns in the towns of monsters: the first that falls has the first of them.",
 	"books": {
 		"scholar_days": 5, "days": 10, "simple_in_ruins": 2,
 		"field": [
@@ -21,6 +21,8 @@
 		"secret": {
 			"herbs": { "name": "Book of herbs", "building": "house_of_healing", "school": 2, "general": 2 },
 			"bolts": { "name": "Book of bolts", "building": "bolt_tower", "school": 2, "general": 3 },
+			"fire": { "name": "Book of fire", "in_towns": true, "about": "Tells how to make fire arrows, which set buildings of enemies on fire.", "opens": "Arrows set buildings of enemies on fire now", "school": 2, "general": 2 },
+			"stones": { "name": "Book of stones", "in_towns": true, "about": "Tells how to build the stone thrower and the stone thrower tower.", "opens": "You can build the stone thrower tower now, and stone throwers in a siege workshop of level 3", "school": 3, "general": 3 },
 			"books": { "name": "Book of books", "building": "library", "school": 3, "general": 3 }
 		}
 	},
@@ -79,8 +81,8 @@
 		"military": { "name": "Military", "icon": "spear", "work": 0.25, "school": 1, "from": "Battles, and slowly patrols and training", "classes": ["Footman", "Cavalry", "Heavy axe soldier", "Archer", "Swordsman", "Shield bearer", "Lancer", "Great rider", "Heavy rider"], "who": "a soldier", "skills": ["guarding", "sword", "shield", "lance", "archery", "axe", "riding"], "opens": [
 			[{ "icon": "spear", "text": "Call footmen directly", "needs": { "general": 2 } }, { "icon": "spear_wall", "text": "Spear wall", "later": true }],
 			[{ "icon": "boots", "text": "Call riders directly", "needs": { "general": 3 } }, { "icon": "arrows", "text": "Archers shoot and step back", "later": true }],
-			[{ "icon": "target", "text": "War machines hit 25% harder", "later": true }],
-			[{ "icon": "fist", "text": "New soldiers start with 10% more points", "does": { "soldier_points": 0.1 } }, { "icon": "shield", "text": "War machines last 25% longer", "later": true }]
+			[{ "icon": "target", "text": "War machines hit 25% harder", "does": { "machine_hits": 0.25 } }],
+			[{ "icon": "fist", "text": "New soldiers start with 10% more points", "does": { "soldier_points": 0.1 } }, { "icon": "shield", "text": "War machines last 25% longer", "does": { "machine_health": 0.25 } }]
 		] }
 	}
 }

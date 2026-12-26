@@ -26,7 +26,7 @@ const int CELL = 128, COLUMNS = 8; // of icons.png, see tools/build_ui_art.py
 const int BUILDING_CELL = 240, BUILDING_COLUMNS = 8; // of buildings.jpg
 const char *BUILDING_ORDER[] = { "town_centre", "house", "farm", "field", "storehouse", "woodcutter", "blacksmith", "school",
 	"temple", "barracks", "archery_range", "stable", "watchtower", "wall", "wall_tower", "gate",
-	"animal_pen", "fence", "fence_gate", "pavement", "flag", "fountain", "decorative_tree", "fruit_bush", "planted_tree", "house_of_healing", "library", "bolt_tower", "fortress", "siege_workshop" };
+	"animal_pen", "fence", "fence_gate", "pavement", "flag", "fountain", "decorative_tree", "fruit_bush", "planted_tree", "house_of_healing", "library", "bolt_tower", "fortress", "siege_workshop", "stone_tower" };
 
 const char *ITEM_ORDER[] = { "axe", "hammer", "pickaxe", "farm_tool", "lance", "sword", "bow", "shield", "bag" }; // of items.jpg
 

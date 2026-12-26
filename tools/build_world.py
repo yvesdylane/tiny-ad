@@ -1348,6 +1348,50 @@ def bolt_tower_1(m):
     flag(m, -1.85, y + 0.6, -1.85, 2.4, 0.9)
 
 
+# --- Stone thrower tower: as the bolt tower, with an engine for stones on it. Plot 5 x 5 m --------------
+
+@building
+def stone_tower_1(m):
+    s, y = 3.9, 3.9
+    m.box(0, 0, 0, s + 0.6, 1.1, s + 0.6, "ashlar", taper=0.12, tint=PALE)
+    m.box(0, 1.1, 0, s, y - 1.1, s, "ashlar")
+    quoins(m, s, s, y - 1.1, y=1.1)
+    for turn, width in around(m, s, s):
+        corbels(m, s, y, 6)
+        if turn:
+            slit(m, 0, 2.0, 0.95)
+        else:
+            m.box(0, 0, 0.12, 1.5, 2.4, 0.34, "rubble")
+            with m.at(0, 0, 0.29):
+                arch(m, 0, 0, 1.0, 2.0, "planks", 0.18, 0.12, bars=True, sides=6)
+    m.box(0, y, 0, s + 0.8, 0.2, s + 0.8, "ashlar", skip="", top="planks", tint=PALE)
+    for turn, width in around(m, s + 0.8, s + 0.8):
+        m.box(0, y + 0.2, -0.12, s + 0.8, 0.35, 0.24, "ashlar", skip="d")
+        for side in (-1, 1):
+            m.box(side * 1.95, y + 0.55, -0.12, 0.55, 0.4, 0.24, "ashlar", skip="d")
+    with m.at(0, y + 0.2, 0):
+        stone_engine(m)
+    for x, z in ((-1.6, -1.2), (-1.25, -1.6), (-1.7, -1.65)):
+        m.tube((x, y + 0.2, z), (x, y + 0.55, z), 0.2, 0.13, 7, "rubble")
+    flag(m, 1.95, y + 0.55, -1.95, 2.4, 0.9)
+
+
+def stone_engine(m):
+    """An arm with a sling between two trestles, thrown by a heavy box. It looks to the front."""
+    for s in (-1, 1):
+        m.beam((s * 0.7, 0.1, -1.4), (s * 0.7, 0.1, 1.4), 0.2)
+        for z in (-0.95, 0.95):
+            m.beam((s * 0.7, 0.15, z), (s * 0.55, 2.0, 0.1), 0.15)
+    for z in (-1.3, 1.3):
+        m.beam((-0.8, 0.12, z), (0.8, 0.12, z), 0.16)
+    m.tube((-0.75, 2.0, 0.1), (0.75, 2.0, 0.1), 0.09, sides=6)
+    m.beam((0, 2.35, 0.75), (0, 0.75, -2.0), 0.18, 0.2, "timber")
+    m.box(0, 1.35, 0.85, 0.85, 0.85, 0.65, "planks", skip="")
+    for y in (1.45, 1.95):
+        m.box(0, y, 0.85, 0.89, 0.09, 0.69, "iron", skip="")
+    m.tube((0, 0.62, -1.95), (0, 0.9, -1.95), 0.17, 0.1, 7, "rubble")
+
+
 # --- Siege workshop: a hall that is open in front, with a machine being built. Plot 14 x 12 m ----------
 
 def cart_wheel(m, x, y, z, r=0.5):

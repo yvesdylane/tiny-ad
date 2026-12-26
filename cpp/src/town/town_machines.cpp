@@ -22,6 +22,11 @@ float get_turn_to(const Node3D *node, const Vector3 &goal) {
 	return Math::atan2(-way.x, -way.z);
 }
 
+/// How far it is from the wall of a building, or from the middle of someone small.
+float get_gap(const Vector3 &here, const Fighter *target) {
+	return here.distance_to(target->get_position()) - target->get_girth();
+}
+
 } // namespace
 
 bool Town::is_machine(const Place *place) {
@@ -66,7 +71,14 @@ void Town::drive(const std::vector<Place *> &group, const Vector3 &goal, Fighter
 			continue;
 		}
 		without += count_crew(place) < get_least_crew(place);
-		place->target = target && Dictionary(get_rules(place)["shoots"]).has("hit") ? target : nullptr;
+		const Dictionary shoots = get_rules(place)["shoots"];
+		const Dwelling *dwelling = target ? target->as_dwelling() : nullptr;
+		const bool friendly = dwelling && dwelling->group->is_friend();
+		if (target && shoots.has("hit") && (friendly || (!dwelling && shoots.has("only_buildings")))) {
+			tell(friendly ? String("They are your friends") : "A " + String(get_rules(place)["name"]).to_lower() + " can only break buildings");
+			continue;
+		}
+		place->target = shoots.has("hit") ? target : nullptr;
 		place->look_again = 0;
 		const Vector3 spot = goal + (number ? Vector3(APART * ((number + 1) / 2), 0, 0).rotated(UP, number * Math::PI) : Vector3()); // next to each other
 		place->way = place->target ? std::vector<Vector3>() : paths.find(place->node->get_position(), spot);
@@ -81,6 +93,12 @@ void Town::drive(const std::vector<Place *> &group, const Vector3 &goal, Fighter
 /// What it was told to shoot at, or else the strongest enemy in reach.
 Fighter *Town::choose_target(const Place *machine) const {
 	const Dictionary shoots = get_rules(machine)["shoots"];
+	const Vector3 here = machine->node->get_position();
+	if (shoots.has("only_buildings")) {
+		// What stands in the way of the one it was sent to, such as a wall, comes first.
+		const Dwelling *wanted = machine->target ? machine->target->as_dwelling() : nullptr;
+		return wanted && get_gap(here, machine->target) <= (double)shoots["reach"] ? machine->target : (Fighter *)find_dwelling(here, shoots["reach"], wanted ? wanted->group : nullptr);
+	}
 	return machine->target ? machine->target : (Fighter *)find_target(machine, shoots["least"], shoots["reach"], true);
 }
 
@@ -95,19 +113,58 @@ void Town::aim_machine(Place *place, double delta) {
 	const float turn = node->get_rotation().y, wanted = get_turn_to(node, target->get_position()), left = Math::angle_difference(turn, wanted);
 	const float step = delta * (double)get_rules(place)["turns"];
 	node->set_rotation(Vector3(0, turn + CLAMP(left, -step, step), 0));
-	const double away = node->get_position().distance_to(target->get_position());
+	const double away = get_gap(node->get_position(), target);
 	if (place->reload > 0 || Math::abs(left) > AIMED || away < (double)shoots["least"] || away > (double)shoots["reach"]) {
 		return;
 	}
 	Hit hit;
-	hit.points = shoots["hit"];
-	hit.weapon = "bolt";
-	shoot(node->get_transform().xform(Vector3(0, 2.4, -2.5)), target, hit, nullptr);
-	arrows.back().node->set_scale(Vector3(1, 1, 1) * 2.4);
-	arrows.back().goes_through = shoots.get("through", 0);
+	hit.points = (double)shoots["hit"] * (1 + get_effect("machine_hits"));
+	hit.weapon = shoots.get("weapon", "bolt");
+	Person *archer = get_inside(place)[0]; // those who defend a building come for the crew
+	if (hit.weapon == "ram") {
+		shoot(node->get_position(), target, hit, archer);
+		arrows.back().node->set_visible(false); // nothing flies, but the trunk needs a moment too
+		arrows.back().seconds = (double)shoots["seconds"] * 0.5;
+	} else if (hit.weapon == "stone") {
+		throw_stone(node->get_transform().xform(Vector3(0, 5, -2)), target, hit, archer);
+		arrows.back().splash = shoots["splash"];
+	} else {
+		shoot(node->get_transform().xform(Vector3(0, 2.4, -2.5)), target, hit, target->as_dwelling() ? archer : nullptr);
+		arrows.back().node->set_scale(Vector3(1, 1, 1) * 2.4);
+		arrows.back().goes_through = shoots.get("through", 0);
+	}
 	place->reload = shoots["seconds"];
 	node->load(place->reload);
 	raise_field("military", Rules::get("defence")["per_shot"]);
+}
+
+void Town::throw_stone(const Vector3 &from, Fighter *target, const Hit &hit, Fighter *archer) {
+	shoot(from, target, hit, archer);
+	Arrow &stone = arrows.back();
+	stone.node->queue_free();
+	stone.node = memnew(Node3D);
+	NatureObject *model = memnew(NatureObject);
+	model->set_kind("stone_deposit");
+	stone.node->add_child(model);
+	world->add_child(stone.node);
+	const AABB box = model->get_bounds(); // as round as it gets
+	const Vector3 scale = Vector3(1.5, 1.5, 1.5) / box.size;
+	model->set_scale(scale);
+	model->set_position(-box.get_center() * scale);
+	stone.node->set_position(from);
+	stone.seconds *= 1.7; // heavier than an arrow
+}
+
+/// A stone also hurts those who stand beside what it hits.
+void Town::splash(const Arrow &stone, const Vector3 &goal) {
+	const Vector3 place = Vector3(goal.x, 0, goal.z);
+	for (const std::unique_ptr<Creature> &creature : creatures) {
+		if (creature.get() != stone.target && creature->is_alive() && !creature->group->is_friend() && creature->get_position().distance_to(place) < stone.splash + stone.target->get_girth()) {
+			Hit hit = stone.hit;
+			hit.points *= 0.4;
+			hurt(creature.get(), hit, stone.archer);
+		}
+	}
 }
 
 /// What flies on after it hit someone also hurts those behind.
@@ -159,13 +216,14 @@ void Town::advance_machines(double delta) {
 		const Dictionary rules = get_rules(place), shoots = rules["shoots"];
 		const bool ready = count_crew(place) >= get_least_crew(place);
 		if (place->target && !place->target->can_be_hurt()) {
-			place->target = nullptr;
+			const Dwelling *fallen = place->target->as_dwelling(); // on to the next one of that town
+			place->target = fallen && !fallen->group->is_friend() ? find_dwelling(node->get_position(), 60, fallen->group) : nullptr;
 			place->way.clear();
 		}
 		if (place->target && ready && (place->look_again -= delta) <= 0) { // goes after it until it is near enough
 			place->look_again = 0.7;
 			const Vector3 goal = place->target->get_position();
-			const bool near = node->get_position().distance_to(goal) < (double)shoots["reach"] * (place->way.empty() ? 1.0 : 0.85);
+			const bool near = get_gap(node->get_position(), place->target) < (double)shoots["reach"] * (place->way.empty() ? 1.0 : 0.85);
 			place->way = near ? std::vector<Vector3>() : paths.find(node->get_position(), goal);
 			place->corner = 0;
 		}

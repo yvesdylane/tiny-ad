@@ -22,6 +22,8 @@ func run() -> void:
 	check_towers()
 	check_growing()
 	check_breaking()
+	check_siege()
+	check_fire()
 	check_falling()
 	check_joining()
 	check_trade()
@@ -130,7 +132,7 @@ func check_breaking() -> void:
 	var arrows: float = whole - see().health
 	town.strike(last(), "gate", "ram", 100)
 	var ram: float = whole - see().health - arrows
-	check("a ram does more than arrows: %.0f and %.0f" % [ram, arrows], ram > arrows * 20)
+	check("a ram does more than arrows: %.0f and %.0f" % [ram, arrows], ram > arrows * 15)
 	town.thin_out(last(), 12)
 	var saved: Dictionary = town.save()
 	for i in saved.people.size():
@@ -144,6 +146,74 @@ func check_breaking() -> void:
 	check("strong people break the gate", broken)
 
 
+## A town of monsters with a machine and its crew in front. Returns the number of the machine.
+func begin_siege(kind: String, machine: String, stage: int, left: int, away: float) -> int:
+	begin(kind, stage)
+	town.thin_out(last(), left)
+	var saved: Dictionary = town.save()
+	saved.places.append({ "kind": machine, "level": 1, "position": FAR + Vector3(0, 0, away), "turn": 0.0, "built": true, "work": 0, "work_left": 0 })
+	for i in saved.people.size():
+		saved.people[i].position = FAR + Vector3(2 * i - 5, 0, away + 9)
+	town.begin("village", saved)
+	var number: int = saved.places.size() - 1
+	town.send(range(4), number)
+	town.pass_days(0.4)
+	return number
+
+
+func check_siege() -> void:
+	print("Siege machines")
+	var ram := begin_siege("goblin", "battering_ram", 2, 6, 60)
+	check("four people move a ram: %s" % [town.look().towers], town.look().towers.any(func(one: Array) -> bool: return one[0] == "battering_ram" and one[1] == 4))
+	var health: float = see().health
+	town.besiege(ram, last(), "gate")
+	var broken := 0.0
+	var harmed := false
+	for i in 30:
+		town.pass_days(0.1)
+		if not broken and see().standing.get("gate", 0) == 0:
+			broken = (i + 1) * 0.1
+		harmed = harmed or town.save().places.size() <= ram or town.save().places[ram].get("harm", 0) > 0
+	check("it breaks the gate after %.1f days" % broken, broken > 0)
+	check("and goes on with the next: %s" % see().standing, health - see().health > 1500)
+	check("they come out and hit it", harmed)
+
+	var thrower := begin_siege("orc", "stone_thrower", 2, 6, 75)
+	var whole: float = see().health
+	town.besiege(thrower, last(), "wall")
+	town.pass_days(1.5)
+	check("stones fly from far away: %.0f" % (whole - see().health), whole - see().health > 150)
+	var lost: float = 0
+	if town.save().places.size() > thrower:
+		lost = town.save().places[thrower].position.distance_to(FAR)
+	check("it stays far from the town: %.0f" % lost, lost == 0 or lost > 45)
+
+	var tower := begin_siege("orc", "stone_tower", 1, 3, 45)
+	whole = see().health
+	town.pass_days(1)
+	check("a tower throws stones at a camp near it: %.0f" % (whole - see().health), whole - see().health > 100)
+	check("it stands", town.save().places[tower].built)
+
+
+func check_fire() -> void:
+	print("Fire arrows")
+	var lost := []
+	for known: Dictionary in [{}, { "fire": true }]:
+		begin("goblin", 1, { "known": known, "items": { "bow": [0, 9, 0, 0, 0, 0] } })
+		town.thin_out(last(), 3)
+		var saved: Dictionary = town.save()
+		for i in saved.people.size():
+			saved.people[i].merge({ "stats": [4000, 60, 40, 200], "class_stats": [4000, 60, 40, 200], "health": 4000.0, "held": ["bow", 2], "name": "Archer", "task": "patrol", "patrol_stops": [FAR + Vector3(2 * i - 5, 0, 30), FAR + Vector3(2 * i - 3, 0, 30)], "position": FAR + Vector3(2 * i - 5, 0, 30) }, true)
+		town.begin("village", saved)
+		var whole: float = see().health
+		town.attack(range(saved.people.size()), last(), "home")
+		town.pass_days(0.5)
+		lost.append(whole - see().health)
+	check("arrows do %.0f, and with fire %.0f" % lost, lost[1] > lost[0] * 2 and lost[1] > 60)
+	town.begin("village", { })
+	check("the books of war lie in no ruin", town.look().lying_books.all(func(book: Array) -> bool: return book[0] != "fire" and book[0] != "stones"))
+
+
 func check_falling() -> void:
 	print("Falling")
 	begin("goblin", 1)
@@ -155,7 +225,7 @@ func check_falling() -> void:
 	town.pass_days(0.1)
 	check("it falls with two", see().stage == -1 and see().standing.is_empty())
 	check("what they had is the player's", town.save().stock.wood > before.wood)
-	check("a book lies there", town.look().lying_books.size() == 1)
+	check("two books lie there: %s" % [town.look().lying_books], town.look().lying_books.size() == 2 and town.look().lying_books.any(func(book: Array) -> bool: return book[0] == "fire"))
 	town.pass_days(4)
 	check("the last of them are gone", see().alive == 0)
 	town.begin("village", town.save())

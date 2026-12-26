@@ -21,6 +21,9 @@ Dictionary get_rules() {
 /// or one of the secret ones, such as "herbs".
 Dictionary Town::describe_book(const String &book) {
 	const Dictionary secret = Dictionary(get_rules()["secret"]).get(book, Dictionary());
+	if (secret.has("about")) {
+		return secret;
+	}
 	if (!secret.is_empty()) {
 		const String name = Rules::get_building(secret["building"])["name"];
 		Dictionary result = secret.duplicate();
@@ -53,7 +56,7 @@ Source *Town::add_book(const String &book, const Vector3 &place) {
 void Town::add_ruins(int simple) {
 	Array secret = Dictionary(get_rules()["secret"]).keys();
 	for (int i = secret.size() - 1; i >= 0; i--) {
-		if (placed_secrets.has(secret[i])) {
+		if (placed_secrets.has(secret[i]) || Dictionary(Dictionary(get_rules()["secret"])[secret[i]]).has("in_towns")) {
 			secret.remove_at(i);
 		}
 	}
@@ -204,7 +207,7 @@ void Town::finish_book(Person *person) {
 		tell(String(rules["name"]) + vformat(" is read: %d points", rules["points"]));
 	} else {
 		known[book] = true;
-		tell(String(rules["name"]) + " is read. You can build a " + String(Rules::get_building(rules["building"])["name"]).to_lower() + " now");
+		tell(String(rules["name"]) + " is read. " + (rules.has("opens") ? String(rules["opens"]) : "You can build a " + String(Rules::get_building(rules["building"])["name"]).to_lower() + " now"));
 	}
 	changed = true;
 }

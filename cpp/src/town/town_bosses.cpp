@@ -273,8 +273,23 @@ void Town::break_down(Creature *creature, double delta) {
 	creature->quiet = 0;
 	const Vector3 wall = get_nearest_wall(creature->target, here);
 	face(creature, wall.distance_to(here) > 0.1 ? wall : creature->target->node->get_position(), delta);
+	const bool machine = is_machine(creature->target);
+	if (machine && here.distance_to(creature->group->get_ground()) > get_chase(creature) * 1.6) { // it rolled away
+		go_home(creature);
+		return;
+	}
 	if (creature->blow <= 0 && here.distance_to(wall) > kind.reach) {
 		const double speed = get_speed(creature);
+		if (machine && here.distance_to(wall) > 6) { // out of their gate first
+			if ((creature->look_again -= delta) <= 0) {
+				creature->look_again = 0.8;
+				creature->way = paths.find(here, wall);
+				creature->corner = 0;
+			}
+			creature->node->set_animation("run", creature->node->get_pace_for("run", speed, kind.steps[1]));
+			follow_way(creature, speed * delta, delta * 9);
+			return;
+		}
 		creature->node->set_animation("run", creature->node->get_pace_for("run", speed, kind.steps[1]));
 		creature->node->set_position(here.move_toward(wall, speed * delta));
 		return;
@@ -284,7 +299,7 @@ void Town::break_down(Creature *creature, double delta) {
 			creature->node->begin_animation("attack", kind.blow);
 			break;
 		case LANDS:
-			damage(creature->target, creature->get_stat(Fighter::STRENGTH) / 10 * kind.blow * kind.breaks);
+			damage(creature->target, creature->get_stat(Fighter::STRENGTH) / 10 * kind.blow * (machine ? MAX(kind.breaks, 0.5) : kind.breaks));
 			break;
 		case NOTHING:
 			break;

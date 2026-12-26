@@ -610,6 +610,12 @@ private:
 	void vanish(Creature *creature);
 	void advance_monster_towers(double delta);
 	void hurt(Dwelling *dwelling, const Hit &hit, Fighter *by);
+	void lose_health(Dwelling *dwelling, double points);
+	bool has_fire_arrows() const;
+	void set_fire(Dwelling *dwelling);
+	void burn_dwellings(double delta);
+	/// The nearest building of monsters in reach, of one town or of all that are enemies.
+	Dwelling *find_dwelling(const Vector3 &near, float reach, const CreatureGroup *group) const;
 	void take_down(Dwelling *dwelling);
 	void add_monster_towns();
 	/// The town of monsters that needs this ground, now or when it has grown.
@@ -635,6 +641,7 @@ private:
 	void update_gates(const std::vector<Creature *> &attackers);
 	bool is_too_dangerous(const Person *person, const Vector3 &goal) const;
 	Creature *find_target(const Place *place, double least, double most, bool strongest) const;
+	Fighter *find_stone_target(const Place *place, double least, double most) const;
 	void advance_towers(double delta);
 	void advance_defence(double delta);
 
@@ -642,6 +649,8 @@ private:
 	Fighter *choose_target(const Place *machine) const;
 	void aim_machine(Place *machine, double delta);
 	void go_through(const Arrow &arrow, const Vector3 &goal);
+	void throw_stone(const Vector3 &from, Fighter *target, const Hit &hit, Fighter *archer);
+	void splash(const Arrow &stone, const Vector3 &goal);
 	void carry_crew(Place *machine, bool moving);
 	void advance_machines(double delta);
 

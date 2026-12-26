@@ -93,6 +93,8 @@ struct Dwelling : Fighter {
 	int number = 0; // in the plan of the town
 	double full = 1, defence = 0, girth = 0;
 	double reload = 0; // seconds until a tower shoots again
+	double burning = 0; // seconds that fire arrows still burn it
+	Node3D *flame = nullptr;
 
 	Node3D *get_body() const override { return node; }
 	double get_stat(int stat) const override { return stat == HEALTH ? full : stat == DEFENCE ? defence : 0; }
@@ -110,6 +112,7 @@ struct Arrow {
 	Vector3 from; // where it was shot
 	Hit hit;
 	int goes_through = 0; // how many behind the first one it can hit
+	float splash = 0; // how far around it a stone hurts the others
 	double age = 0, seconds = 1; // of its flight
 };
 

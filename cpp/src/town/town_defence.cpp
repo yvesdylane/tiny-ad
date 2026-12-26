@@ -148,6 +148,17 @@ Creature *Town::find_target(const Place *place, double least, double most, bool 
 	return best;
 }
 
+/// A stone is too slow for the small and quick ones: great monsters, or else buildings of enemies.
+Fighter *Town::find_stone_target(const Place *place, double least, double most) const {
+	const Vector3 here = place->node->get_position();
+	for (Creature *creature : find_enemies(here, most)) {
+		if (creature->kind->is_boss() && creature->get_position().distance_to(here) > least) {
+			return creature;
+		}
+	}
+	return find_dwelling(here, most, nullptr);
+}
+
 void Town::advance_towers(double delta) {
 	const Dictionary rules = get_rules();
 	for (const std::unique_ptr<Place> &one : places) {
@@ -173,12 +184,19 @@ void Town::advance_towers(double delta) {
 				continue;
 			}
 			place->reload = 0.3; // until they look again
-			if (Creature *target = find_target(place, shoots["least"], shoots["reach"], true)) {
+			const bool stones = shoots.get("weapon", "bolt") == Variant("stone");
+			Fighter *target = stones ? find_stone_target(place, shoots["least"], shoots["reach"]) : find_target(place, shoots["least"], shoots["reach"], true);
+			if (target) {
 				Hit hit;
-				hit.points = shoots["hit"];
-				hit.weapon = "bolt";
-				shoot(top, target, hit, nullptr);
-				arrows.back().node->set_scale(Vector3(1, 1, 1) * 2.4);
+				hit.points = (double)shoots["hit"] * (1 + get_effect("machine_hits"));
+				if (stones) {
+					hit.weapon = "stone";
+					throw_stone(top, target, hit, nullptr);
+				} else {
+					hit.weapon = "bolt";
+					shoot(top, target, hit, nullptr);
+					arrows.back().node->set_scale(Vector3(1, 1, 1) * 2.4);
+				}
 				place->reload = shoots["seconds"];
 				raise_field("military", rules["per_shot"]);
 			}

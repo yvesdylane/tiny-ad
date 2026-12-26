@@ -553,7 +553,7 @@ func check_machines() -> void:
 		town.set_field(field[0], field[1], 0)
 	check("and stands: ", town.build("siege_workshop", Vector3(0, 0, 70), 1, true) == "")
 	var workshop := find_place("siege_workshop")
-	check("a ram has nothing to break yet", town.make_machine(workshop, "battering_ram", false).begins_with("There are no enemy"))
+	check("a stone thrower needs its book", town.make_machine(workshop, "stone_thrower", false) == "Needs its book")
 	check("a siege tower needs a better workshop", town.make_machine(workshop, "siege_tower", false) == "Needs a siege workshop of level 2")
 	var iron: int = town.save().stock.iron
 	check("a bolt shooter can be made", town.make_machine(workshop, "bolt_shooter", false) == "")

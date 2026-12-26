@@ -1,5 +1,6 @@
 // Fights: the rules that people and creatures share, and what people do in one.
 #include "town/town.h"
+#include "models/fire.h"
 #include "rules/rules.h"
 
 #include <algorithm>
@@ -171,6 +172,9 @@ void Town::shoot(const Vector3 &from, Fighter *target, const Hit &hit, Fighter *
 	arrow.seconds = MAX(from.distance_to(target->get_position()) / (double)get_rules()["arrow_speed"], 0.1);
 	world->add_child(arrow.node);
 	arrow.node->set_position(from);
+	if (hit.weapon == "bow" && archer && archer->as_person() && target->as_dwelling() && has_fire_arrows()) {
+		arrow.node->add_child(fire::make(Transform3D(Basis().scaled(Vector3(1, 1, 1) * 0.8), Vector3())));
+	}
 	arrows.push_back(arrow);
 }
 
@@ -185,6 +189,9 @@ void Town::advance_arrows(double delta) {
 			arrows.erase(arrows.begin() + i--);
 			if (landed.goes_through > 0) {
 				go_through(landed, goal);
+			}
+			if (landed.splash > 0) {
+				splash(landed, goal);
 			}
 			if (landed.ability) {
 				land_rock(landed);

@@ -608,15 +608,15 @@ void Session::place_details(Control *panel, Place *place) {
 			return { "Siege machine", KEY_NONE, about, {}, town->count_crew(place) < Town::get_least_crew(place) ? "Select people and right click it, to give it a crew" : "", vformat("Right click the ground to send it there, or an enemy to shoot at. It reaches %d far.", (int)town->get_tower_reach(place)) };
 		});
 	} else if (rules.has("shoots") && place->built) {
-		const bool bolts = Dictionary(rules["shoots"]).has("hit");
+		const bool bolts = Dictionary(rules["shoots"]).has("hit"), stones = Dictionary(rules["shoots"]).has("weapon");
 		const auto get_text = [town, place, bolts]() -> String {
 			const int archers = town->count_archers(place), inside = town->get_inside(place).size();
 			const int needed = Dictionary(Rules::get_building(place->node->get_kind())["shoots"]).get("people", 1);
 			return bolts ? (inside >= needed ? String("Ready to shoot") : vformat("Needs %d people", needed)) : archers == 1 ? String("1 archer") : itos(archers) + " archers";
 		};
 		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
-		ui::hint(ui::group(panel, Rect2(105, 74, 115, 20)), [town, place, bolts]() -> ui::Hint {
-			return { "Shooting", KEY_NONE, bolts ? String("Its great bow shoots at the strongest enemy it sees, but not at one who is close.") : String("Everyone inside who has a bow shoots, with their own strength and skill. Nobody can hit them there."), {}, "", vformat("It reaches %d far, which the circle on the ground shows. Select people and right click it to send them in.", (int)town->get_tower_reach(place)) };
+		ui::hint(ui::group(panel, Rect2(105, 74, 115, 20)), [town, place, bolts, stones]() -> ui::Hint {
+			return { "Shooting", KEY_NONE, stones ? String("It throws stones at great monsters and at buildings of enemies, but not at what is close.") : bolts ? String("Its great bow shoots at the strongest enemy it sees, but not at one who is close.") : String("Everyone inside who has a bow shoots, with their own strength and skill. Nobody can hit them there."), {}, "", vformat("It reaches %d far, which the circle on the ground shows. Select people and right click it to send them in.", (int)town->get_tower_reach(place)) };
 		});
 	} else if (kind == "gate" && place->built) {
 		const auto get_text = [place] { return String(place->shut ? "Closed" : "Open"); };

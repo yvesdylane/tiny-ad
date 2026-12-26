@@ -443,6 +443,7 @@ void Town::send_friends() {
 
 /// Their towers shoot at the people whom they would attack.
 void Town::advance_monster_towers(double delta) {
+	burn_dwellings(delta);
 	const Dictionary shoots = get_rules()["shoots"];
 	for (const std::unique_ptr<Dwelling> &tower : dwellings) {
 		if (tower->what != "tower" || tower->health <= 0 || tower->group->is_friend() || (tower->reload -= delta) > 0) {
@@ -468,13 +469,15 @@ void Town::advance_monster_towers(double delta) {
 /// A sword does little to a wall. Whoever lives there comes out.
 void Town::hurt(Dwelling *dwelling, const Hit &hit, Fighter *by) {
 	const Dictionary hits = get_rules()["hits"];
-	dwelling->health -= hit.points * 100 / (100 + dwelling->defence) * (double)hits.get(hit.weapon, hits["other"]);
-	dwelling->quiet = 0;
-	changed = true;
+	const double points = hit.points * 100 / (100 + dwelling->defence) * (double)hits.get(hit.weapon, hits["other"]);
+	if (hit.weapon == "bow" && by && by->as_person() && has_fire_arrows()) {
+		set_fire(dwelling);
+	}
 	if (by) {
 		by->quiet = 0;
 	}
-	if (by && by->can_be_hurt() && !dwelling->group->is_friend()) {
+	Place *machine = by && by->as_person() && by->as_person()->inside && is_machine(by->as_person()->place) ? by->as_person()->place : nullptr;
+	if (by && (by->can_be_hurt() || machine) && !dwelling->group->is_friend()) {
 		Creature *nearest = nullptr;
 		float least = get_town_size(dwelling->group->stage) * 1.5;
 		for (const std::unique_ptr<Creature> &creature : creatures) {
@@ -484,14 +487,75 @@ void Town::hurt(Dwelling *dwelling, const Hit &hit, Fighter *by) {
 				nearest = creature.get();
 			}
 		}
-		if (nearest) {
+		if (nearest && by->can_be_hurt()) {
 			enrage(nearest, by);
+		} else if (nearest && nearest->get_position().distance_to(machine->node->get_position()) < CreatureKind::find(dwelling->group->kind).area + get_town_size(dwelling->group->stage)) { // its crew is safe inside, so they break the machine
+			nearest->stage = Creature::FIGHTING;
+			nearest->enemy = nullptr;
+			nearest->target = machine;
+			nearest->way.clear();
+			nearest->calm = nearest->look_again = nearest->stuck = nearest->blow = nearest->acts = nearest->backs = nearest->soars = 0;
+			nearest->landed = true;
 		}
 	}
+	lose_health(dwelling, points);
+}
+
+void Town::lose_health(Dwelling *dwelling, double points) {
+	dwelling->health -= points;
+	dwelling->quiet = 0;
+	changed = true;
 	if (dwelling->health <= 0) {
 		take_down(dwelling);
 		tell(vformat("A %s of the %s is destroyed", dwelling->what == "hall" ? String("great hall") : dwelling->what, get_people(dwelling->group)["plural"]));
 	}
+}
+
+bool Town::has_fire_arrows() const {
+	return all_known || known.has("fire");
+}
+
+/// It loses health for some seconds. Another fire arrow only makes it burn longer.
+void Town::set_fire(Dwelling *dwelling) {
+	dwelling->burning = Dictionary(get_rules()["fire_arrows"])["seconds"];
+	if (!dwelling->flame) {
+		const AABB box = Object::cast_to<MeshInstance3D>(dwelling->node)->get_aabb();
+		dwelling->flame = fire::make(Transform3D(Basis().scaled(Vector3(1, 1, 1) * 2.4), box.get_center() + Vector3(0, box.size.y * 0.1, 0)));
+		dwelling->node->add_child(dwelling->flame);
+	}
+}
+
+void Town::burn_dwellings(double delta) {
+	const double points = Dictionary(get_rules()["fire_arrows"])["points"];
+	for (const std::unique_ptr<Dwelling> &dwelling : dwellings) {
+		if (dwelling->burning <= 0) {
+			continue;
+		}
+		dwelling->burning -= delta;
+		if (dwelling->health > 0 && !dwelling->group->is_friend()) {
+			lose_health(dwelling.get(), points * delta);
+		}
+		if (dwelling->burning <= 0) {
+			dwelling->flame->queue_free();
+			dwelling->flame = nullptr;
+		}
+	}
+}
+
+Dwelling *Town::find_dwelling(const Vector3 &near, float reach, const CreatureGroup *group) const {
+	Dwelling *best = nullptr;
+	float least = reach;
+	for (const std::unique_ptr<Dwelling> &dwelling : dwellings) {
+		if (dwelling->health <= 0 || dwelling->group->is_friend() || (group ? dwelling->group != group : CreatureKind::find(dwelling->group->kind).mode != CreatureKind::ATTACK)) {
+			continue;
+		}
+		const float away = dwelling->get_position().distance_to(near) - dwelling->girth;
+		if (away < least) {
+			least = away;
+			best = dwelling.get();
+		}
+	}
+	return best;
 }
 
 /// It burns for a while where it stood.
@@ -538,6 +602,15 @@ void Town::fall(CreatureGroup *group) {
 	group->hoard.clear();
 	if (!all_known) {
 		add_book(people["book"], paths.get_open_place(group->home + Vector3(0, 0, 5).rotated(UP, group->turn)));
+		const Dictionary secret = Dictionary(Rules::get("books")["secret"]);
+		const Array names = secret.keys();
+		for (int i = 0; i < names.size(); i++) { // the next book about war that no town had yet
+			if (Dictionary(secret[names[i]]).has("in_towns") && !placed_secrets.has(names[i])) {
+				placed_secrets.append(names[i]);
+				add_book(names[i], paths.get_open_place(group->home + Vector3(3, 0, 6).rotated(UP, group->turn)));
+				break;
+			}
+		}
 	}
 	for (const std::unique_ptr<Creature> &creature : creatures) {
 		if (creature->group->base == group) { // those on a raid too

@@ -47,6 +47,8 @@ public:
 	void strike(int town, const String &what, const String &weapon, double points);
 	/// Sends people to break the nearest building of a kind.
 	void attack(const PackedInt32Array &group, int town, const String &what);
+	/// Sends a machine to break the nearest building of a kind in a town of monsters.
+	void besiege(int machine, int town, const String &what);
 	void raid(int town);
 	/// Buys what a town of monsters offers.
 	void trade(int town, int offer);
