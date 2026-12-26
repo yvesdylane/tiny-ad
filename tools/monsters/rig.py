@@ -109,6 +109,29 @@ class Pose:
         i = self.rig.numbers[name]
         self.turns[i] = self.world(self.rig.bones[i].parent)[0].T @ turned(yaw, pitch, roll)
 
+    def aim(self, name, way, share=1.):
+        """Turns a bone in the world so that it points more or less this way."""
+        i = self.rig.numbers[name]
+        carried = self.world(self.rig.bones[i].parent)[0]
+        rest = unit(self.rig.bones[i].tail - self.rig.bones[i].head)
+        now = carried @ rest
+        goal = unit(now * (1 - share) + unit(np.asarray(way, float)) * share)
+        axis = np.cross(now, goal)
+        cross = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+        turn = np.eye(3) + cross + cross @ cross / max(1 + now @ goal, .01)
+        self.turns[i] = carried.T @ turn @ carried
+
+    def lay(self, name, out, share, ground):
+        """Lets a neck or a tail sink to the ground and lie there, off to the side `out`. It bends little where it begins."""
+        out = unit(vec(*out))
+        i = 1
+        while f"{name}{i}" in self.rig.numbers:
+            bone = self.rig.bones[self.rig.numbers[f"{name}{i}"]]
+            long_ = np.linalg.norm(bone.tail - bone.head)
+            down = min(max((self.place(f"{name}{i}", False)[1] - ground) / long_, -.5), .9)
+            self.aim(f"{name}{i}", out * math.sqrt(1 - down * down) - vec(0, down, 0), share * min(.35 + .3 * i, 1))
+            i += 1
+
     def place(self, name, tail=True):
         i = self.rig.numbers[name]
         turn, head = self.world(i)

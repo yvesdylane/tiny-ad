@@ -139,6 +139,24 @@ class Shape:
                 shape.mirrored = False
         return Both()
 
+    def shrink(self, scale):
+        """Everything in it, about the ground below its middle."""
+        self.place(0, scale)
+        for part in self.parts:
+            part.soft *= scale
+
+    def place(self, first, scale=1, move=(0, 0, 0), yaw=0, pitch=0):
+        """Turns the parts since that number, makes them larger and moves them."""
+        turn = turned(yaw, pitch)
+        for part in self.parts[first:]:
+            part.a = turn @ part.a * scale + move
+            if part.kind in (CAPSULE, TRIANGLE):
+                part.b, part.c = turn @ part.b * scale + move, turn @ part.c * scale + move
+            else:
+                part.b = part.b * scale
+                part.axes = turn @ part.axes
+            part.r1, part.r2, part.flow = part.r1 * scale, part.r2 * scale, turn @ part.flow
+
     def without_scales(self, first):
         """What was added since the part with this number is a thing, not a body."""
         self.bare.update(range(first, len(self.parts)))

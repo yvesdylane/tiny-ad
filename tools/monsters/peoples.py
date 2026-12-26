@@ -10,11 +10,12 @@ from .shape import Shape, unit, vec
 class Body:
     """The joints of someone on two legs, those of the right side. Everyone here has the same bones."""
 
-    def __init__(self, hip, knee, ankle, shoulder, elbow, wrist, waist, chest, neck, head, width):
+    def __init__(self, hip, knee, ankle, shoulder, elbow, wrist, waist, chest, neck, head, width, toe=None):
         self.hip, self.knee, self.ankle = vec(*hip), vec(*knee), vec(*ankle)
         self.shoulder, self.elbow, self.wrist = vec(*shoulder), vec(*elbow), vec(*wrist)
         self.waist, self.chest, self.neck, self.head = vec(*waist), vec(*chest), vec(*neck), vec(*head)
         self.width = width  # of a leg at the hip
+        self.toe = vec(*toe) if toe else self.ankle + vec(.14, -.04, 0)
 
     def rig(self):
         r, w = Rig(), self.width
@@ -26,7 +27,7 @@ class Body:
         r.pair("hand", "fore*", self.wrist, self.wrist + vec(.06, -.03, 0), w * .6, "hand*")
         r.pair("thigh", "hips", self.hip, self.knee, w, "leg*")
         r.pair("shin", "thigh*", self.knee, self.ankle, w * .7, "leg*")
-        r.pair("foot", "shin*", self.ankle, self.ankle + vec(.14, -.04, 0), w * .6, "foot*")
+        r.pair("foot", "shin*", self.ankle, self.toe, w * .6, "foot*")
         return r
 
     def legs(self):

@@ -14,20 +14,22 @@ from pathlib import Path
 
 from monsters import lairs
 from monsters.beasts import BEASTS
+from monsters.bosses import BOSSES
 from monsters.peoples import PEOPLES
 from monsters.rig import save
 from monsters.shape import bake, unfold
 
-KINDS = {**BEASTS, **PEOPLES}
+KINDS = {**BEASTS, **PEOPLES, **BOSSES}
 
 
 def build(folder, name):
     kind = KINDS[name]()
+    kind.shape.shrink(kind.shrink)
     points, faces, normals, field = kind.shape.mesh(kind.triangles, kind.cell)
     points, faces, normals, places = unfold(points, faces, normals, kind.picture)
-    weights = kind.rig.weights(points, kind.shape.limbs_at(points))
+    weights = kind.rig.weights(points / kind.shrink, kind.shape.limbs_at(points))
     bake(kind.shape, points, faces, normals, places, field, kind.picture, kind.scales, len(name), kind.grain).save(folder / f"{name}_1.png")
-    save(folder / f"{name}.glb", name, kind.rig, kind.size, points, faces, normals, places, weights, kind.clips)
+    save(folder / f"{name}.glb", name, kind.rig, kind.size, points / kind.shrink, faces, normals, places, weights, kind.clips)
     print(f"{name}: {len(faces)} triangles, {len(kind.rig.bones)} bones, steps " +
           ", ".join(f"{move} {far * kind.size:.2f}" for move, far in kind.rounds.items()))
 

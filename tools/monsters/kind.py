@@ -20,6 +20,7 @@ class Kind:
     picture: int = 512
     scales: float = 0
     grain: float = 1  # more for finer hair
+    shrink: float = 1  # for the large ones: measured and painted as if they were so much smaller
 
 
 def eye(s, centre, r, colour="#1a120c", lid=None):
