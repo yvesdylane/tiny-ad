@@ -3,6 +3,7 @@
 #include "models/citizen.h"
 #include "people/item.h"
 #include "people/person_class.h"
+#include "town/territory.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/random_number_generator.hpp>
@@ -44,6 +45,8 @@ struct Person {
 	Person *guarded = nullptr; // on patrol: whom they stay with
 	std::vector<Vector3> patrol_stops; // on patrol: they go round these, the first is where they began
 	size_t patrol_next = 0; // the stop they go to
+	BorderPart border_part; // on patrol without all these: the part of the border they are in charge of
+	int border_next = -1; // the stop on it that they go to. Below 0 they still have to choose one.
 	String earlier_task; // they go back to it after a building or an order. Empty when there is none.
 	Source *earlier_source = nullptr;
 	Place *earlier_place = nullptr;

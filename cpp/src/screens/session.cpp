@@ -8,6 +8,7 @@
 #include <godot_cpp/templates/hash_map.hpp>
 
 #include <algorithm>
+#include <iterator>
 
 using namespace godot;
 
@@ -15,6 +16,7 @@ namespace {
 
 const uint64_t DOUBLE_CLICK = 500, FLARE_TIME = 6000; // milliseconds
 const Color PLAYER = Color::hex(0x6F9BFFFF);
+const float BORDER_REACH = 4; // a click this near to the border means the border
 
 uint64_t now() {
 	return Time::get_singleton()->get_ticks_msec();
@@ -326,6 +328,21 @@ void Session::drop(const Vector2 &point) {
 		game->refresh();
 		return;
 	}
+	if (aim == PATROL) {
+		std::vector<Vector3> border;
+		for (const PackedVector3Array &line : game->town->get_territory().get_lines()) {
+			std::copy_if(line.begin(), line.end(), std::back_inserter(border), [&](const Vector3 &point) { return !game->camera->is_position_behind(point) && box.has_point(game->camera->get_screen(point)); });
+		}
+		if (border.empty()) {
+			game->town->tell("Draw the box over a part of your border");
+			return;
+		}
+		aim = NOTHING;
+		aim_kept = false;
+		game->town->patrol_border(selected.people, game->town->get_territory().find_part(border));
+		game->refresh();
+		return;
+	}
 	if (found.people.empty()) {
 		for (const std::unique_ptr<Place> &place : game->town->places) {
 			const Vector3 middle = place->node->get_position() + Vector3(0, 2, 0);
@@ -427,7 +444,10 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 		return;
 	}
 	const std::vector<Person *> &people = selected.people;
-	if (what == PATROL) {
+	if (what == PATROL && !later && town->get_territory().get_distance_to_border(goal.ground) < BORDER_REACH) {
+		town->patrol_border(people);
+		show_goal({ goal.ground });
+	} else if (what == PATROL) {
 		town->patrol(people, goal.ground, later);
 		show_goal({ goal.ground });
 	} else if (what == GUARD) {
@@ -726,9 +746,26 @@ void Session::draw_goal(Control *canvas) const {
 	}
 }
 
+/// The part of the border that someone is in charge of.
+void Session::draw_border(Control *canvas, const BorderPart &part) const {
+	const Territory &territory = game->town->get_territory();
+	for (const PackedVector3Array &line : territory.get_lines()) {
+		for (int i = 0; i < line.size(); i++) {
+			const Vector3 from = line[i], to = line[(i + 1) % line.size()];
+			if (part.find(territory.get_direction(from)) >= 0 && !game->camera->is_position_behind(from) && !game->camera->is_position_behind(to)) {
+				canvas->draw_line(game->camera->get_screen(from), game->camera->get_screen(to), Color(1, 1, 1, 0.75), 3, true);
+			}
+		}
+	}
+}
+
 /// The round of the first one selected who patrols, with what they do later.
 void Session::draw_patrol(Control *canvas) const {
 	for (const Person *person : selected.people) {
+		if (!person->gone && Town::is_on_border(person)) {
+			draw_border(canvas, person->border_part);
+			return;
+		}
 		std::vector<Vector3> stops = person->patrol_stops;
 		for (const Person::Step &step : person->steps) {
 			if (step.patrol) {

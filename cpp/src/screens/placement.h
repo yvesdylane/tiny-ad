@@ -40,6 +40,8 @@ protected:
 	static Ref<StandardMaterial3D> add_mesh(Building *ghost, const Ref<Mesh> &mesh, const Color &color, float height);
 	static void show_free(const Ref<StandardMaterial3D> &floor, bool free);
 	Vector3 keep_on_map(const Vector3 &place) const;
+	/// Whether something is built there without the protection of the border.
+	bool is_outside(const Vector3 &place) const { return !town->get_territory().is_empty() && !town->get_territory().has(place); }
 
 	Town *town;
 	String kind;

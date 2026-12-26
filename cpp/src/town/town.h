@@ -3,6 +3,7 @@
 #include "models/citizen.h"
 #include "models/world_model.h"
 #include "people/person.h"
+#include "town/territory.h"
 #include "world/town_paths.h"
 
 #include <godot_cpp/classes/environment.hpp>
@@ -74,6 +75,15 @@ struct Recruit {
 	float get_progress() const { return 1 - seconds_left / seconds; }
 };
 
+/// How hard it is to take a building.
+struct Resistance {
+	int points = 0;
+	float share = 1; // of the points it would have inside the border
+	int recovery = 0; // points that come back in a second
+	int guards = 0; // people inside it or on guard, who add to that
+	bool outside = false;
+};
+
 /// Something the player should know, shown for a moment.
 struct Notice {
 	String text;
@@ -85,7 +95,7 @@ struct Notice {
 ///
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_items.cpp
-/// tools, weapons and forging, town_save.cpp the saved file.
+/// tools, weapons and forging, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -185,6 +195,14 @@ public:
 	/// They go to and fro between where they stand and this place. With later it is one more stop
 	/// of their round, or a patrol after what they do now.
 	void patrol(const std::vector<Person *> &group, const Vector3 &to, bool later = false);
+	/// They walk along the border, or to and fro along a part of it, spread out.
+	void patrol_border(const std::vector<Person *> &group, const BorderPart &part = BorderPart());
+	/// Whether someone patrols the border, and not something the player chose.
+	static bool is_on_border(const Person *person);
+	const Territory &get_territory() const { return territory; }
+	Resistance get_resistance(const Place *place) const;
+	/// How much of its resistance a building outside the border has. It rises as the town grows.
+	float get_outside_share() const;
 	/// They walk around a building, or stay with people wherever those go.
 	void guard(const std::vector<Person *> &group, Place *place, const std::vector<Person *> &others = {});
 	/// What someone does, such as "Guards a farmer".
@@ -310,6 +328,13 @@ private:
 	void use_up(Source *source);
 	void show_source(Source *source);
 
+	// town_border.cpp
+	void update_territory();
+	void show_border();
+	int choose_border_stop(const Person *person, const std::vector<Vector3> &route) const;
+	bool walk_border(Person *person);
+	bool is_close_behind(const Person *person) const;
+
 	// town_items.cpp
 	void add_item(const Item &item, int count = 1);
 	Item take_best(const Person *person, const Dictionary &uses);
@@ -344,6 +369,8 @@ private:
 	SubViewport *map = nullptr;
 	int portraits_to_draw = 0;
 	TownPaths paths;
+	Territory territory;
+	MeshInstance3D *border = nullptr;
 	bool paths_changed = true, changed = false, map_changed = false;
 	double slice = 0; // seconds since pass_time()
 	double eaten = 0; // part of a food not yet taken from the stock

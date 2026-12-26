@@ -16,7 +16,7 @@ namespace {
 
 const float STEP = ui::BUTTON + 1; // from one button to the next
 const float WIDTH = 1024; // of the panels at the bottom, together
-const Color HEALTH = Color::hex(0x30A01AFF), LOAD = Color::hex(0xE08A1EFF), EMPTY = Color::hex(0x4A4A4AFF), EXPERIENCE = Color::hex(0xE8E8E8FF), LEARNING = Color::hex(0x4C86D8FF);
+const Color HEALTH = Color::hex(0x30A01AFF), LOAD = Color::hex(0xE08A1EFF), EMPTY = Color::hex(0x4A4A4AFF), EXPERIENCE = Color::hex(0xE8E8E8FF), LEARNING = Color::hex(0x4C86D8FF), RESISTANCE = Color::hex(0xC9B458FF);
 const Color BAND = Color::hex(0x1B3C86B0);
 const float SPEEDS[] = { 0.5, 1, 1.5, 2, 4 };
 
@@ -75,11 +75,11 @@ void Session::build() {
 	group_buttons(all);
 	top_bar(all);
 
-	static const char *ASKS[] = { "", "Click how far they patrol. Hold Shift for more places", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up" };
+	static const char *ASKS[] = { "", "Click a place or your border, or draw a box over a part of the border", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up" };
 	const auto get_ask = [this] { return placement ? placement->get_advice() : String(ASKS[aim]); };
 	const String ask = get_ask();
 	if (!ask.is_empty()) {
-		const float wide = placement ? 480 : ui::width_of(ask, 17) + 30; // what is said while placing changes
+		const float wide = placement ? 560 : ui::width_of(ask, 17) + 30; // what is said while placing changes
 		Control *sign = ui::hud_panel(all, Rect2((window.x - wide) / 2, 80, wide, 34), ui::QUEUE_PART);
 		keep(ui::text(sign, ask, Rect2(0, 0, wide, 34), 17, ui::TITLE, ui::BOLD, ui::CENTER), get_ask);
 	}
@@ -321,6 +321,15 @@ void Session::small_map(Control *parent, const Rect2 &rect) {
 void Session::draw_map_marks(Control *canvas) const {
 	const float SIZE = 184, scale = SIZE / game->town->get_map_size();
 	const auto spot = [&](const Vector3 &place) { return Vector2(SIZE / 2 - place.x * scale, SIZE / 2 - place.z * scale); };
+	for (const PackedVector3Array &line : game->town->get_territory().get_lines()) {
+		PackedVector2Array points;
+		for (const Vector3 &point : line) {
+			points.push_back(spot(point));
+		}
+		canvas->draw_colored_polygon(points, Color(0.3, 0.5, 1, 0.18));
+		points.push_back(points[0]);
+		canvas->draw_polyline(points, Color::hex(0x6F9BFFFF), 1.5, true);
+	}
 	const float dot = game->town->count_people() > 60 ? 1.1 : 1.8;
 	for (const std::unique_ptr<Person> &person : game->town->people) {
 		if (!person->inside) {
@@ -388,7 +397,9 @@ void Session::left_panel(Control *panel) {
 		button.state = lock.is_empty() ? ui::IconButton::READY : ui::IconButton::LOCKED;
 		button.chosen = std::all_of(people.begin(), people.end(), [&](const Person *person) { return person->task == task && person->school_days <= 0; });
 		button.action = [this, people, task, lock] {
-			if (lock.is_empty()) {
+			if (lock.is_empty() && task == "patrol") {
+				game->town->patrol_border(people);
+			} else if (lock.is_empty()) {
 				game->town->set_task(people, task);
 			} else {
 				game->town->tell(lock);
@@ -519,22 +530,32 @@ void Session::place_details(Control *panel, Place *place) {
 	if (place->needs_builders() || forge || rules.has("task")) {
 		value_row(panel, 28, [place, forge] { return String(place->needs_builders() ? "Builders" : forge ? "Smiths" : "People"); }, [count, room] { return itos(count()) + "/" + itos(room); }, LEARNING, [count, room] { return (float)count() / MAX(room, 1); });
 	}
+	if (place->built) {
+		const auto get = [town, place] { return town->get_resistance(place); };
+		value_row(panel, 51, [] { return String("Resistance"); }, [get] { return itos(get().points); }, RESISTANCE, [get] { return get().share; });
+		ui::hint(ui::group(panel, Rect2(105, 51, 115, 22)), [get]() -> ui::Hint {
+			const Resistance now = get();
+			const String about = now.outside ? vformat("It stands outside your border, so it has only %d%% of its resistance to capture, and only guards win back what it lost. This rises with the level of the town centre and of the military.", (int)Math::round(now.share * 100))
+											 : String("How hard it is for enemies to capture this building. Inside your border it is at its strongest.");
+			return { "Resistance " + itos(now.points), KEY_NONE, about, {}, "", vformat("Wins back %d a second. %s inside or on guard here, each adds 1. There are no enemies yet.", now.recovery, get_people_text(now.guards)) };
+		});
+	}
 	const Dictionary stores = Rules::get("stores");
 	if (place->built && stores.has(kind)) {
 		const Dictionary store = stores[kind];
 		const String resource = store.keys()[0];
 		const Array by_level = store[resource];
-		ui::paragraph(panel, vformat("Keeps %d %s", by_level[CLAMP(level, 1, (int)by_level.size()) - 1], resource == "all" ? String("of each") : resource), Rect2(105, 56, 115, 40), 14, ui::TEXT);
+		ui::paragraph(panel, vformat("Keeps %d %s", by_level[CLAMP(level, 1, (int)by_level.size()) - 1], resource == "all" ? String("of each") : resource), Rect2(105, 76, 115, 24), 14, ui::TEXT);
 	} else if (kind == "temple") {
 		const auto get_text = [town] { return "Religion " + itos(town->religion) + "%"; };
-		keep(ui::text(panel, get_text(), Rect2(105, 56, 115, 16), 14), get_text);
+		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
 	} else if (kind == "house") {
 		const Array by_level = rules["room"];
-		ui::paragraph(panel, vformat("Room for %d people", by_level[CLAMP(level, 1, (int)by_level.size()) - 1]), Rect2(105, 56, 115, 40), 14, ui::TEXT);
+		ui::paragraph(panel, vformat("Room for %d people", by_level[CLAMP(level, 1, (int)by_level.size()) - 1]), Rect2(105, 76, 115, 24), 14, ui::TEXT);
 	}
 	const String about = rules.get("info", "");
-	names(panel, get_kind_name(place), [place, count, about] {
-		return place->needs_builders() && count() == 0 ? String("Nobody works on it") : place->built ? String("Yours") : String("Building site");
+	names(panel, get_kind_name(place), [this, place, count, about] {
+		return place->needs_builders() && count() == 0 ? String("Nobody works on it") : !place->built ? String("Building site") : game->town->get_resistance(place).outside ? String("Yours, outside the border") : String("Yours");
 	}, most > 0 ? vformat("Level %d of %d", level, most) : String());
 	ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [this, place, about]() -> ui::Hint { return { get_kind_name(place), KEY_NONE, about }; });
 }
@@ -627,7 +648,7 @@ void Session::commands(Control *panel) {
 		list.push_back({ ui::hud_picture("repair"), "Build", KEY_J, "Then click a building site.", [this] { set_aim(REPAIR); }, aim == REPAIR });
 		list.push_back({ ui::icon("back_to_work"), "Back to work", KEY_Y, "They go on with what they did before.", [this] { back_to_work(); } });
 		list.push_back({ ui::icon("guard"), "Guard", KEY_G, "Then click a building or someone. They stay with them.", [this] { set_aim(GUARD); }, aim == GUARD });
-		list.push_back({ ui::icon("patrol"), "Patrol", KEY_P, "Then click a place. They go there and back. Hold Shift and click more places for a round.", [this] { set_aim(PATROL); }, aim == PATROL });
+		list.push_back({ ui::icon("patrol"), "Patrol", KEY_P, "Then click your border to have them walk all of it, or draw a box over the part they are in charge of. Or click a place: they go there and back. Hold Shift and click more places for a round.", [this] { set_aim(PATROL); }, aim == PATROL });
 	} else if (!selected.places.empty()) {
 		const std::vector<Place *> places = selected.places;
 		if (std::any_of(places.begin(), places.end(), [this](const Place *place) { return !game->town->get_inside(place).empty(); })) {
@@ -948,8 +969,12 @@ void Session::upgrade_button(Control *panel, int row) {
 		}
 		game->refresh();
 	};
-	const String text = next[0];
-	button.hint = [this, place, level, text, find_lock]() -> ui::Hint { return { vformat("Upgrade to level %d", level + 1), KEY_NONE, text + String("."), Town::get_upgrade_cost(place), find_lock(), "Builders do the work." }; };
+	String text = String(next[0]) + ".";
+	const Array reach = Rules::get_building(place->node->get_kind()).get("territory", Array());
+	if (reach.size() > level && reach[level] != reach[level - 1]) {
+		text += vformat(" The border grows from %d to %d around it.", reach[level - 1], reach[level]);
+	}
+	button.hint = [this, place, level, text, find_lock]() -> ui::Hint { return { vformat("Upgrade to level %d", level + 1), KEY_NONE, text, Town::get_upgrade_cost(place), find_lock(), "Builders do the work." }; };
 	ui::icon_button(panel, get_slot(0, row), button);
 }
 

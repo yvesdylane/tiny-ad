@@ -289,6 +289,7 @@ public:
 					{ "Shift and right click", "Do that afterwards" },
 					{ "Right click, with a building", "Where new people go" },
 					{ key(KEY_G) + ", " + key(KEY_P) + ", " + key(KEY_J) + " and right click", "Guard, patrol, build" },
+					{ key(KEY_P) + ", then draw a box", "Patrol that part of the border" },
 					{ key(KEY_H) + ", " + key(KEY_Y), "Stop, back to work" },
 					{ "Ctrl and 1 to 0", "Make a group" },
 					{ "1 to 0", "Select it, twice to see it" },

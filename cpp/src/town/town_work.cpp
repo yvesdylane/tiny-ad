@@ -376,8 +376,8 @@ void Town::decide_work(Person *person) {
 	}
 }
 
-/// Guards stay with someone, walk around a building or from stop to stop. The others go
-/// from building to building.
+/// Guards stay with someone, walk around a building or from stop to stop. The others walk
+/// along the border, or from building to building when there is none.
 void Town::decide_patrol(Person *person) {
 	const Vector3 here = person->node->get_position();
 	if (person->guarded && person->guarded->gone) {
@@ -404,10 +404,13 @@ void Town::decide_patrol(Person *person) {
 		walk(person, goal);
 		return;
 	}
-	std::vector<Place *> stops;
 	if (person->chosen_place && person->chosen_place->gone) {
 		person->chosen_place = nullptr;
 	}
+	if (!person->chosen_place && walk_border(person)) {
+		return;
+	}
+	std::vector<Place *> stops;
 	for (const std::unique_ptr<Place> &place : places) {
 		if (person->chosen_place ? place.get() == person->chosen_place : place->node->get_kind() != "wall") {
 			stops.push_back(place.get());
@@ -583,7 +586,8 @@ void Town::arrive(Person *person) {
 		if (!collecting.is_empty()) {
 			person->seconds = (double)collecting["seconds"] * get_load(person);
 		} else if (task == "patrol") {
-			person->seconds = person->guarded ? 1.0 : random->randf_range(2, 5);
+			const bool border = is_on_border(person) && !territory.is_empty();
+			person->seconds = person->guarded ? 1.0 : !border ? random->randf_range(2, 5) : is_close_behind(person) ? 5.0 : 1.0;
 		} else {
 			person->seconds = 1e9; // goes on until something changes
 		}
@@ -732,6 +736,7 @@ void Town::finish_building(Place *place) {
 	}
 	show_progress(place);
 	show_posts();
+	update_territory();
 	for (const std::unique_ptr<Person> &person : people) {
 		if (person->place == place && person->task == "build") {
 			go_on_after(person.get(), place);

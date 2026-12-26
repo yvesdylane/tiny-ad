@@ -5,6 +5,8 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/plane_mesh.hpp>
 
+#include <algorithm>
+
 using namespace godot;
 
 namespace {
@@ -135,7 +137,8 @@ void BuildingPlacement::build(const std::vector<Person *> &group) {
 
 String BuildingPlacement::get_advice() const {
 	if (kind != "gate" && kind != "wall_tower") {
-		return "Click to build here. Drag to turn it, hold Shift to build more";
+		const bool outside = kind != "town_centre" && is_outside(ghost->get_position());
+		return outside ? "Outside your border it is easier to capture. Click to build here" : "Click to build here. Drag to turn it, hold Shift to build more";
 	}
 	const String trouble = find_trouble();
 	if (!trouble.is_empty()) {
@@ -266,5 +269,6 @@ String WallPlacement::get_advice() const {
 		return find_trouble();
 	}
 	const String trouble = find_trouble();
-	return vformat("This wall costs %s. ", describe(town->get_wall_cost(pieces))) + (!trouble.is_empty() ? trouble : drawing ? String("Let go to build it") : String("Click to build it"));
+	const bool outside = std::any_of(pieces.begin(), pieces.end(), [this](const WallPiece &piece) { return is_outside(piece.place); });
+	return vformat(outside ? "This wall costs %s, and leaves your border. " : "This wall costs %s. ", describe(town->get_wall_cost(pieces))) + (!trouble.is_empty() ? trouble : drawing ? String("Let go to build it") : String("Click to build it"));
 }

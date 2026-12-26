@@ -150,6 +150,7 @@ void Town::begin(const String &name, const Dictionary &saved) {
 		hand_out(start["item_level"]);
 	}
 	show_posts();
+	update_territory();
 	update_morale();
 	show_ground();
 	show_map();
@@ -348,6 +349,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->chosen_place = place;
 		person->guarded = nullptr;
 		person->patrol_stops.clear();
+		person->border_next = -1;
 		person->earlier_task = "";
 		person->school_days = 0;
 		person->home = person->node->get_position();
@@ -558,6 +560,9 @@ String Town::describe(const Person *person) const {
 	}
 	if (person->task == "patrol" && person->chosen_place) {
 		return "Guards the " + String(Rules::get_building(person->chosen_place->node->get_kind())["name"]).to_lower();
+	}
+	if (is_on_border(person) && !territory.is_empty()) {
+		return person->border_part.is_whole() ? String("Patrols the border") : "Patrols the " + person->border_part.get_side() + " border";
 	}
 	return Rules::get_task(person->task)["list"];
 }
@@ -791,6 +796,7 @@ void Town::remove(Place *place) {
 		add_place(wall);
 	}
 	paths_changed = true;
+	update_territory();
 	show_ground();
 	show_map();
 	show_posts();
@@ -1296,6 +1302,7 @@ void Town::show_map() {
 		camera->set_orthogonal(get_map_size(), 1, 300);
 		camera->set_position(Vector3(0, 200, 0));
 		camera->set_rotation(Vector3(-Math::PI / 2, Math::PI, 0)); // the same way up as the game's camera
+		camera->set_cull_mask(1); // without the border, which is drawn over it
 		map->add_child(camera);
 	}
 	map->set_update_mode(SubViewport::UPDATE_ONCE);

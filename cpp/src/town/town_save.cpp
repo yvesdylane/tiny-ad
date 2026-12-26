@@ -95,6 +95,7 @@ Dictionary Town::save() const {
 		}
 		entry["patrol_stops"] = stops;
 		entry["patrol_next"] = (int)person->patrol_next;
+		entry["border"] = Array::make(person->border_part.from, person->border_part.span, person->border_next);
 		list.push_back(entry);
 	}
 	saved["people"] = list;
@@ -233,6 +234,11 @@ void Town::restore(const Dictionary &saved) {
 		const Array stops = entry.get("patrol_stops", entry.get("patrol_ends", Array())); // before there were rounds, two ends
 		for (int k = 0; k < stops.size(); k++) {
 			person->patrol_stops.push_back(stops[k]);
+		}
+		const Array border = entry.get("border", Array());
+		if (border.size() == 3) {
+			person->border_part = { border[0], border[1] };
+			person->border_next = border[2];
 		}
 		person->patrol_next = CLAMP((int)entry.get("patrol_next", 0), 0, MAX((int)stops.size() - 1, 0));
 	}

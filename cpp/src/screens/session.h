@@ -77,6 +77,7 @@ private:
 	void draw_people_marks(Control *canvas) const;
 	void draw_building_marks(Control *canvas) const;
 	void draw_patrol(Control *canvas) const;
+	void draw_border(Control *canvas, const BorderPart &part) const;
 	void draw_rally(Control *canvas, const Place *place) const;
 	void send_flare(const Vector3 &where);
 	int64_t get_state() const;
