@@ -336,6 +336,11 @@ Dictionary TownCheck::look() const {
 		entry["does"] = town->describe(person.get());
 		entry["trouble"] = person->trouble;
 		entry["held"] = person->held.save();
+		entry["armour"] = person->armour.save();
+		entry["stops"] = town->get_armour(person.get());
+		entry["damage"] = town->get_damage(person.get(), person->get_weapon());
+		entry["reach"] = town->get_reach(person.get(), person->get_weapon());
+		entry["speed"] = town->get_speed(person.get());
 		people.push_back(entry);
 	}
 	seen["people"] = people;

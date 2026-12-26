@@ -37,6 +37,7 @@ struct CreatureKind {
 	double patience = 0, breath = 10;
 	double blow = 1; // seconds
 	float reach = 2, girth = 0, together = 0;
+	int leather = 0; // its skin
 	double gives_up = 2; // more than all of them: never
 	float keeps = 0; // steps back from those who come nearer
 	bool shoots = false, flies = false, steals = false;

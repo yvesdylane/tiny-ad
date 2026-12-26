@@ -58,6 +58,10 @@ public:
 	/// faces the way the citizen does. null empties the slot.
 	void equip(const String &slot, Node3D *item);
 
+	/// Armour of this level over the clothes: 2 leather, 3 and 4 rings, 5 and 6 plates. 0 for none.
+	void set_armour(int level);
+	int get_armour() const { return armour; }
+
 	/// How high the head is above the ground, in the pose of this moment.
 	float get_head_height() const;
 
@@ -76,12 +80,15 @@ private:
 	struct Library {
 		HashMap<String, Ref<Mesh>> meshes;
 		Ref<PackedScene> scene;
+		HashMap<String, Ref<Mesh>> armours; // by build, made when the first one is worn
 		Ref<Shader> shader;
 		Ref<Texture2D> texture;
 	};
 
 	static HashMap<String, Library> libraries;
-	static const Library *get_library(const String &sex);
+	static Library *get_library(const String &sex);
+	Ref<Mesh> make_armour() const;
+	void show_armour();
 
 	void rebuild();
 	void show_meshes();
@@ -97,6 +104,7 @@ private:
 	String skin_color = "light";
 	String animation = "idle";
 	String manner;
+	int armour = 0;
 	Color clothes_color = Color(0.72, 0.60, 0.42);
 	Color team_color = Color(0.1, 0.25, 0.75);
 	float far_distance = 30.0;
@@ -105,6 +113,7 @@ private:
 	AnimationPlayer *player = nullptr;
 	Skeleton3D *skeleton = nullptr;
 	MeshInstance3D *parts[PART_COUNT] = {};
+	MeshInstance3D *armour_part = nullptr;
 	Ref<ShaderMaterial> material; // of all parts, with this citizen's colours
 	HashMap<String, ObjectID> equipment; // by slot; items may be freed by someone else
 };

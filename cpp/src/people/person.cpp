@@ -113,15 +113,21 @@ Dictionary Person::get_weapon() const {
 	return all.get(held.kind, all["hands"]);
 }
 
-double Person::get_might(const Dictionary &weapon) const {
+double Person::get_damage(const Dictionary &weapon) const {
 	const Dictionary rules = Rules::get("item_rules");
-	double use = rules["bare_hands"];
-	if (Dictionary(Rules::get("fighting")["weapons"]).has(held.kind)) {
-		use = (double)Array(rules["pace"])[CLAMP(held.level, 1, Item::LEVELS) - 1];
-		use *= (double)rules["unskilled"] + (double)rules["per_weapon_skill"] * get_skill_level(weapon["skill"]);
+	double damage = weapon.get("damage", 0);
+	if (const double held_damage = held.get_damage(); held_damage > 0) {
+		damage = held_damage * (double)weapon.get("share", 1) * ((double)rules["unskilled"] + (double)rules["per_weapon_skill"] * get_skill_level(weapon["skill"]));
 	}
-	const bool bashes = weapon.has("bash") && held.level >= (int)weapon["bash_from"]; // too heavy to hold a spear besides
-	return get_stat(STRENGTH) / 10 * (double)weapon[bashes ? "bash" : "hit"] * use * (1 + get_bonus("hits"));
+	return damage * get_stat(STRENGTH) / (double)rules["damage_strength"] * (1 + get_bonus("hits"));
+}
+
+double Person::get_reach(const Dictionary &weapon) const {
+	if (!weapon.has("shoots")) {
+		return weapon["reach"];
+	}
+	const double bow = held.get_reach() > 0 ? held.get_reach() : (double)weapon["reach"];
+	return bow * (1 + get_bonus("range") + (double)Rules::get("item_rules")["reach_per_skill"] * get_skill_level(weapon["skill"]));
 }
 
 bool Person::is_soldier() const {

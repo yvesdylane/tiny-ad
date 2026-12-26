@@ -111,6 +111,9 @@ void Session::top_bar(Control *parent) {
 		if (resource == "wood") {
 			return town->count_working("wood");
 		}
+		if (resource == "leather") {
+			return 0;
+		}
 		return std::count_if(town->people.begin(), town->people.end(), [&](const std::unique_ptr<Person> &person) {
 			return person->task == "mine" && (person->source && person->source->kind == "iron_deposit") == (resource == "iron");
 		});
@@ -129,11 +132,11 @@ void Session::top_bar(Control *parent) {
 		ui::hint(place, hint);
 	};
 	float x = 11;
-	for (const char *name : { "food", "wood", "stone", "iron" }) {
+	for (const char *name : RESOURCES) {
 		const String resource = name;
 		counter(x, name, [town, resource] { return itos(town->stock[resource]); }, [count, resource] { const int at_work = count(resource); return at_work > 0 ? itos(at_work) : String(); },
 				resource == "food" ? ui::Action([this] { game->open(make_food_screen()); }) : ui::Action(), [town, count, resource]() -> ui::Hint {
-					const String about = vformat("%d gather it. The stores hold %d.", count(resource), town->get_space(resource));
+					const String about = resource == "leather" ? vformat("Comes with the meat of hunted animals and of those in the pen, and from some monsters. The stores hold %d.", town->get_space(resource)) : vformat("%d gather it. The stores hold %d.", count(resource), town->get_space(resource));
 					return { resource.capitalize(), KEY_NONE, about, {}, "", resource == "food" ? vformat("Eaten in a day: %d, at a ration of %d%%. Click to change the ration.", (int)Math::round(town->get_food_per_day()), town->get_ration()) : String() };
 				});
 		x += 73;
@@ -512,8 +515,22 @@ void Session::person_details(Control *panel, Person *person) {
 	ui::text(panel, itos(person->level), Rect2(17, 9, 18, 18), 15, ui::SELECTED, ui::HEAVY, ui::CENTER);
 	if (!person->held.is_empty()) {
 		ui::framed(panel, ui::item_picture(person->held.kind, person->held.level), Rect2(67, 67, 29, 29));
-		ui::hint(ui::group(panel, Rect2(67, 67, 29, 29)), [this, person]() -> ui::Hint { return { person->held.get_name(), KEY_NONE, advice::describe_item(game->town, person->held, person) + "." }; });
+		ui::hint(ui::group(panel, Rect2(67, 67, 29, 29)), [this, person]() -> ui::Hint {
+			return { person->held.get_name(), KEY_NONE, advice::describe_item(game->town, person->held, person) + ".", {}, "", "Damage is what one blow does. It grows with a better weapon, more strength and more skill." };
+		});
 	}
+	if (!person->armour.is_empty()) {
+		ui::framed(panel, ui::item_picture("armour", person->armour.level), Rect2(36, 67, 29, 29));
+		ui::hint(ui::group(panel, Rect2(36, 67, 29, 29)), [this, person]() -> ui::Hint { return { person->armour.get_name(), KEY_NONE, advice::describe_item(game->town, person->armour, person) + "." }; });
+	}
+	ui::shade(panel, Rect2(54, 9, 42, 18), Color(0, 0, 0, 0.7));
+	const auto get_blow = [town, person] { return itos(Math::round(town->get_damage(person, person->get_weapon()))); };
+	keep(ui::text(panel, get_blow(), Rect2(67, 9, 27, 18), 14, ui::TEXT, ui::HEAVY, ui::RIGHT), get_blow);
+	ui::image(panel, ui::icon("sword"), Rect2(55, 11, 13, 13));
+	ui::hint(ui::group(panel, Rect2(54, 9, 42, 18)), [town, person]() -> ui::Hint {
+		const Dictionary weapon = person->get_weapon();
+		return { vformat("Damage %d", Math::round(town->get_damage(person, weapon))), KEY_NONE, vformat("One %s every %s seconds, to an enemy without defence.", String(weapon.has("shoots") ? "shot" : "blow"), String::num(weapon["seconds"], 1)) + (weapon.has("shoots") ? vformat(" They shoot %d far.", Math::round(town->get_reach(person, weapon))) : String()), {}, "", "It grows with a better weapon, more strength and more skill." };
+	});
 
 	const String skill = work.get("skill", "");
 	value_row(panel, 5, [] { return String("Health"); }, [person] { return itos(Math::ceil(person->health)) + "/" + itos(person->get_stat(Fighter::HEALTH)); }, HEALTH, [person] { return (float)person->get_health_share(); });
@@ -1152,7 +1169,7 @@ void Session::class_buttons(Control *panel, int row) {
 		}
 	}
 	std::stable_sort(steps.begin(), steps.end(), [](const Step &a, const Step &b) { return !a.ready.empty() && b.ready.empty(); });
-	for (size_t i = 0; i < steps.size() && i < 9; i++) {
+	for (size_t i = 0; i < steps.size() && i < 8; i++) {
 		const Step &step = steps[i];
 		ui::IconButton button;
 		button.picture = ui::icon(step.next.get_icon());
@@ -1193,7 +1210,7 @@ void Session::item_buttons(Control *panel, int row, Place *forge) {
 	}
 	Town *town = game->town;
 	const Array order = Rules::data()["item_order"];
-	for (int i = 0; i < order.size() && i < 9; i++) {
+	for (int i = 0; i < order.size() && i < 10; i++) {
 		const Item item = { order[i], item_level };
 		const String missing = town->find_missing_to_make(item, forge);
 		const bool poor = item.exists() && missing == town->find_missing(town->get_item_cost(item));
@@ -1229,7 +1246,7 @@ void Session::item_buttons(Control *panel, int row, Place *forge) {
 	level.action = [change] { change(1); };
 	level.right_action = [change] { change(-1); };
 	level.hint = [this]() -> ui::Hint { return { "Items of level " + itos(item_level), KEY_NONE, "Better items need a better forge, more technology and stronger people.", {}, "", "Click for the next level, right click for the one before." }; };
-	ui::icon_button(panel, get_slot(9, row), level);
+	ui::icon_button(panel, get_slot(8, row + 1), level);
 }
 
 /// Old iron items in the store that can be melted.
@@ -1240,7 +1257,7 @@ void Session::melt_buttons(Control *panel, int row, Place *forge) {
 	for (int i = 0; i < order.size(); i++) {
 		for (int level = 1; level <= Item::LEVELS; level++) {
 			const Item item = { order[i], level };
-			if (count == 10 || !item.exists() || town->count_items(item) == 0 || !item.get_cost().has("iron") || level < (int)Dictionary(Rules::get("item_rules")["melting"])["from_level"]) {
+			if (count == 8 || !item.exists() || town->count_items(item) == 0 || !item.get_cost().has("iron") || level < (int)Dictionary(Rules::get("item_rules")["melting"])["from_level"]) {
 				continue;
 			}
 			ui::IconButton button;

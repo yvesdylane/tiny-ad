@@ -41,8 +41,8 @@ struct Person : Fighter {
 	double school_days = 0; // more than 0 while at school
 	String book; // that they carry home
 	String reads; // the book they read at school
-	Item held, worn; // in the hands, and on the back
-	bool keeps_item = false; // the player gave it to them
+	Item held, worn, armour; // in the hands, on the back and on the body
+	bool keeps_item = false, keeps_armour = false; // the player gave it to them
 	Source *chosen_source = nullptr; // the player sent them there. They look for work near it.
 	Place *chosen_place = nullptr;
 	Person *guarded = nullptr; // on patrol: whom they stay with
@@ -85,6 +85,7 @@ struct Person : Fighter {
 	bool delivering = false, gathering = false, refusing = false;
 	String load; // the resource they carry
 	int load_amount = 0;
+	double skin = 0; // leather that comes with the meat they carry
 	Source *source = nullptr;
 	Place *place = nullptr;
 	Place *store = nullptr; // where they bring their load
@@ -125,8 +126,10 @@ struct Person : Fighter {
 
 	/// How they fight with what they hold, or by hand: an entry of "weapons" in data/creatures.json.
 	Dictionary get_weapon() const;
-	/// What they do to someone without defence in a second of blows.
-	double get_might(const Dictionary &weapon) const;
+	/// What one blow or shot of theirs does to someone without defence.
+	double get_damage(const Dictionary &weapon) const;
+	/// How far they hit or shoot with it. Better bows and more skill shoot farther.
+	double get_reach(const Dictionary &weapon) const;
 	/// Whether they fight back when they are hurt, and help others. The rest run home.
 	bool is_brave() const;
 	bool is_soldier() const;

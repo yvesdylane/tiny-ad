@@ -96,25 +96,42 @@ Item Town::take_best(const Person *person, const Dictionary &uses) {
 	return best;
 }
 
+/// The best free armour that they can wear. Archers leave the heavy ones, which slow them down.
+Item Town::take_armour(const Person *person) {
+	const int most = person->held.kind == "bow" ? (int)Rules::get("item_rules")["archers_wear_until"] : Item::LEVELS;
+	for (int level = most; level > 0; level--) {
+		const Item item = { "armour", level };
+		if (count_items(item) > 0 && person->find_missing_for(item).is_empty()) {
+			add_item(item, -1);
+			return item;
+		}
+	}
+	return Item();
+}
+
 /// Everything goes back to the store, except what the player gave, and then everyone takes the
 /// best that they can use. Those who can't do without come first, then the most skilled.
 void Town::share_items() {
 	struct Choice {
 		Person *person;
-		Item held, worn; // until now
+		Item held, worn, armour; // until now
 		double rank;
 	};
 	std::vector<Choice> choices;
 	for (const std::unique_ptr<Person> &person : people) {
 		const String skill = Rules::get_task(person->task).get("skill", "");
 		const double rank = person->get_skill_level(skill) + person->get_skill_percent(skill) / 100;
-		choices.push_back({ person.get(), person->held, person->worn, rank + (person->task.begins_with("train_") ? 100 : 0) });
+		choices.push_back({ person.get(), person->held, person->worn, person->armour, rank + (person->task.begins_with("train_") ? 100 : 0) });
 		if (!person->keeps_item) {
 			add_item(person->held);
 			person->held = Item();
 		}
 		add_item(person->worn);
 		person->worn = Item();
+		if (!person->keeps_armour) {
+			add_item(person->armour);
+			person->armour = Item();
+		}
 	}
 	std::stable_sort(choices.begin(), choices.end(), [](const Choice &a, const Choice &b) { return a.rank > b.rank; });
 	Dictionary bags;
@@ -134,8 +151,17 @@ void Town::share_items() {
 			}
 		}
 	}
+	for (const bool soldiers : { true, false }) { // then those who guard the town or train for it
+		for (const Choice &choice : choices) {
+			Person *person = choice.person;
+			const bool fights = person->task == "patrol" || person->task == "man" || person->task.begins_with("train_") || person->is_soldier();
+			if (person->school_days <= 0 && person->armour.is_empty() && fights && person->is_soldier() == soldiers) {
+				person->armour = take_armour(person);
+			}
+		}
+	}
 	for (const Choice &choice : choices) {
-		if (choice.person->held != choice.held || choice.person->worn != choice.worn) {
+		if (choice.person->held != choice.held || choice.person->worn != choice.worn || choice.person->armour != choice.armour) {
 			show_items(choice.person);
 			if (choice.person->stage == Person::WORKING && lacks_weapon(choice.person)) {
 				choice.person->seconds = 0; // someone better has it now
@@ -151,6 +177,11 @@ void Town::share_items() {
 /// Puts what someone has into their hands and on their back. Whoever carries a load has
 /// no hands left for a tool. Food goes on the back, in the bag if they have one.
 void Town::show_items(Person *person) {
+	person->node->set_armour(person->armour.level);
+	if (person->model && person->model->get_armour() != person->armour.level) {
+		person->model->set_armour(person->armour.level);
+		portraits_to_draw = 3;
+	}
 	for (const char *slot : { "right_hand", "left_hand", "back" }) {
 		person->node->equip(slot, nullptr);
 	}
@@ -223,15 +254,17 @@ void Town::give_item(Person *person, const Item &item) {
 		return;
 	}
 	add_item(item, -1);
-	add_item(person->held);
-	person->held = item;
-	person->keeps_item = true;
+	const bool armour = item.is_at("body");
+	Item &place = armour ? person->armour : person->held;
+	add_item(place);
+	place = item;
+	(armour ? person->keeps_armour : person->keeps_item) = true;
 	show_items(person);
 	share_items();
 }
 
 void Town::let_choose(Person *person) {
-	person->keeps_item = false;
+	person->keeps_item = person->keeps_armour = false;
 	share_items();
 }
 
@@ -312,9 +345,6 @@ String Town::find_missing_to_make(const Item &item, const Place *at) const {
 		}
 	}
 	const Dictionary cost = get_item_cost(item);
-	if (cost.has("leather")) {
-		return "Leather comes later, with animals";
-	}
 	Dictionary field;
 	field["smithing"] = Array(rules["smithing"])[item.level - 1];
 	if (const String low = find_missing_level(field); !low.is_empty()) {

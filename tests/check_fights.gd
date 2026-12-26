@@ -9,6 +9,7 @@ const PEOPLE := {
 	"citizen": ["Citizen", [72, 26, 26, 27], [], "idle"],
 	"footman": ["Footman", [147, 51, 51, 52], ["sword", 2], "patrol"],
 	"swordsman": ["Swordsman", [230, 100, 70, 90], ["sword", 3], "patrol"],
+	"knight": ["Swordsman", [230, 130, 70, 90], ["sword", 3], "patrol", ["armour", 5]],
 	"champion": ["Swordsman", [450, 220, 110, 160], ["sword", 5], "patrol"],
 	"master": ["Archer", [320, 200, 130, 100], ["bow", 5], "patrol"],
 }
@@ -20,6 +21,7 @@ const FIGHTS := {
 	"spiders": [{ "footman": 3 }, "spider", 2, 8, 45, "people >= 2 and creatures == 0"],
 	"griffin": [{ "footman": 5 }, "griffin", 1, 9, 70, "people >= 3 and creatures == 0"],
 	"goblins": [{ "footman": 6 }, "goblin", 7, 20, 40, "people >= 5 and creatures <= 4"],
+	"knights": [{ "knight": 4 }, "orc", 5, 20, 60, "people >= 3 and creatures == 0"],
 	"few_against_orcs": [{ "footman": 4 }, "orc", 5, 20, 60, "people <= 1"],
 	"orcs": [{ "swordsman": 9 }, "orc", 6, 20, 60, "people >= 6 and creatures == 0"],
 	"lizards": [{ "swordsman": 6 }, "lizardfolk", 6, 16, 60, "people >= 4 and creatures == 0"],
@@ -67,6 +69,7 @@ func try_fight(name: String, fight: Array) -> Dictionary:
 			person.health = float(person.stats[0])
 			person.held = PEOPLE[kind][2].duplicate()
 			person.task = PEOPLE[kind][3]
+			person.armour = PEOPLE[kind][4].duplicate() if PEOPLE[kind].size() > 4 else []
 			person.position = CENTRE + Vector3(-6 + 3 * (i % 5), 0, 2 + 3 * (i / 5))
 			person.home = person.position
 			if person.task == "patrol":

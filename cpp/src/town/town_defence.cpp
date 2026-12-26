@@ -120,8 +120,21 @@ double Town::get_tower_reach(const Place *place) const {
 	if (shoots.has("reach")) {
 		return shoots["reach"];
 	}
+	if (shoots.is_empty()) {
+		return 0;
+	}
+	double best = 0;
+	for (const Person *person : get_inside(place)) {
+		best = MAX(best, person->held.kind == "bow" ? get_tower_reach(place, person) : 0.0);
+	}
 	const double bow = Dictionary(Dictionary(Rules::get("fighting")["weapons"])["bow"])["reach"];
-	return shoots.is_empty() ? 0.0 : bow * (1 + get_effect("arrows")) * (1 + get_farther(place, shoots["farther"])) + get_thickness(place);
+	return best > 0 ? best : bow * (1 + get_effect("arrows")) * (1 + get_farther(place, shoots["farther"])) + get_thickness(place);
+}
+
+/// Each archer shoots as far as their bow and skill let them, and farther from up there.
+double Town::get_tower_reach(const Place *place, const Person *archer) const {
+	const Dictionary shoots = Rules::get_building(place->node->get_kind())["shoots"];
+	return get_reach(archer, archer->get_weapon()) * (1 + get_farther(place, shoots["farther"])) + get_thickness(place);
 }
 
 /// How many of those inside can shoot.
@@ -214,9 +227,9 @@ void Town::advance_towers(double delta) {
 			}
 			person->blow = random->randf_range(0.3, 0.6); // so that they don't all shoot at once
 			const Dictionary weapon = person->get_weapon();
-			if (Creature *target = find_target(place, foot, get_tower_reach(place) * (1 + person->get_bonus("range")), false)) {
+			if (Creature *target = find_target(place, foot, get_tower_reach(place, person), false)) {
 				Hit hit;
-				hit.points = person->get_might(weapon) * (double)weapon["seconds"];
+				hit.points = get_damage(person, weapon);
 				hit.weapon = "bow";
 				shoot(top + Vector3(random->randf_range(-1, 1), 0, random->randf_range(-1, 1)), target, hit, person);
 				person->blow = (double)weapon["seconds"] / (1 + person->get_bonus("shots")) * random->randf_range(0.95, 1.05);

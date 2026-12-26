@@ -634,6 +634,8 @@ void Town::arrive(Person *person) {
 	if (person->delivering) {
 		const int brought = CLAMP(get_space(person->load) - (int)stock[person->load], 0, person->load_amount);
 		stock[person->load] = (int)stock[person->load] + brought;
+		add_leather(person->skin);
+		person->skin = 0;
 		hold(person, person->load, person->load_amount - brought);
 		decide(person);
 		return;
@@ -745,6 +747,7 @@ void Town::finish(Person *person) {
 			}
 		}
 		const double more = person->get_bonus("yield") + (resource == "iron" ? person->get_bonus("iron") : 0);
+		person->skin = person->source && person->source->creature ? amount * (double)Rules::data()["leather_per_food"] : 0.0;
 		hold(person, resource, Math::round(amount * (1 + more)));
 	}
 	decide(person);
@@ -754,6 +757,14 @@ void Town::finish(Person *person) {
 int Town::get_load(const Person *person) const {
 	const Dictionary rules = Rules::get("carrying");
 	return Math::round(((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]) * (1 + person->get_bonus("carry") + person->worn.get_extra_load() * get_item_bonus()));
+}
+
+/// Parts of one are kept until they are a whole one.
+void Town::add_leather(double amount) {
+	spare_leather += amount;
+	const int whole = spare_leather;
+	spare_leather -= whole;
+	stock["leather"] = MAX((int)stock["leather"], MIN((int)stock["leather"] + whole, get_space("leather")));
 }
 
 void Town::hold(Person *person, const String &resource, int amount) {

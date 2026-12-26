@@ -94,8 +94,28 @@ String describe_item(const Town *town, const Item &item, const Person *person) {
 	if (item.get_extra_load() > 0) {
 		return vformat("Carries %d%% more", Math::round(item.get_extra_load() * town->get_item_bonus() * 100));
 	}
-	const int pace = Math::round((double)Array(rules["pace"])[item.level - 1] * (person ? person->get_weapon_factor(item) : 1.0) * town->get_item_bonus() * 100), bare = Math::round((double)rules["bare_hands"] * 100);
-	return vformat(kind.has("tool") || item.kind == "lance" || item.kind == "bow" ? "Speed %d%%, bare hands %d%%" : "Hits with %d%%, bare hands %d%%", pace, bare);
+	if (item.get_stops() > 0) {
+		return vformat("Stops %d%% of every hit", Math::round(item.get_stops() * town->get_item_bonus() * 100)) + (item.get_slower() > 0 ? vformat(", walks %d%% slower", Math::round(item.get_slower() * 100)) : String());
+	}
+	PackedStringArray parts;
+	const bool weapon = kind.has("skill"), helps = kind.has("tool") || item.kind == "lance" || item.kind == "bow";
+	if (helps) {
+		const int pace = Math::round((double)Array(rules["pace"])[item.level - 1] * (person ? person->get_weapon_factor(item) : 1.0) * town->get_item_bonus() * 100);
+		parts.push_back(vformat(weapon ? "Hunts at %d%%" : "Works at %d%%", pace));
+	}
+	if (person && person->held == item) { // with their own strength and skill
+		const Dictionary way = person->get_weapon();
+		parts.push_back(vformat("Damage %d", Math::round(town->get_damage(person, way))));
+		if (way.has("shoots")) {
+			parts.push_back(vformat("Shoots %d far", Math::round(town->get_reach(person, way))));
+		}
+	} else {
+		parts.push_back(vformat("Damage %d", Math::round(item.get_damage() * town->get_item_bonus())));
+		if (item.get_reach() > 0) {
+			parts.push_back(vformat("Shoots %d far", Math::round(item.get_reach() * (1 + town->get_effect("arrows")))));
+		}
+	}
+	return String(". ").join(parts);
 }
 
 String describe_needs(const Item &item) {

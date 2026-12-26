@@ -1,9 +1,10 @@
 {
-	"about": "Tools, weapons and bags: what they cost, what they need and what they do. Lists run from item level 1 to 6. null: there is none of that level. Items never wear out, and all of them work better with each level of the forge field. From level upgrades_from of it, an item can be made a level better for the difference in price. What a weapon does is multiplied by unskilled, plus per_weapon_skill for each level of its skill.",
+	"about": "Tools, weapons and bags: what they cost, what they need and what they do. Lists run from item level 1 to 6. null: there is none of that level. Items never wear out, and all of them work better with each level of the forge field. From level upgrades_from of it, an item can be made a level better for the difference in price. What a weapon does is multiplied by unskilled, plus per_weapon_skill for each level of its skill. damage: what one blow or shot does, for someone with damage_strength; it grows with their strength. reach: how far a bow shoots, and reach_per_skill more for each level of archery. stops: the share of every hit that armour takes away. slower: the share of their speed that it costs.",
 	"item_rules": {
 		"bare_hands": 0.25, "pace": [0.7, 1, 1.2, 1.4, 1.6, 1.8],
 		"skill_faster_per_level": 0.1, "per_forge_level": 0.1, "upgrades_from": 3,
-		"unskilled": 0.7, "per_weapon_skill": 0.06,
+		"unskilled": 0.7, "per_weapon_skill": 0.06, "damage_strength": 50, "reach_per_skill": 0.03,
+		"archers_wear_until": 3,
 		"melting": { "from_level": 3, "iron_back": 0.5, "forge_level": 3, "smithing": 4, "skill": 6 },
 		"old_story_level": 2
 	},
@@ -19,9 +20,9 @@
 			"blacksmith": [{ "level": 3, "people": 2, "speed": 1 }, { "level": 4, "people": 3, "speed": 1.25 }, { "level": 6, "people": 4, "speed": 1.5 }]
 		}
 	},
-	"item_order": ["axe", "hammer", "pickaxe", "farm_tool", "bag", "lance", "sword", "bow", "shield"],
+	"item_order": ["axe", "hammer", "pickaxe", "farm_tool", "bag", "lance", "sword", "bow", "shield", "armour"],
 	"items": {
-		"axe": { "tool": true, "name": "Axe", "slot": "hands", "hand": "right_hand", "info": "Cuts wood. Needed for axe training.", "levels": [
+		"axe": { "tool": true, "name": "Axe", "slot": "hands", "hand": "right_hand", "info": "Cuts wood. Needed for axe training.", "damage": [6, 9, 11, 13, 16, 20], "levels": [
 			{ "name": "Stone axe", "cost": { "wood": 1, "stone": 1 } },
 			{ "name": "Strong stone axe", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 30 } },
 			{ "name": "Iron axe", "cost": { "wood": 2, "iron": 4 }, "needs": { "strength": 60 } },
@@ -29,7 +30,7 @@
 			{ "name": "Great axe", "cost": { "wood": 6, "iron": 11 }, "needs": { "strength": 130 } },
 			{ "name": "Master's great axe", "cost": { "wood": 8, "iron": 16 }, "needs": { "strength": 160 } }
 		] },
-		"hammer": { "tool": true, "name": "Hammer", "slot": "hands", "hand": "right_hand", "info": "Builds and forges faster. A good first item.", "levels": [
+		"hammer": { "tool": true, "name": "Hammer", "slot": "hands", "hand": "right_hand", "info": "Builds and forges faster. A good first item.", "damage": [3, 4, 5, 6, 8, 10], "levels": [
 			{ "name": "Stone hammer", "cost": { "wood": 1, "stone": 1 } },
 			{ "name": "Strong stone hammer", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 20 } },
 			{ "name": "Iron hammer", "cost": { "wood": 2, "iron": 4 }, "needs": { "strength": 40 } },
@@ -37,7 +38,7 @@
 			{ "name": "Steel hammer", "cost": { "wood": 6, "iron": 11 }, "needs": { "strength": 80 } },
 			{ "name": "Master's hammer", "cost": { "wood": 8, "iron": 16 }, "needs": { "strength": 100 } }
 		] },
-		"pickaxe": { "tool": true, "name": "Pickaxe", "slot": "hands", "hand": "right_hand", "info": "Digs stone and iron.", "levels": [
+		"pickaxe": { "tool": true, "name": "Pickaxe", "slot": "hands", "hand": "right_hand", "info": "Digs stone and iron.", "damage": [4, 6, 7, 9, 11, 14], "levels": [
 			{ "name": "Stone pick", "cost": { "wood": 1, "stone": 1 } },
 			{ "name": "Strong stone pick", "cost": { "wood": 3, "stone": 2 }, "needs": { "health": 30, "strength": 25 } },
 			{ "name": "Iron pickaxe", "cost": { "wood": 2, "iron": 4 }, "needs": { "health": 60, "strength": 50 } },
@@ -45,7 +46,7 @@
 			{ "name": "Steel pickaxe", "cost": { "wood": 6, "iron": 11 }, "needs": { "health": 120, "strength": 90 } },
 			{ "name": "Master's pickaxe", "cost": { "wood": 8, "iron": 16 }, "needs": { "health": 150, "strength": 110 } }
 		] },
-		"farm_tool": { "tool": true, "name": "Farm tool", "slot": "hands", "hand": "right_hand", "info": "Works the fields.", "levels": [
+		"farm_tool": { "tool": true, "name": "Farm tool", "slot": "hands", "hand": "right_hand", "info": "Works the fields.", "damage": [2, 3, 4, 5, 7, 8], "levels": [
 			{ "name": "Stone sickle", "cost": { "wood": 1, "stone": 1 } },
 			{ "name": "Strong stone sickle", "cost": { "wood": 3, "stone": 2 }, "needs": { "health": 45, "strength": 10 } },
 			{ "name": "Iron sickle", "cost": { "wood": 2, "iron": 4 }, "needs": { "health": 90, "strength": 20 } },
@@ -61,7 +62,7 @@
 			{ "name": "Wheelbarrow", "cost": { "wood": 10, "iron": 3 }, "needs": { "strength": 25 } },
 			{ "name": "Handcart", "cost": { "wood": 16, "iron": 6 }, "needs": { "strength": 40 } }
 		] },
-		"lance": { "skill": "lance", "name": "Lance", "slot": "hands", "hand": "right_hand", "info": "Hunts. Needed for lance training.", "levels": [
+		"lance": { "skill": "lance", "name": "Lance", "slot": "hands", "hand": "right_hand", "info": "Hunts. Needed for lance training.", "damage": [7, 9, 12, 15, 18, 22], "levels": [
 			{ "name": "Stone lance", "cost": { "wood": 1, "stone": 1 } },
 			{ "name": "Strong stone lance", "cost": { "wood": 3, "stone": 2 }, "needs": { "strength": 20, "defence": 10 } },
 			{ "name": "Iron lance", "cost": { "wood": 3, "iron": 3 }, "needs": { "strength": 40, "defence": 20 } },
@@ -69,7 +70,7 @@
 			{ "name": "Steel lance", "cost": { "wood": 6, "iron": 8 }, "needs": { "strength": 80, "defence": 40 } },
 			{ "name": "Master's lance", "cost": { "wood": 8, "iron": 12 }, "needs": { "strength": 100, "defence": 50 } }
 		] },
-		"sword": { "skill": "sword", "name": "Sword", "slot": "hands", "hand": "right_hand", "info": "Needed for sword training.", "levels": [
+		"sword": { "skill": "sword", "name": "Sword", "slot": "hands", "hand": "right_hand", "info": "Needed for sword training.", "damage": [0, 7, 9, 11, 13, 16], "levels": [
 			null,
 			{ "name": "Wooden sword", "cost": { "wood": 4, "stone": 2 }, "needs": { "strength": 25 } },
 			{ "name": "Iron sword", "cost": { "wood": 1, "iron": 6 }, "needs": { "strength": 50 } },
@@ -77,7 +78,7 @@
 			{ "name": "Steel sword", "cost": { "wood": 6, "iron": 15 }, "needs": { "strength": 100 } },
 			{ "name": "Master's sword", "cost": { "wood": 8, "iron": 22 }, "needs": { "strength": 125 } }
 		] },
-		"bow": { "skill": "archery", "name": "Bow", "slot": "hands", "hand": "left_hand", "info": "Hunts 20% faster than a lance. Needed for bow training.", "levels": [
+		"bow": { "skill": "archery", "name": "Bow", "slot": "hands", "hand": "left_hand", "info": "Hunts 20% faster than a lance. Needed for bow training. Better bows and more archery skill shoot farther.", "damage": [0, 12, 15, 19, 23, 28], "reach": [0, 15, 17, 19.5, 22, 25], "levels": [
 			null,
 			{ "name": "Wooden bow", "cost": { "wood": 5, "stone": 1 }, "needs": { "strength": 15 } },
 			{ "name": "Hunting bow", "cost": { "wood": 6, "iron": 1 }, "needs": { "strength": 25 } },
@@ -85,13 +86,21 @@
 			{ "name": "Long war bow", "cost": { "wood": 10, "iron": 5 }, "needs": { "strength": 75 } },
 			{ "name": "Master's bow", "cost": { "wood": 14, "iron": 8 }, "needs": { "strength": 125 } }
 		] },
-		"shield": { "skill": "shield", "name": "Shield", "slot": "hands", "hand": "left_hand", "info": "Needed for shield training. Protects in a fight.", "with": "small_spear", "with_until": 4, "levels": [
+		"shield": { "skill": "shield", "name": "Shield", "slot": "hands", "hand": "left_hand", "info": "Needed for shield training. Protects in a fight.", "with": "small_spear", "with_until": 4, "damage": [0, 5, 6, 7, 11, 13], "levels": [
 			null,
 			{ "name": "Wooden shield", "cost": { "wood": 6, "stone": 1 }, "needs": { "strength": 30, "defence": 15 } },
 			{ "name": "Shield with iron edge", "cost": { "wood": 6, "iron": 3 }, "needs": { "strength": 60, "defence": 30 } },
 			{ "name": "Iron shield", "cost": { "wood": 8, "iron": 6 }, "needs": { "strength": 90, "defence": 45 } },
 			{ "name": "Steel shield", "cost": { "wood": 8, "iron": 11 }, "needs": { "strength": 120, "defence": 60 } },
 			{ "name": "Master's shield", "cost": { "wood": 10, "iron": 16 }, "needs": { "strength": 150, "defence": 75 } }
+		] },
+		"armour": { "name": "Armour", "slot": "body", "info": "Worn over the clothes, together with any weapon. Soldiers and patrols put it on first.", "stops": [0, 0.1, 0.15, 0.2, 0.25, 0.3], "slower": [0, 0, 0.04, 0.08, 0.12, 0.15], "levels": [
+			null,
+			{ "name": "Leather armour", "cost": { "leather": 5 }, "needs": { "health": 30, "strength": 10 } },
+			{ "name": "Ring armour", "cost": { "iron": 5, "leather": 5 }, "needs": { "health": 60, "strength": 40 } },
+			{ "name": "Heavy ring armour", "cost": { "iron": 10, "leather": 5 }, "needs": { "health": 90, "strength": 65 } },
+			{ "name": "Steel plates", "cost": { "wood": 4, "iron": 18, "leather": 5 }, "needs": { "health": 135, "strength": 100 } },
+			{ "name": "Master's plates", "cost": { "wood": 6, "iron": 26, "leather": 6 }, "needs": { "health": 180, "strength": 130 } }
 		] }
 	}
 }

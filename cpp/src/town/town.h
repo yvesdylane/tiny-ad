@@ -159,7 +159,7 @@ public:
 
 	String start_name;
 	Dictionary start; // the values this town started with
-	Dictionary stock; // food, wood, stone, iron
+	Dictionary stock; // by the names in RESOURCES
 	Dictionary fields; // name: [level, percent]. More than 100 while the next level waits for someone to study.
 	Dictionary studied; // field: the days that someone studied for a level that needs it
 	Dictionary made; // what was built, forged or hunted, and how many times
@@ -340,6 +340,10 @@ public:
 	bool is_under_attack() const { return under_attack; }
 	/// How far a tower shoots, and how many inside have a bow.
 	double get_tower_reach(const Place *place) const;
+	double get_tower_reach(const Place *place, const Person *archer) const;
+	double get_reach(const Person *person, const Dictionary &weapon) const;
+	double get_damage(const Person *person, const Dictionary &weapon) const;
+	double get_armour(const Person *person) const;
 	int count_archers(const Place *place) const;
 	// Siege machines. They are places too, but can go somewhere when their crew is there.
 	static bool is_machine(const Place *place);
@@ -488,6 +492,8 @@ private:
 	void finish(Person *person);
 	void work_steadily(Person *person, double seconds);
 	void hold(Person *person, const String &resource, int amount);
+	void add_leather(double amount);
+	double spare_leather = 0; // less than a whole one
 	static Node3D *make_load(const String &resource);
 	String find_work_animation(const Person *person) const;
 	void move(Person *person, double delta);
@@ -523,7 +529,6 @@ private:
 	static bool can_help(const Person *person);
 	void look_for_enemies();
 	void heal(double seconds);
-	double get_reach(const Person *person, const Dictionary &weapon) const;
 	double get_speed(const Person *person) const; // walking
 	double get_speed(const Creature *creature) const; // running
 
@@ -679,6 +684,7 @@ private:
 	// town_items.cpp
 	void add_item(const Item &item, int count = 1);
 	Item take_best(const Person *person, const Dictionary &uses);
+	Item take_armour(const Person *person);
 	void share_items();
 	void show_items(Person *person);
 	void hand_out(int most_level);

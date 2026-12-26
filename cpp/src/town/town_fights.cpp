@@ -25,7 +25,8 @@ double get_power(const Fighter *fighter, double might) {
 }
 
 double get_power(const Person *person) {
-	return get_power(person, person->get_might(person->get_weapon()));
+	const Dictionary weapon = person->get_weapon();
+	return get_power(person, person->get_damage(weapon) / (double)weapon["seconds"] / (1 - person->armour.get_stops()));
 }
 
 double get_power(const Creature *creature) {
@@ -222,6 +223,9 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 			}
 		}
 	}
+	if (const Person *person = who->as_person(); person && !hit.plain) {
+		part *= 1 - get_armour(person);
+	}
 	who->health -= hit.points * part;
 	who->quiet = 0;
 	if (by) {
@@ -345,7 +349,17 @@ void Town::end_fight(Person *person) {
 
 /// How far someone's weapon reaches.
 double Town::get_reach(const Person *person, const Dictionary &weapon) const {
-	return (double)weapon["reach"] * (1 + (weapon.has("shoots") ? person->get_bonus("range") + get_effect("arrows") : 0.0));
+	return person->get_reach(weapon) * (1 + (weapon.has("shoots") ? get_effect("arrows") : 0.0));
+}
+
+/// What one of their blows does, with what the forge makes of their weapon.
+double Town::get_damage(const Person *person, const Dictionary &weapon) const {
+	return person->get_damage(weapon) * (person->held.is_empty() ? 1.0 : get_item_bonus());
+}
+
+/// The share of a hit that their armour takes away.
+double Town::get_armour(const Person *person) const {
+	return person->armour.get_stops() * get_item_bonus();
 }
 
 void Town::fight(Person *person, double delta) {
@@ -398,7 +412,7 @@ void Town::fight(Person *person, double delta) {
 			if (prey) { // hunters know where to hit those that only run
 				hit.points = (double)Rules::get("hunting")["hit"] * person->get_stat(Fighter::STRENGTH) / 10 * get_rate(person, "hunt");
 			} else {
-				hit.points = person->get_might(weapon) * (double)weapon["seconds"] * (1 + (creature ? person->get_bonus("slays") : 0.0));
+				hit.points = get_damage(person, weapon) * (1 + (creature ? person->get_bonus("slays") : 0.0));
 			}
 			if (weapon.has("shoots")) {
 				shoot(here + Vector3(0, HAND, 0), enemy, hit, person);
@@ -567,7 +581,7 @@ double Town::get_speed(const Person *person) const {
 		return 0;
 	}
 	const bool on_roads = paved_share >= (double)rules["paved_share"] && territory.has(person->node->get_position());
-	return ((double)rules["speed"] + (double)rules["per_speed_point"] * person->get_stat(Fighter::SPEED)) * (1 + person->get_bonus("walk")) * (on_roads ? 1 + (double)rules["paved_faster"] : 1.0);
+	return ((double)rules["speed"] + (double)rules["per_speed_point"] * person->get_stat(Fighter::SPEED)) * (1 + person->get_bonus("walk")) * (1 - person->armour.get_slower()) * (on_roads ? 1 + (double)rules["paved_faster"] : 1.0);
 }
 
 double Town::get_speed(const Creature *creature) const {

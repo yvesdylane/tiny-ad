@@ -101,8 +101,8 @@ void Town::begin(const String &name, const Dictionary &saved) {
 	random.instantiate();
 	random->randomize();
 	start = Rules::get("starts")[name];
-	for (const char *name : { "food", "wood", "stone", "iron" }) {
-		stock[name] = (int)start[name];
+	for (const char *name : RESOURCES) {
+		stock[name] = (int)start.get(name, 0);
 	}
 	fields = Dictionary(start["fields"]).duplicate(true);
 	day = start["day"];
@@ -385,7 +385,7 @@ int Town::count_school_places() const {
 }
 
 String Town::find_missing(const Dictionary &cost) const {
-	for (const char *name : { "food", "wood", "stone", "iron" }) {
+	for (const char *name : RESOURCES) {
 		const int missing = (int)cost.get(name, 0) - (int)stock[name];
 		if (missing > 0) {
 			return vformat("Needs %d more %s", missing, name);
@@ -395,7 +395,7 @@ String Town::find_missing(const Dictionary &cost) const {
 }
 
 void Town::pay(const Dictionary &cost, int sign) {
-	for (const char *name : { "food", "wood", "stone", "iron" }) {
+	for (const char *name : RESOURCES) {
 		stock[name] = (int)stock[name] - sign * (int)cost.get(name, 0);
 	}
 }
@@ -1570,6 +1570,7 @@ Ref<Texture2D> Town::get_portrait(Person *person) {
 		viewport->add_child(camera);
 		person->portrait = viewport;
 		person->model = copy;
+		copy->set_armour(person->node->get_armour());
 		person->painter = camera;
 		portraits_to_draw = 3;
 	}

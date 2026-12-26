@@ -86,6 +86,7 @@ const CreatureKind &CreatureKind::find(const String &id) {
 		kind->gives_up = rules.get("gives_up", kind->gives_up);
 		kind->only_if_more = rules.get("only_if_more", false);
 		kind->keeps = rules.get("keeps", 0);
+		kind->leather = rules.get("leather", 0);
 		kind->shoots = rules.get("shoots", false);
 		kind->flies = rules.get("flies", false);
 		kind->steals = rules.get("steals", false);

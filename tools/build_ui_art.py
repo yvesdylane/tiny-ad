@@ -38,7 +38,8 @@ ITEMS = {  # the pictures of low, medium and high items. The game's list is ITEM
     "farm_tool": ["sickle_2", "sickle_2", "plow"], "lance": ["spear"] * 3, "sword": ["sword"] * 3,
     "bow": [((120, 78, 40), (150, 150, 150), 13), ((140, 74, 34), (190, 196, 200), 17), ((92, 44, 28), (230, 236, 240), 22)],
     "shield": ["shields_generic_wood", "shields_generic_bronze", "shields_generic_silver"],
-    "bag": ["gather_basket_empty", "grain_bag", "wheelbarrow_empty"]}
+    "bag": ["gather_basket_empty", "grain_bag", "wheelbarrow_empty"],
+    "armour": ["armor_leather", "armor_chain", "armor_plates_iron"]}
 SESSION = {  # the pictures of the panels while playing, each in its own file: file below ui
     "line_horizontal": "global/border/line_horiz", "line_vertical": "global/border/line_vert",
     "stone": "global/tile/stone_background", "menu_button": "global/button/button_stone_unselected",

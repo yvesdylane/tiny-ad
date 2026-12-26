@@ -37,9 +37,9 @@ double Item::get_use(const Dictionary &uses) const {
 	return is_empty() ? 0 : (double)uses.get(kind, 0) * (double)Array(Rules::get("item_rules")["pace"])[level - 1];
 }
 
-double Item::get_extra_load() const {
-	const Array carries = get_kind_rules().get("carries", Array());
-	return is_empty() || carries.is_empty() ? 0 : (double)carries[level - 1];
+double Item::get_by_level(const char *list) const {
+	const Array values = get_kind_rules().get(list, Array());
+	return is_empty() || values.is_empty() ? 0 : (double)values[level - 1];
 }
 
 Item Item::load(const Array &saved) {

@@ -37,15 +37,16 @@ public:
 			const auto get_pace = [this, town] { return town->lacks_weapon(person) ? String("Has to wait for a weapon") : vformat("Pace %d%%", Math::round(town->get_pace(person, person->task) * 100)); };
 			keep(ui::text(panel, get_pace(), Rect2(121, 206, 146, 15), 15, ui::MUTED, ui::BODY), get_pace);
 		}
-		show_owned(panel, person->held, "Bare hands", 236);
-		show_owned(panel, person->worn, "No bag", 282);
-		if (person->keeps_item) {
-			ui::button(panel, "Let them choose", Rect2(52, 328, 212, 42), ui::BROWN, [this] {
+		show_owned(panel, person->held, "Bare hands", 229);
+		show_owned(panel, person->armour, "No armour", 263);
+		show_owned(panel, person->worn, "No bag", 297);
+		if (person->keeps_item || person->keeps_armour) {
+			ui::button(panel, "Let them choose", Rect2(52, 334, 212, 38), ui::BROWN, [this] {
 				game->town->let_choose(person);
 				game->refresh();
 			}, 17);
 		} else {
-			ui::text(panel, "They take the best they can use", Rect2(52, 340, 218, 15), 15, ui::MUTED, ui::BODY);
+			ui::text(panel, "They take the best they can use", Rect2(52, 345, 218, 15), 15, ui::MUTED, ui::BODY);
 		}
 
 		ui::divider(panel, 274, 164, 206);
@@ -76,7 +77,7 @@ public:
 		ui::paragraph(panel, chosen.get_name(), Rect2(640, 162, 154, 40), 16, ui::TITLE, ui::HEAD);
 		ui::paragraph(panel, advice::describe_item(town, chosen, person), Rect2(640, 206, 154, 36), 15, ui::TEXT);
 		ui::paragraph(panel, advice::describe_needs(chosen), Rect2(640, 244, 154, 36), 15);
-		if (!uses.is_empty() && !uses.has(chosen.kind)) {
+		if (!uses.is_empty() && !uses.has(chosen.kind) && chosen.is_held()) {
 			ui::paragraph(panel, "It does not help with their task.", Rect2(640, 284, 154, 36), 15, ui::BAD);
 		}
 		const String missing = person->find_missing_for(chosen);
@@ -93,14 +94,14 @@ public:
 private:
 	static void show_owned(Control *panel, const Item &item, const String &nothing, float y) {
 		if (item.is_empty()) {
-			ui::box(panel, Rect2(52, y, 40, 40));
-			ui::text(panel, nothing, Rect2(101, y + 12, 160, 16), 16, ui::MUTED);
+			ui::box(panel, Rect2(52, y, 32, 32));
+			ui::text(panel, nothing, Rect2(95, y + 8, 160, 16), 16, ui::MUTED);
 			return;
 		}
-		ui::framed(panel, ui::item_picture(item.kind, item.level), Rect2(52, y, 40, 40));
+		ui::framed(panel, ui::item_picture(item.kind, item.level), Rect2(52, y, 32, 32));
 		const String name = item.get_name();
-		ui::text(panel, name, Rect2(101, y + 4, 166, 16), ui::width_of(name, 16) > 164 ? 14 : 16);
-		ui::text(panel, "Level " + itos(item.level), Rect2(101, y + 22, 160, 14), 14, ui::MUTED, ui::BODY);
+		ui::text(panel, name, Rect2(95, y + 1, 172, 16), ui::width_of(name, 16) > 164 ? 14 : 16);
+		ui::text(panel, "Level " + itos(item.level), Rect2(95, y + 17, 160, 14), 14, ui::MUTED, ui::BODY);
 	}
 
 	/// What helps with their task comes first, then what they can use, then the best.
@@ -110,12 +111,12 @@ private:
 		for (int i = 0; i < order.size(); i++) {
 			for (int level = Item::LEVELS; level > 0; level--) {
 				const Item item = { order[i], level };
-				if (item.exists() && item.is_held() && game->town->count_items(item) > 0) {
+				if (item.exists() && !item.is_at("back") && game->town->count_items(item) > 0) {
 					list.push_back(item);
 				}
 			}
 		}
-		const auto get_rank = [&](const Item &item) { return (uses.has(item.kind) ? 100 : 0) + (person->find_missing_for(item).is_empty() ? 50 : 0) + item.level; };
+		const auto get_rank = [&](const Item &item) { return (uses.has(item.kind) ? 100 : item.is_at("body") ? 60 : 0) + (person->find_missing_for(item).is_empty() ? 50 : 0) + item.level; };
 		std::stable_sort(list.begin(), list.end(), [&](const Item &a, const Item &b) { return get_rank(a) > get_rank(b); });
 		return list;
 	}

@@ -28,7 +28,7 @@ const char *BUILDING_ORDER[] = { "town_centre", "house", "farm", "field", "store
 	"temple", "barracks", "archery_range", "stable", "watchtower", "wall", "wall_tower", "gate",
 	"animal_pen", "fence", "fence_gate", "pavement", "flag", "fountain", "decorative_tree", "fruit_bush", "planted_tree", "house_of_healing", "library", "bolt_tower", "fortress", "siege_workshop", "stone_tower" };
 
-const char *ITEM_ORDER[] = { "axe", "hammer", "pickaxe", "farm_tool", "lance", "sword", "bow", "shield", "bag" }; // of items.jpg
+const char *ITEM_ORDER[] = { "axe", "hammer", "pickaxe", "farm_tool", "lance", "sword", "bow", "shield", "bag", "armour" }; // of items.jpg
 
 struct Library {
 	HashMap<String, Ref<Texture2D>> textures; // by path, icon name, or building kind and level

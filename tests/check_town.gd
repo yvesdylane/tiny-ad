@@ -21,6 +21,7 @@ func run() -> void:
 	check_building()
 	check_damage()
 	check_forge()
+	check_weapons()
 	check_small_things()
 	check_pen()
 	check_books()
@@ -183,7 +184,64 @@ func check_forge() -> void:
 	check("without a blacksmith the town centre forges again", town.look().forge == "town_centre")
 
 
-## Free ones, and those that people have.
+func check_weapons() -> void:
+	print("Weapons and armour")
+	begin({ "items": { "sword": [0, 1, 0, 0, 0, 0] } })
+	var saved: Dictionary = town.save()
+	for person: Dictionary in saved.people:
+		person.task = "idle"
+	var one: Dictionary = saved.people[0]
+	one.name = "Footman"
+	one.stats = [400, 200, 100, 100]
+	one.held = ["sword", 2]
+	one.skills = { "sword": [0, 0], "archery": [0, 0] }
+	var hits := func(level: int, skill: int, kind: String = "sword") -> Dictionary:
+		one.held = [kind, level]
+		one.skills = { "sword": [skill, 0], "archery": [skill, 0] }
+		one.keeps_item = true
+		town.begin("village", saved)
+		return town.look().people[0]
+	var plain: float = hits.call(2, 0).damage
+	check("a wooden sword does 7 x 200/50 x 0.7: %.1f" % plain, is_equal_approx(plain, 19.6))
+	check("a master's sword more than twice as much", hits.call(6, 0).damage > plain * 2)
+	check("skill 10 makes it 1.3 / 0.7", is_equal_approx(hits.call(2, 10).damage, plain * 1.3 / 0.7))
+	var near: float = hits.call(2, 0, "bow").reach
+	check("a simple bow shoots 15 far", is_equal_approx(near, 15))
+	check("a master's bow 25", is_equal_approx(hits.call(6, 0, "bow").reach, 25))
+	check("archery 10 shoots 30%% farther: %.1f" % hits.call(2, 10, "bow").reach, is_equal_approx(hits.call(2, 10, "bow").reach, near * 1.3))
+
+	saved.stock.leather = 4
+	saved.people[1].task = "farm"
+	saved.people[1].stats = [400, 200, 100, 100]
+	town.begin("village", saved)
+	check("armour needs leather", town.order("armour", 2) == "Needs 1 more leather")
+	saved.stock.leather = 5
+	town.begin("village", saved)
+	check("then it can be made", town.order("armour", 2) == "" and town.save().stock.leather == 0)
+	saved.items.armour = [0, 1, 0, 0, 1, 0]
+	town.begin("village", saved)
+	check("an archer takes the light one", town.look().people[0].armour == ["armour", 2] and is_equal_approx(town.look().people[0].stops, 0.1))
+	check("a farmer takes none", town.look().people[1].armour == [])
+	var quick: float = town.look().people[0].speed
+	hits.call(2, 0)
+	var seen: Dictionary = town.look().people[0]
+	check("a swordsman the best, which stops 25%% and slows 12%%: %.2f" % (seen.speed / quick), seen.armour == ["armour", 5] and is_equal_approx(seen.stops, 0.25) and absf(seen.speed / quick - 0.88) < 0.01)
+	saved = town.save()
+	check("it is saved", saved.people[0].armour == ["armour", 5])
+	town.kill(0)
+	check("and stays when its owner dies", town.save().items.armour == [0, 1, 0, 0, 1, 0])
+
+	begin()
+	saved = town.save()
+	saved.people[0].name = "Swordsman"
+	saved.people[0].stats = [900, 400, 100, 300]
+	saved.people[0].held = ["sword", 5]
+	town.begin("village", saved)
+	town.bring_enemy("wolf", saved.people[0].position + Vector3(4, 0, 0), 0)
+	town.pass_days(0.5)
+	check("a wolf leaves 3 leather: %s" % [town.save().stock.get("leather", 0)], town.save().stock.leather == 3)
+
+
 func check_small_things() -> void:
 	print("Fences, pavement, decorations and planting")
 	begin()

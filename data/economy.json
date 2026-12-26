@@ -1,5 +1,5 @@
 {
-	"about": "Time, food, morale, religion and work. A day lasts day_seconds real seconds, and what is called days is counted in those.",
+	"about": "Time, food, morale, religion and work. A day lasts day_seconds real seconds, and what is called days is counted in those. leather_per_food: what comes with the meat of any animal.",
 	"day_seconds": 30,
 	"save_every_seconds": 60,
 	"walking": { "speed": 4.5, "per_speed_point": 0.04, "wander": 7, "rest": [8, 24], "paved_share": 0.1, "paved_faster": 0.15 },
@@ -57,5 +57,6 @@
 		"farm": { "resource": "food", "seconds": 2, "trouble": "The farmers need another field" },
 		"fruit": { "resource": "food", "from": ["berry_bush"], "seconds": 3.2, "by_hand": 0.7, "trouble": "There is no fruit left to pick" }
 	},
+	"leather_per_food": 0.1,
 	"iron_share": 0.4
 }

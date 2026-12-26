@@ -386,7 +386,8 @@ void Town::die(Person *person, const String &how) {
 	drop_book(person);
 	add_item(person->held); // the others can use them
 	add_item(person->worn);
-	person->held = person->worn = Item();
+	add_item(person->armour);
+	person->held = person->worn = person->armour = Item();
 	person->load_amount = 0;
 	clear_effects(person);
 	show_items(person);

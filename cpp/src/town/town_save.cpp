@@ -84,7 +84,9 @@ Dictionary Town::save() const {
 		entry["book"] = person->book;
 		entry["reads"] = person->reads;
 		entry["worn"] = person->worn.save();
+		entry["armour"] = person->armour.save();
 		entry["keeps_item"] = person->keeps_item;
+		entry["keeps_armour"] = person->keeps_armour;
 		entry["load"] = person->load;
 		entry["load_amount"] = person->load_amount;
 		entry["chosen"] = Array::make(get_source_name(person->chosen_source), find_number(places, person->chosen_place));
@@ -387,7 +389,9 @@ void Town::restore(const Dictionary &saved) {
 		person->book = entry.get("book", "");
 		person->reads = entry.get("reads", "");
 		person->worn = Item::load(entry.get("worn", Array()));
+		person->armour = Item::load(entry.get("armour", Array()));
 		person->keeps_item = entry.get("keeps_item", false);
+		person->keeps_armour = entry.get("keeps_armour", false);
 		hold(person, entry["load"], entry["load_amount"]);
 		const Array chosen = entry.get("chosen", Array::make("", -1)), earlier = entry.get("earlier", Array::make("", "", -1));
 		person->chosen_source = find_source(chosen[0]);

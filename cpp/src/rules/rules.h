@@ -4,6 +4,9 @@
 
 namespace godot {
 
+/// What the stores keep, in the order in which it is shown.
+constexpr const char *RESOURCES[] = { "food", "wood", "stone", "iron", "leather" };
+
 /// Every number and text of the game, read from the files in data/. Each file holds some
 /// of the parts, such as "tasks" or "buildings", and a part is asked for by its name.
 class Rules {

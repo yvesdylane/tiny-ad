@@ -14,3 +14,7 @@ for who in men women; do
   python3 tools/borrow_movements.py PATH/TO/public/art $who assets/citizens/citizens_$who.glb
 done
 ```
+
+## armour.png
+
+The leather, rings and plates of the armour, one row for each level. The pictures come from 0 A.D. by Wildfire Games, under the licence CC BY-SA 3.0; tools/build_armour.py names the files used and puts them together. The armour itself is shaped in cpp/src/models/citizen.cpp from our own bodies.

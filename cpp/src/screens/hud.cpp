@@ -1,3 +1,4 @@
+#include "rules/rules.h"
 #include "screens/hud.h"
 
 #include <godot_cpp/classes/display_server.hpp>
@@ -137,7 +138,7 @@ void draw_hint(Control *canvas, const Vector2 &mouse, const Dictionary &stock) {
 	float width = width_of(hint.title, BIG) + (key.is_empty() ? 0 : width_of(key, NORMAL) + 8);
 	bool costs = false;
 	float cost_width = 0;
-	for (const char *name : { "food", "wood", "stone", "iron" }) {
+	for (const char *name : RESOURCES) {
 		if ((int)hint.cost.get(name, 0) > 0) {
 			costs = true;
 			cost_width += 28 + width_of(itos(hint.cost[name]), NORMAL);
@@ -178,7 +179,7 @@ void draw_hint(Control *canvas, const Vector2 &mouse, const Dictionary &stock) {
 	}
 	if (costs) {
 		float x = pen.x;
-		for (const char *name : { "food", "wood", "stone", "iron" }) {
+		for (const char *name : RESOURCES) {
 			const int price = hint.cost.get(name, 0);
 			if (price > 0) {
 				canvas->draw_texture_rect(icon(name), Rect2(x, pen.y - 15, 20, 20), false);

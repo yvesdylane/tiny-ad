@@ -33,7 +33,7 @@
 		"town": {
 			"name": "Full town", "about": "A walled town with every building. Workers have their tools, and soldiers a weapon or a shield.", "item_level": 3,
 			"scene": "res://scenes/starts/village_3.tscn", "creatures": { "hare": 3, "deer": 2, "sheep": 2, "boar": 2, "horse": 1, "aurochs": 1, "bear": 2, "wolf": 2, "rat": 2, "spider": 2, "griffin": 1, "goblin": 1, "minotaur": 1, "forest_guardian": 1, "stone_giant": 1, "hydra": 1, "dragon": 1 }, "towns": { "orc": 2, "centaur": 2, "goblin": 2, "lizardfolk": 1 }, "picture": "res://assets/ui/view_town.jpg", "map_size": 430, "view": [0, 0, 185],
-			"food": 2400, "wood": 1850, "stone": 1200, "iron": 640, "room": 110, "day": 140,
+			"food": 2400, "wood": 1850, "stone": 1200, "iron": 640, "leather": 150, "room": 110, "day": 140,
 			"morale_parts": { "food": 12, "battles": 10, "losses": -4 }, "religion": 50,
 			"fields": { "farming": [3, 60], "woodcutting": [3, 40], "mining": [2, 15], "smithing": [2, 50], "building": [3, 30], "hunting": [3, 20], "faith": [2, 5], "military": [2, 10] },
 			"people_list": []

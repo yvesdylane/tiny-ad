@@ -221,6 +221,7 @@ void Town::tend(Person *person) {
 	if (pen->meat >= 1 && room) {
 		const int amount = MIN(get_load(person), (int)pen->meat);
 		pen->meat -= amount;
+		person->skin = amount * (double)Rules::data()["leather_per_food"];
 		hold(person, "food", Math::round(amount * (1 + person->get_bonus("yield"))));
 	}
 }

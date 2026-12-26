@@ -725,7 +725,7 @@ void Session::demolish() {
 	}
 	const String what = places.size() > 1 ? itos(places.size()) + (std::all_of(places.begin(), places.end(), Town::is_machine) ? " machines" : " buildings") : "the " + String(Rules::get_building(places[0]->node->get_kind())["name"]).to_lower();
 	PackedStringArray back;
-	for (const char *name : { "wood", "stone", "iron" }) {
+	for (const char *name : RESOURCES) {
 		int sum = 0;
 		for (const Place *place : places) {
 			sum += (int)game->town->get_refund(place).get(name, 0);

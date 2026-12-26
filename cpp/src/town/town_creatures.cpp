@@ -601,6 +601,9 @@ void Town::react(Creature *creature, Fighter *by) {
 		creature->node->set_animation("death");
 		clear_effects(creature);
 		take_back(creature);
+		if (by && by->as_person()) {
+			add_leather(kind.leather);
+		}
 		if (kind.is_boss()) {
 			beat(creature);
 		}
