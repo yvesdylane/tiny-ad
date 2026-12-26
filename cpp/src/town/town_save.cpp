@@ -123,6 +123,7 @@ Dictionary Town::save() const {
 		entry["spending"] = place->spending;
 		entry["moving"] = place->moving;
 		entry["harm"] = place->harm;
+		entry["order"] = (int)place->order;
 		if (place->node->get_kind() == "animal_pen") {
 			entry["herd"] = save_herd(place);
 			entry["meat"] = place->meat;
@@ -163,6 +164,7 @@ Dictionary Town::save() const {
 	saved["ruins"] = list;
 	saved["books"] = books.duplicate();
 	saved["known"] = known.duplicate();
+	saved["secrets"] = placed_secrets.duplicate();
 	saved["animals"] = save_creatures();
 	return saved;
 }
@@ -263,6 +265,7 @@ void Town::restore(const Dictionary &saved) {
 	}
 	books = Array(saved.get("books", Array())).duplicate();
 	known = Dictionary(saved.get("known", Dictionary())).duplicate();
+	placed_secrets = Array(saved.get("secrets", saved.has("ruins") ? Array::make("herbs", "books") : Array())).duplicate();
 	list = saved.get("places", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Dictionary entry = list[i];
@@ -284,6 +287,8 @@ void Town::restore(const Dictionary &saved) {
 		place->paid = entry.get("paid", Dictionary());
 		place->moving = entry.get("moving", false);
 		place->harm = entry.get("harm", 0);
+		place->order = GateOrder((int)entry.get("order", 0));
+		place->shut = place->order == GateOrder::CLOSED;
 		place->spending = entry.has("spending") ? (Dictionary)entry["spending"] : !place->built ? get_build_cost(building->get_kind(), building->get_length(), place->on_wall) : place->work_left > 0 ? get_upgrade_cost(place) : Dictionary();
 		restore_herd(place, entry.get("herd", Array()));
 		place->meat = entry.get("meat", 0);

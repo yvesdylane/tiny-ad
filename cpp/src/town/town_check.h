@@ -34,6 +34,11 @@ public:
 	void fetch(const PackedInt32Array &group, const Vector3 &position);
 	/// Returns what is missing.
 	String read(const String &book);
+	/// 0 by itself, 1 open, 2 closed.
+	void set_gate_order(int place, int order);
+	/// Puts an enemy somewhere, who goes for someone.
+	void bring_enemy(const String &kind, const Vector3 &position, int victim);
+	void clear_enemies();
 	/// Kills someone.
 	void kill(int number);
 	String upgrade(int place, bool finish);

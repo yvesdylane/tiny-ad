@@ -1304,6 +1304,117 @@ def watchtower_3(m):
     flag(m, 0, y + 4.7, 0, 1.5, 0.95)
 
 
+# --- Bolt tower: a low, thick tower that carries a great bow. Plot 5 x 5 m ----------------------------
+
+def great_bow(m, size=1.0):
+    """A bolt shooter that looks to the front. The bolt lies on its rail."""
+    k = size
+    m.tube((0, 0, 0), (0, 0.85 * k, 0), 0.2 * k, 0.16 * k, 8, "timber", around=True)
+    for turn in (45, 135, 225, 315):
+        with m.at(turn=turn):
+            m.beam((0, 0.06 * k, 0.75 * k), (0, 0.6 * k, 0.1 * k), 0.12 * k)
+    m.beam((0, 0.95 * k, -1.3 * k), (0, 1.1 * k, 1.35 * k), 0.24 * k, 0.2 * k, "timber")
+    for s in (-1, 1):
+        m.box(s * 0.36 * k, 0.75 * k, 0.75 * k, 0.24 * k, 0.75 * k, 0.24 * k, "iron", skip="")
+        m.beam((s * 0.4 * k, 1.13 * k, 0.8 * k), (s * 1.45 * k, 1.13 * k, 0.35 * k), 0.13 * k, 0.16 * k, "timber")
+        m.tube((s * 1.42 * k, 1.13 * k, 0.36 * k), (0, 1.13 * k, -0.75 * k), 0.025 * k, sides=4)
+        m.tube((s * 0.12 * k, 0.95 * k, -1.2 * k), (s * 0.45 * k, 0.95 * k, -1.2 * k), 0.05 * k, sides=5)
+    m.tube((0, 1.17 * k, -0.75 * k), (0, 1.27 * k, 1.7 * k), 0.05 * k, sides=5)
+    m.tube((0, 1.27 * k, 1.7 * k), (0, 1.29 * k, 2.05 * k), 0.12 * k, 0.01, 5, "iron")
+
+
+@building
+def bolt_tower_1(m):
+    s, y = 3.7, 4.6
+    m.box(0, 0, 0, s + 0.5, 1.0, s + 0.5, "ashlar", taper=0.12, tint=PALE)
+    m.box(0, 1.0, 0, s, y - 1.0, s, "rubble")
+    quoins(m, s, s, y - 1.0, y=1.0)
+    for turn, width in around(m, s, s):
+        corbels(m, s, y, 6)
+        if turn:
+            slit(m, 0, 2.2, 0.95)
+        else:
+            m.box(0, 0, 0.12, 1.5, 2.4, 0.34, "ashlar", tint=PALE)
+            with m.at(0, 0, 0.29):
+                arch(m, 0, 0, 1.0, 2.0, "planks", 0.18, 0.12, bars=True, sides=6)
+            shield(m, 0, 3.4, 0.08, 0.5)
+    m.box(0, y, 0, s + 0.6, 0.2, s + 0.6, "ashlar", skip="", top="planks", tint=PALE)
+    for turn, width in around(m, s + 0.6, s + 0.6):
+        m.box(0, y + 0.2, -0.12, s + 0.6, 0.4, 0.24, "ashlar", skip="d")
+        for side in (-1, 1):
+            m.box(side * 1.85, y + 0.6, -0.12, 0.5, 0.4, 0.24, "ashlar", skip="d")
+    with m.at(0, y + 0.2, 0):
+        great_bow(m, 1.25)
+    flag(m, -1.85, y + 0.6, -1.85, 2.4, 0.9)
+
+
+# --- Fortress: a keep behind strong walls with four towers. Plot 15 x 14 m -----------------------------
+
+@building
+def fortress_1(m):
+    w, d, h = 11.6, 10.4, 4.6
+    m.box(0, 0, 0, w + 1.8, 0.2, d + 1.8, "ashlar", top="cobble", tint=PALE)
+    with m.at(0, 0.2, 0):
+        for turn, width in around(m, w, d):  # the walls, with a walk behind the battlements
+            with m.at(0, 0, -0.6):
+                m.box(0, 0, 0, width, 0.7, 1.4, "ashlar", tint=PALE)
+                if turn:
+                    m.box(0, 0.7, 0, width, h - 0.7, 1.2, "rubble", top="cobble")
+                    for x in (-2.6, 0, 2.6):
+                        with m.at(x, 0, 0.6):
+                            slit(m, 0, 2.0, 0.95)
+                else:
+                    for s in (-1, 1):
+                        m.box(s * (width / 4 + 0.65), 0.7, 0, width / 2 - 1.3, h - 0.7, 1.2, "rubble", top="cobble")
+                for x in range(int(width / 1.0)):
+                    m.box(-width / 2 + 0.5 + x, h, 0.48, 0.58, 0.62, 0.24, "ashlar", skip="d")
+        with m.at(0, 0, d / 2 - 0.6):  # the gatehouse
+            m.box(0, 0, 0, 4.2, 5.8, 2.2, "rubble")
+            quoins(m, 4.2, 2.2, 5.0, 0.3, y=0.7)
+            m.box(0, 5.8, 0, 4.7, 0.2, 2.7, "ashlar", skip="", top="cobble", tint=PALE)
+            battlements(m, 4.7, 2.7, 6.0)
+            with m.at(0, 0, 1.1):
+                arch(m, 0, 0, 2.0, 3.0, "planks", 0.28, 0.2, bars=True)
+                shield(m, 0, 4.4, 0.08, 0.6)
+                for s in (-1, 1):
+                    banner(m, s * 1.55, 5.2, 0.75, 2.4, 0.1)
+        for sx in (-1, 1):  # round towers on the corners
+            for sz in (-1, 1):
+                with m.at(sx * w / 2, 0, sz * d / 2):
+                    r, t = 1.6, 6.6
+                    m.tube((0, 0, 0), (0, 1.0, 0), r + 0.3, r + 0.06, 12, "ashlar", around=True, tint=PALE)
+                    m.tube((0, 1.0, 0), (0, t, 0), r, r - 0.06, 12, "rubble", around=True)
+                    m.tube((0, t - 0.4, 0), (0, t, 0), r - 0.05, r + 0.35, 12, "ashlar", around=True, tint=PALE)
+                    m.tube((0, t, 0), (0, t + 0.45, 0), r + 0.35, r + 0.35, 12, "ashlar", around=True, caps="b")
+                    for k in range(10):
+                        with m.at(turn=k * 36), m.at(0, t + 0.45, r + 0.2):
+                            m.box(0, 0, 0, 0.58, 0.6, 0.28, "ashlar")
+                    for turn in (0, 90, 180, 270):
+                        with m.at(turn=turn), m.at(0, 0, r - 0.05):
+                            slit(m, 0, 3.6, 0.95)
+                    if sz < 0:
+                        cone_roof(m, r - 0.1, t + 0.45, 2.6, "tiles", 12, 0.3)
+                    flag(m, 0, t + (3.0 if sz < 0 else 0.45), 0, 1.6, 0.95)
+        with m.at(0, 0, -1.7):  # the keep
+            k, y = 5.2, 9.4
+            m.box(0, 0, 0, k, y, k, "rubble")
+            quoins(m, k, k, y - 0.7, y=0.7)
+            for q in (4.9, 7.4):
+                m.box(0, q, 0, k + 0.16, 0.18, k + 0.16, "ashlar", skip="", tint=PALE)
+            for turn, width in around(m, k, k):
+                corbels(m, k, y, 8)
+                for x in (-1.4, 0, 1.4):
+                    arch(m, x, 5.7, 0.55, 1.1, "dark", 0.12, 0.12, sides=6)
+                    slit(m, x, 7.9, 0.8)
+                if turn in (0, 180):
+                    banner(m, 0, 9.1, 0.0 + 1.0, 1.5, 0.14)
+            m.box(0, y, 0, k + 0.6, 0.2, k + 0.6, "ashlar", skip="", top="cobble", tint=PALE)
+            battlements(m, k + 0.6, k + 0.6, y + 0.2)
+            hip_roof(m, k - 1.3, k - 1.3, y + 0.9, 2.2, "tiles", over=0.3)
+            m.box(0, y + 0.2, 0, k - 1.3, 0.7, k - 1.3, "plaster", tint=CREAM)
+            flag(m, 0, y + 2.9, 0, 2.6, 1.3)
+
+
 # --- Walls: pieces 6 m or 3 m long that join end to end. The game stretches them a little to fit a line, --
 # --- and puts a post on corners and open ends -------------------------------------------------------------
 
@@ -1486,15 +1597,15 @@ def wall_tower_3(m):
     flag(m, 0, y + 0.2, 0, 3.0, 1.1)
 
 
-@building
-def gate_1(m):
+def wooden_gate(m, angle):
+    """Its two leaves are turned by an angle."""
     palisade(m, -3, -1.5, 2.7, 0.15)
     palisade(m, 1.5, 3, 2.7, 0.15)
     for s in (-1, 1):
         for y in (0.8, 1.9):
             m.tube((s * 3, y, -0.2), (s * 1.5, y, -0.2), 0.08, sides=5)
         m.tube((s * 1.45, 0, 0), (s * 1.45, 3.9, 0), 0.2, 0.17, 7, caps="b")
-        with m.at(s * 1.25, 0.1, 0, turn=0):
+        with m.at(s * 1.25, 0.1, 0, turn=s * angle):
             m.box(-s * 0.6, 0, 0, 1.18, 2.4, 0.1, "planks", skip="", along=UP)
             m.beam((-s * 0.06, 0.2, 0.08), (-s * 1.14, 2.2, 0.08), 0.06, 0.14, ends=False)
             for y in (0.3, 2.05):
@@ -1505,13 +1616,12 @@ def gate_1(m):
     flag(m, 1.45, 3.9, 0, 1.3, 0.75)
 
 
-@building
-def gate_2(m):
+def stone_gate(m, angle):
     for s in (-1, 1):
         m.box(s * 2.15, 0, 0, 1.7, 3.5, 1.9, "rubble", taper=0.08)
         with m.at(s * 2.15, 0, 0.93):
             banner(m, 0, 3.1, 0.6, 1.6, 0.06)
-        with m.at(s * 1.3, 0.06, 0.1):
+        with m.at(s * 1.3, 0.06, 0.1, turn=s * angle):
             m.box(-s * 0.62, 0, 0, 1.24, 2.75, 0.14, "planks", skip="", along=UP, tint=PALE)
             for y in (0.45, 1.35, 2.25):
                 m.box(-s * 0.62, y, 0.08, 1.2, 0.1, 0.05, "iron", skip="b")
@@ -1526,8 +1636,7 @@ def gate_2(m):
     gable_roof(m, 5.6, 2.1, 5.45, 1.35, "shingles", over=0.4, side=0.25)
 
 
-@building
-def gate_3(m):
+def strong_gate(m, angle):
     for s in (-1, 1):
         with m.at(s * 2.2, 0, 0):
             w, d, y = 1.9, 3.0, 6.2
@@ -1552,11 +1661,48 @@ def gate_3(m):
     with m.at(0, 4.77, 0.85):
         for x in (-0.95, 0, 0.95):
             m.box(x, 0, 0, 0.55, 0.62, 0.3, "ashlar")
-    m.poly([(a, b, 0.25) for a, b in reversed(arch_points(2.1, 3.25, 8))], "planks", UP)
-    m.poly([(a, b, 0.05) for a, b in arch_points(2.1, 3.25, 8)], "planks", UP)
-    for y in (0.5, 1.4, 2.2):
-        m.box(0, y, 0.28, 2.0, 0.12, 0.06, "iron", skip="b")
-    m.box(0, 0, 0.26, 0.05, 3.1, 0.03, "dark", skip="b")
+    if angle == 0:
+        m.poly([(a, b, 0.25) for a, b in reversed(arch_points(2.1, 3.25, 8))], "planks", UP)
+        m.poly([(a, b, 0.05) for a, b in arch_points(2.1, 3.25, 8)], "planks", UP)
+        for y in (0.5, 1.4, 2.2):
+            m.box(0, y, 0.28, 2.0, 0.12, 0.06, "iron", skip="b")
+        m.box(0, 0, 0.26, 0.05, 3.1, 0.03, "dark", skip="b")
+        return
+    for s in (-1, 1):
+        with m.at(s * 1.02, 0, 0.1, turn=s * angle):
+            m.box(-s * 0.5, 0, 0, 1.0, 2.6, 0.14, "planks", skip="", along=UP)
+            for y in (0.5, 1.4, 2.2):
+                m.box(-s * 0.5, y, 0.08, 0.96, 0.12, 0.05, "iron", skip="b")
+
+
+@building
+def gate_1(m):
+    wooden_gate(m, 0)
+
+
+@building
+def gate_2(m):
+    stone_gate(m, 0)
+
+
+@building
+def gate_3(m):
+    strong_gate(m, 0)
+
+
+@building
+def gate_open_1(m):
+    wooden_gate(m, 82)
+
+
+@building
+def gate_open_2(m):
+    stone_gate(m, 82)
+
+
+@building
+def gate_open_3(m):
+    strong_gate(m, 82)
 
 
 # --- Animal pen: a yard with a shed and a trough. Plot 10 x 9 m -----------

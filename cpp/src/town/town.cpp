@@ -166,9 +166,7 @@ void Town::begin(const String &name, const Dictionary &saved) {
 	show_posts();
 	update_territory();
 	add_groups();
-	if (!saved.has("ruins")) { // also in older stories
-		add_ruins();
-	}
+	add_ruins(saved.has("ruins") ? 0 : -1); // also in older stories
 	update_morale();
 	show_ground();
 	show_map();
@@ -256,6 +254,7 @@ void close_pen(TownPaths &paths, const Transform3D &place) {
 void Town::find_paths() {
 	paths_changed = false;
 	paths.begin(get_map_size());
+	walls.begin(get_map_size());
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
 		const WorldModel *model = Object::cast_to<WorldModel>(nodes[i]);
@@ -263,6 +262,13 @@ void Town::find_paths() {
 			continue;
 		}
 		const String kind = model->get_kind();
+		const Building *building = Object::cast_to<Building>(model);
+		if (building && (building->is_wall() || !building->is_line())) {
+			walls.close(model->get_transform(), model->get_bounds());
+		}
+		if (building && kind == "gate" && std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->node == building && place->shut; })) {
+			paths.close(model->get_transform(), model->get_bounds());
+		}
 		if (kind == "field" || Building::is_gate(kind) || kind == "pavement" || kind == "fruit_bush" || kind == "grass" || kind == "berry_bush" || kind == "tree_stump") {
 			continue;
 		}
@@ -280,6 +286,7 @@ void Town::find_paths() {
 			paths.close_spot(model->get_position());
 		}
 	}
+	walls.find_outside();
 	for (const std::unique_ptr<Place> &place : places) {
 		if (place->node->get_kind() == "animal_pen") {
 			find_pasture(place.get());
@@ -643,7 +650,7 @@ String Town::describe(const Person *person) const {
 		return "Runs home";
 	}
 	if (person->stage == Person::WAITING) {
-		return "Has to wait";
+		return under_attack && person->trouble.begins_with("Waits inside") ? person->trouble : String("Has to wait");
 	}
 	if (person->task == "patrol" && person->guarded) {
 		return "Guards " + Person::with_article(person->guarded->title);
@@ -1129,6 +1136,7 @@ Vector2 Town::get_plot(const Building *building) {
 bool Town::is_free(const String &kind, const Vector3 &position, float turn, float length, const Place *except) const {
 	const String line = Building::get_line(kind);
 	const bool wall = line == "wall", drawn = !line.is_empty(), paves = kind == "pavement";
+	const float apart = Rules::get_building(kind).get("apart", 0); // from other towers
 	Vector2 mine[4], within[4], theirs[4], plot = ::get_plot(kind);
 	Vector3 ends[2], other_ends[2];
 	if (drawn) {
@@ -1143,6 +1151,9 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 		}
 		const Building *other = place->node;
 		const Vector3 center = other->get_position();
+		if (apart > 0 && Rules::get_building(other->get_kind()).has("apart") && center.distance_to(position) < apart) {
+			return false;
+		}
 		if (Building::is_gate(kind) && other->get_kind() == line && !other->is_short() && center.distance_to(position) < 0.5) {
 			continue; // the gate takes its place
 		}

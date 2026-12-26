@@ -832,6 +832,9 @@ void Session::draw_selection(Control *canvas) const {
 	for (const Place *place : selected.places) {
 		if (!place->gone && !camera->is_position_behind(place->node->get_position())) {
 			draw_ring(canvas, get_plot(camera, place), PLAYER);
+			if (const float reach = place->built && selected.places.size() == 1 ? game->town->get_tower_reach(place) : 0.0; reach > 0) { // how far those inside shoot
+				canvas->draw_polyline(get_circle(camera, place->node->get_position(), reach, 72), Color(1, 0.85, 0.4, 0.8), 2, true);
+			}
 			draw_rally(canvas, place);
 		}
 	}

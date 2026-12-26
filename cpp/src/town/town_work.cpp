@@ -60,6 +60,7 @@ bool Town::advance(double delta) {
 	advance_creatures(delta);
 	advance_herds(delta);
 	advance_recruits(delta);
+	advance_defence(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
 		open_gates();
@@ -196,6 +197,12 @@ bool Town::find_way(Person *person, const Vector3 &goal) {
 }
 
 void Town::walk(Person *person, const Vector3 &goal) {
+	if (is_too_dangerous(person, goal)) {
+		rest(person, 3);
+		person->stage = Person::WAITING;
+		person->trouble = "Waits inside until the attack is over";
+		return;
+	}
 	if (find_way(person, goal)) {
 		begin_walk(person);
 	} else {
@@ -374,6 +381,10 @@ void Town::decide_work(Person *person, const Place *was_in) {
 			wait(person, "The builders have nothing to build");
 		} else if (task == "farm") {
 			wait(person, person->chosen_place && person->chosen_place->node->get_kind() == "field" ? vformat("A field has room for %d farmers. The others need another one", get_most_workers(person->chosen_place)) : String(collecting["trouble"]));
+		} else if (task == "man" && person->chosen_place && person->chosen_place->built && !person->chosen_place->gone) {
+			wait(person, "There is no more room in that tower");
+		} else if (task == "man") {
+			set_task({ person }, "idle");
 		} else if (task == "study") {
 			wait(person, has_building("school") ? "The school is full" : "There is no school");
 		} else if (task == "forge") {
@@ -558,13 +569,14 @@ Place *Town::find_store(const Vector3 &from, const String &resource) const {
 }
 
 Place *Town::find_workplace(const Person *person, const String &task) const {
+	const bool mans = task == "man"; // a tower, and only the one that the player chose
 	const String kind = Rules::get_task(task).get("workplace", "");
 	const Place *chosen = person->chosen_place; // the player's choice comes first, then what is near it
 	const Vector3 here = (chosen ? (const Node3D *)chosen->node : person->node)->get_position();
 	Place *best = nullptr;
 	float least = 1e9;
 	for (const std::unique_ptr<Place> &place : places) {
-		if (task == "build" ? !place->needs_work() || (!place->needs_builders() && place.get() != chosen && place->hit < (double)Rules::get("damage")["wait"]) : !place->built || place->node->get_kind() != kind) {
+		if (task == "build" ? !place->needs_work() || (!place->needs_builders() && place.get() != chosen && place->hit < (double)Rules::get("damage")["wait"]) : mans ? place.get() != chosen || !place->built : !place->built || place->node->get_kind() != kind) {
 			continue;
 		}
 		const int others = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() != person && other->place == place.get(); });

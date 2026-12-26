@@ -136,6 +136,27 @@ String TownCheck::read(const String &book) {
 	return missing;
 }
 
+void TownCheck::set_gate_order(int place, int order) {
+	town->set_gate_order(town->places[place].get(), GateOrder(order));
+}
+
+void TownCheck::bring_enemy(const String &kind, const Vector3 &position, int victim) {
+	town->groups.push_back(std::make_unique<CreatureGroup>());
+	CreatureGroup *group = town->groups.back().get();
+	group->kind = kind;
+	group->home = town->people[victim]->get_position(); // so that it never goes too far
+	Creature *creature = town->add_creature(group, 1, false);
+	creature->node->set_position(position);
+	town->enrage(creature, town->people[victim].get());
+}
+
+void TownCheck::clear_enemies() {
+	for (const std::unique_ptr<Creature> &creature : town->creatures) {
+		creature->health = 0;
+		creature->source->amount = 0;
+	}
+}
+
 void TownCheck::kill(int number) {
 	town->die(town->people[number].get(), "someone died");
 }
@@ -226,6 +247,26 @@ Dictionary TownCheck::look() const {
 		}
 	}
 	seen["lying_books"] = lying; // which, where, and whether the place is yours
+	Array gates, towers;
+	for (const std::unique_ptr<Place> &place : town->places) {
+		if (place->node->get_kind() == "gate") {
+			gates.push_back(place->shut);
+		} else if (Rules::get_building(place->node->get_kind()).has("shoots")) {
+			towers.push_back(Array::make(place->node->get_kind(), (int)town->get_inside(place.get()).size(), town->count_archers(place.get()), town->get_tower_reach(place.get()), town->get_health(place.get())));
+		}
+	}
+	seen["gates"] = gates; // whether they are shut
+	seen["towers"] = towers; // kind, people, archers, reach, health
+	seen["under_attack"] = town->under_attack;
+	seen["ring"] = town->has_ring();
+	seen["arrows"] = (int)town->arrows.size();
+	Array enemies;
+	for (const std::unique_ptr<Creature> &creature : town->creatures) {
+		if (creature->is_alive()) {
+			enemies.push_back(Array::make(creature->kind->id, creature->get_position(), creature->health, creature->stage));
+		}
+	}
+	seen["creatures"] = enemies;
 	Array news;
 	for (const Notice &notice : town->notices) {
 		news.push_back(notice.text);
@@ -250,6 +291,9 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("add_book", "book", "position"), &TownCheck::add_book);
 	ClassDB::bind_method(D_METHOD("fetch", "group", "position"), &TownCheck::fetch);
 	ClassDB::bind_method(D_METHOD("read", "book"), &TownCheck::read);
+	ClassDB::bind_method(D_METHOD("set_gate_order", "place", "order"), &TownCheck::set_gate_order);
+	ClassDB::bind_method(D_METHOD("bring_enemy", "kind", "position", "victim"), &TownCheck::bring_enemy);
+	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
 	ClassDB::bind_method(D_METHOD("kill", "number"), &TownCheck::kill);
 	ClassDB::bind_method(D_METHOD("upgrade", "place", "finish"), &TownCheck::upgrade);
 	ClassDB::bind_method(D_METHOD("move", "place", "position", "finish"), &TownCheck::move);

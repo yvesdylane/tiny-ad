@@ -305,9 +305,9 @@ func check_books() -> void:
 	print("Books")
 	town.begin("village", {})
 	var lying: Array = town.look().lying_books
-	check("old ruins with a book each: %s" % [lying], lying.size() == 4 and town.save().ruins.size() == 4)
+	check("old ruins with a book each: %s" % [lying], lying.size() == 5 and town.save().ruins.size() == 5)
 	check("all outside the border", lying.all(func(book: Array) -> bool: return not book[2]))
-	check("two of them secret", lying.filter(func(book: Array) -> bool: return book[0] in ["herbs", "books"]).size() == 2)
+	check("three of them secret", lying.filter(func(book: Array) -> bool: return book[0] in ["herbs", "books", "bolts"]).size() == 3)
 	town.set_task([0, 1, 2], "idle")
 	town.set_task([0], "wood")
 	town.fetch([0], lying[0][1])
@@ -316,9 +316,9 @@ func check_books() -> void:
 	var saved: Dictionary = town.save()
 	remove_animals(saved)
 	town.begin("village", saved)
-	check("a saved book is still there", town.look().lying_books.size() == 4 and town.save().ruins.size() == 4)
+	check("a saved book is still there", town.look().lying_books.size() == 5 and town.save().ruins.size() == 5)
 	town.pass_days(6)
-	check("they bring it home", town.save().books == [lying[0][0]] and town.look().lying_books.size() == 3)
+	check("they bring it home", town.save().books == [lying[0][0]] and town.look().lying_books.size() == 4)
 	check("and go back to their work", town.save().people[0].task == "wood")
 
 	town.add_book("farming 1", Vector3(12, 0, -30))
@@ -411,3 +411,138 @@ func field(name: String) -> Array:
 func check(what: String, right: bool) -> void:
 	print("  %s: %s" % ["right" if right else "WRONG", what])
 	failed = failed or not right
+
+
+func check_defence() -> void:
+	print("Gates and towers")
+	begin()
+	check("without walls there is nothing to hide behind", not town.look().ring)
+	var bare: Dictionary = town.save()
+	for name: String in bare.nature:
+		bare.nature[name] = [0, 0, 0]
+	bare.items = { "bow": [0, 9, 0, 0, 0, 0] }
+	bare.places = bare.places.filter(func(place: Dictionary) -> bool: return place.position.length() < 48)
+	var number := 0
+	for person: Dictionary in bare.people:
+		person.merge({ "position": Vector3(number * 3 - 6, 0, 30), "home": Vector3(number * 3 - 6, 0, 30), "task": "idle", "name": "Citizen", "chosen": ["", -1] }, true)
+		person.stats[1] = 40
+		number += 1
+	var size := 50.0
+	var trouble := "In the way"
+	while trouble != "" and size < 90: # rocks can be in the way
+		size += 2
+		trouble = ""
+		town.begin("village", bare)
+		var corners := [Vector3(-size, 0, -size), Vector3(size, 0, -size), Vector3(size, 0, size), Vector3(-size, 0, size)]
+		for i in 4:
+			trouble += town.draw("wall", corners[i], corners[(i + 1) % 4], true)
+	check("walls all around %s" % trouble, trouble == "")
+	var there: Vector3 # the gate takes a piece near the middle of one side
+	for place: Dictionary in town.save().places:
+		if place.kind == "wall" and place.position.z < -size + 1 and absf(place.position.x) < absf(there.x if there else 99.0):
+			there = place.position
+	check("and a gate", town.build("gate", there, 1, true) == "")
+	town.pass_days(0.1)
+	check("the town is closed in, and the gate is open", town.look().ring and town.look().gates == [false])
+	var gate := find_place("gate")
+	bare = town.save()
+
+	town.set_gate_order(gate, 2)
+	town.pass_days(0.05)
+	check("the player can close it", town.look().gates == [true])
+	town.begin("village", town.save())
+	town.pass_days(0.05)
+	check("and it stays closed in a saved story", town.look().gates == [true])
+	town.set_gate_order(gate, 0)
+	check("and open it", town.look().gates == [false])
+
+	# a wolf outside, and someone who picks flowers there
+	bare.people[0].position = there + Vector3(0, 0, -20)
+	bare.people[0].home = bare.people[0].position
+	town.begin("village", bare)
+	town.pass_days(0.05)
+	town.bring_enemy("wolf", there + Vector3(-15, 0, -20), 0)
+	town.pass_days(0.04)
+	check("an attack: %s, %s" % [town.look().under_attack, town.look().people[0].does], town.look().under_attack or town.look().people[0].does == "Fights a wolf")
+
+	begin_at_gate(bare, there, Vector3(0, 0, -4), Vector3(28, 0, -8))
+	town.pass_days(0.03)
+	check("someone outside runs home: " + town.look().people[0].does, town.look().people[0].does == "Runs home")
+	check("and the gate waits for them", town.look().gates == [false] or town.save().people[0].position.z > there.z - 1)
+	town.clear_enemies()
+	town.pass_days(0.8)
+	check("they came inside", town.save().people[0].position.z > there.z)
+	begin_at_gate(bare, there, Vector3(0, 0, 25), Vector3(6, 0, -8))
+	town.pass_days(0.03)
+	check("a gate closes before enemies who come", town.look().gates == [true])
+	town.pass_days(0.1)
+	check("they can't come in: %s" % [town.look().creatures], town.look().creatures.all(func(creature: Array) -> bool: return creature[1].z < there.z))
+	town.clear_enemies()
+	town.pass_days(0.2)
+	check("it is still closed a moment later", town.look().gates == [true])
+	town.pass_days(0.35)
+	check("and opens after ten seconds", town.look().gates == [false] and not town.look().under_attack)
+	begin_at_gate(bare, there, Vector3(0, 0, 25), Vector3(6, 0, -8))
+	town.set_gate_order(gate, 1)
+	town.pass_days(0.03)
+	check("a gate that is held open stays open", town.look().gates == [false])
+
+	# towers
+	town.begin("village", bare)
+	check("a tower stands behind the gate", town.build("watchtower", there + Vector3(12, 0, 14), 1, true) == "")
+	check("a second one can't stand beside it", town.build("watchtower", there + Vector3(-2, 0, 14), 1, true) == "In the way")
+	var tower := find_place("watchtower")
+	town.send([0, 1, 2, 3], tower)
+	town.pass_days(1)
+	var seen: Array = town.look().towers[0]
+	check("three archers inside: %s" % [seen], seen[1] == 3 and seen[2] == 3)
+	check("who shoot a tenth farther than others", is_equal_approx(seen[3], 17 * 1.1) and seen[4] == 400)
+	town.begin("village", town.save())
+	town.pass_days(1)
+	check("they stay there in a saved story", town.look().towers[0][1] == 3)
+	for i in 4:
+		if not town.look().people[i].inside: # there was no room for them
+			town.bring_enemy("orc", there + Vector3(12, 0, 5), i)
+	var before: float = town.look().creatures.back()[2]
+	town.pass_days(0.2)
+	var left: Array = town.look().creatures.filter(func(creature: Array) -> bool: return creature[0] == "orc")
+	check("they shoot an orc: %.0f, %s" % [before, left], left.is_empty() or left[0][2] < before)
+	town.damage(tower, 370)
+	town.pass_days(0.05)
+	check("everyone leaves a tower that falls", town.look().towers[0][1] == 0)
+	check("a bolt tower is unknown", town.build("bolt_tower", Vector3(24, 0, -34), 1, true) == "Unknown")
+	bare.known = { "bolts": true }
+	for name: String in bare.fields:
+		bare.fields[name] = [4, 0]
+	bare.stock = RICH.duplicate()
+	town.begin("village", bare)
+	check("until its book is read", town.build("bolt_tower", Vector3(24, 0, -34), 1, true) == "")
+	town.send([0, 1], find_place("bolt_tower"))
+	town.pass_days(1)
+	town.bring_enemy("orc", Vector3(24, 0, -53), 2)
+	before = town.look().creatures.back()[2]
+	town.pass_days(0.1)
+	left = town.look().creatures.filter(func(creature: Array) -> bool: return creature[0] == "orc")
+	check("one bolt wounds an orc badly: %.0f, %s, %s" % [before, left, town.look().towers], left.is_empty() or left[0][2] < before - 50)
+	var fortress := "In the way"
+	for i in 200:
+		if fortress == "In the way":
+			fortress = town.build("fortress", Vector3(i % 20 * 8 - 76, 0, i / 20 * 14 - 70), 1, true)
+	check("a fortress: %s" % fortress, fortress == "")
+
+
+## Someone and a wolf at places seen from the gate.
+func begin_at_gate(saved: Dictionary, gate: Vector3, person: Vector3, wolf: Vector3) -> void:
+	saved.people[0].position = gate + person
+	saved.people[0].home = gate + person
+	town.begin("village", saved)
+	town.pass_days(0.03)
+	town.bring_enemy("wolf", gate + wolf, 0)
+
+
+func find_place(kind: String) -> int:
+	var places: Array = town.save().places
+	for i in places.size():
+		if places[i].kind == kind:
+			return i
+	return -1
