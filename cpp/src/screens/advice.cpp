@@ -13,18 +13,20 @@ String get_item_name(const Dictionary &work) {
 
 } // namespace
 
-String find_building_lock(const Town *town, const String &kind) {
+String find_building_lock(const Town *town, const String &kind, int level) {
 	const Dictionary building = Rules::get_building(kind);
 	if (!building.has("once") && !building.has("early") && !town->has_building("town_centre")) {
 		return "Needs a town centre";
 	}
-	if (building.has("needs")) {
-		const Array needs = building["needs"];
-		if (town->get_field_level(needs[0]) < (int)needs[1]) {
-			return vformat("Needs %s level %d", needs[0], (int)needs[1]);
-		}
+	const String missing = town->find_missing_level(building.get("needs", Dictionary()));
+	return missing.is_empty() ? town->find_level_lock(kind, level) : missing;
+}
+
+int get_level(const Town *town, const String &kind, int wanted) {
+	while (wanted > 1 && !town->find_level_lock(kind, wanted).is_empty()) {
+		wanted--;
 	}
-	return "";
+	return wanted;
 }
 
 std::vector<String> get_buildings(const Town *town) {
@@ -84,12 +86,12 @@ String describe_fit(const Town *town, const std::vector<Person *> &people, const
 	return more > 0 ? vformat("Suits %s: grows %d%% faster", name, more) : more < 0 ? vformat("Does not suit %s: grows %d%% slower", name, -more) : String();
 }
 
-String describe_item(const Item &item, const Person *person) {
+String describe_item(const Town *town, const Item &item, const Person *person) {
 	const Dictionary rules = Rules::get("item_rules"), kind = item.get_kind_rules();
 	if (item.get_extra_load() > 0) {
-		return vformat("Carries %d%% more", Math::round(item.get_extra_load() * 100));
+		return vformat("Carries %d%% more", Math::round(item.get_extra_load() * town->get_item_bonus() * 100));
 	}
-	const int pace = Math::round((double)Array(rules["pace"])[item.level - 1] * (person ? person->get_weapon_factor(item) : 1.0) * 100), bare = Math::round((double)rules["bare_hands"] * 100);
+	const int pace = Math::round((double)Array(rules["pace"])[item.level - 1] * (person ? person->get_weapon_factor(item) : 1.0) * town->get_item_bonus() * 100), bare = Math::round((double)rules["bare_hands"] * 100);
 	return vformat(kind.has("tool") || item.kind == "lance" || item.kind == "bow" ? "Speed %d%%, bare hands %d%%" : "Hits with %d%%, bare hands %d%%", pace, bare);
 }
 

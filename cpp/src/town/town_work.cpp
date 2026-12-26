@@ -140,6 +140,8 @@ void Town::come_in(const Recruit *recruit) {
 	const Place *door = recruit->at;
 	std::vector<Vector3> taken = get_taken_places();
 	std::vector<Person *> group;
+	const Dictionary knows = Rules::get("knows_a_weapon");
+	static const char *WEAPONS[] = { "sword", "shield", "lance", "archery" };
 	for (int i = 0; i < recruit->count; i++) {
 		Citizen *citizen = memnew(Citizen);
 		citizen->randomize_look(random);
@@ -147,7 +149,15 @@ void Town::come_in(const Recruit *recruit) {
 		citizen->set_position(spot);
 		citizen->set_rotation(Vector3(0, door->node->get_rotation().y, 0)); // away from the building
 		world->add_child(citizen);
-		Person *person = add_person(citizen, recruit->kind);
+		Dictionary kind = recruit->kind;
+		if (PersonClass::find(kind["name"]).is_soldier()) {
+			kind = kind.duplicate();
+			kind["points"] = (int)Math::round((int)kind["points"] * (1 + get_effect("soldier_points")));
+		}
+		Person *person = add_person(citizen, kind);
+		if (person->title == "Citizen" && general_level >= (int)knows["general"] && random->randf() < (double)knows["chance"]) {
+			person->skills[WEAPONS[random->randi() % 4]] = Array::make(random->randi_range(1, knows["most_level"]), 0);
+		}
 		person->home = spot;
 		const Array seconds = Rules::get("walking")["rest"];
 		rest(person, random->randf_range(seconds[0], seconds[1]));
@@ -246,6 +256,7 @@ void Town::rest(Person *person, double seconds) {
 
 /// Chooses what to do next. Whatever someone did before is over.
 void Town::decide(Person *person) {
+	const Place *was_in = person->inside ? person->place : nullptr;
 	person->source = nullptr;
 	person->place = nullptr;
 	person->store = nullptr;
@@ -259,6 +270,10 @@ void Town::decide(Person *person) {
 	leave_order(person);
 	if (person->school_days > 0) {
 		person->place = find_workplace(person, "study");
+		if (person->place && person->place == was_in) {
+			arrive(person);
+			return;
+		}
 		if (person->place) {
 			walk(person, get_door(person->place));
 			return;
@@ -290,11 +305,11 @@ void Town::decide(Person *person) {
 		const Array seconds = Rules::get("walking")["rest"];
 		rest(person, random->randf_range(seconds[0], seconds[1]));
 	} else {
-		decide_work(person);
+		decide_work(person, was_in);
 	}
 }
 
-void Town::decide_work(Person *person) {
+void Town::decide_work(Person *person, const Place *was_in) {
 	const Vector3 here = person->node->get_position();
 	const String task = person->task;
 	const Dictionary collecting = find_collecting(person);
@@ -341,6 +356,9 @@ void Town::decide_work(Person *person) {
 		return;
 	}
 	Place *place = task == "forge" ? find_forge_work(person) : find_workplace(person, task);
+	if (!place && task == "forge" && has_building("blacksmith")) { // smiths stay there, also without an order
+		place = find_smithy(person);
+	}
 	if (!place && (task == "build" || (task == "forge" && std::all_of(orders.begin(), orders.end(), [](const std::unique_ptr<Order> &order) { return order->maker != nullptr; }))) && go_back(person)) {
 		return;
 	}
@@ -348,7 +366,7 @@ void Town::decide_work(Person *person) {
 		if (task == "build") {
 			wait(person, "The builders have nothing to build");
 		} else if (task == "farm") {
-			wait(person, person->chosen_place && person->chosen_place->node->get_kind() == "field" ? vformat("A field has room for %d farmers. The others need another one", Rules::get("most_workers")["field"]) : String(collecting["trouble"]));
+			wait(person, person->chosen_place && person->chosen_place->node->get_kind() == "field" ? vformat("A field has room for %d farmers. The others need another one", get_most_workers(person->chosen_place)) : String(collecting["trouble"]));
 		} else if (task == "study") {
 			wait(person, has_building("school") ? "The school is full" : "There is no school");
 		} else if (task == "forge") {
@@ -360,6 +378,10 @@ void Town::decide_work(Person *person) {
 		return;
 	}
 	person->place = place;
+	if (place == was_in && works_indoors(person)) { // no need to go out and in again
+		arrive(person);
+		return;
+	}
 	const Vector3 center = place->node->get_position();
 	const float turn = place->node->get_rotation().y;
 	const Vector2 half = get_plot(place->node) / 2;
@@ -662,7 +684,8 @@ void Town::finish(Person *person) {
 		if (Source *source = person->source) {
 			resource = source->kind == "stone_deposit" ? "stone" : source->kind == "iron_deposit" ? "iron" : person->task == "wood" ? "wood" : "food";
 			amount = MIN(amount, (int)source->amount);
-			source->amount -= amount / (1 + person->get_bonus("spares"));
+			const double richer = get_effect(source->animal ? "animals" : person->task == "wood" ? "wood" : person->task == "mine" ? "deposits" : "");
+			source->amount -= amount / (1 + person->get_bonus("spares")) / (1 + richer);
 			if (source->amount < 1) {
 				use_up(source);
 			}
@@ -676,7 +699,7 @@ void Town::finish(Person *person) {
 /// How much someone takes at a time.
 int Town::get_load(const Person *person) const {
 	const Dictionary rules = Rules::get("carrying");
-	return Math::round(((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]) * (1 + person->get_bonus("carry") + person->worn.get_extra_load()));
+	return Math::round(((double)rules["amount"] + (double)rules["per_strength_point"] * person->stats[1]) * (1 + person->get_bonus("carry") + person->worn.get_extra_load() * get_item_bonus()));
 }
 
 void Town::hold(Person *person, const String &resource, int amount) {
@@ -724,7 +747,7 @@ double Town::get_rate(const Person *person, const String &task) const {
 	rate *= 1 + person->get_bonus("work");
 	const String field = work.get("field", "");
 	if (!field.is_empty()) {
-		rate *= 1 + (double)rules["per_field_level"] * (get_field_level(field) - 1);
+		rate *= 1 + (double)Dictionary(Rules::get("fields")[field]).get("per_level", rules["per_field_level"]) * (get_field_level(field) - 1);
 	}
 	if (task == "forge") {
 		rate *= person->place ? (double)get_forge(person->place).get("speed", 1) : 1.0;
@@ -736,7 +759,7 @@ double Town::get_rate(const Person *person, const String &task) const {
 	}
 	if (task == "farm" && person->place) { // each one more is a bit less use, as in 0 A.D.
 		const int farmers = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other->place == person->place && other->task == "farm"; });
-		const double crowding = Rules::data()["field_crowding"];
+		const double crowding = 1 - (1 - (double)Rules::data()["field_crowding"]) * (1 - get_effect("less_crowding"));
 		rate *= farmers > 1 ? (1 - Math::pow(crowding, farmers)) / (1 - crowding) / farmers : 1.0;
 	}
 	const bool picks = task == "farm" && person->source; // fruit is easy to pick without a tool
@@ -766,13 +789,27 @@ double Town::get_rate(const Person *person, const String &task) const {
 
 void Town::finish_building(Place *place) {
 	const String name = String(Rules::get_building(place->node->get_kind())["name"]);
+	const bool moved = place->moving;
 	place->work = place->work_left = 0;
-	if (place->built) {
+	place->paid = get_paid(place);
+	const Array spent = place->moving ? Array() : place->spending.keys();
+	for (int i = 0; i < spent.size(); i++) {
+		place->paid[spent[i]] = (int)place->paid.get(spent[i], 0) + (int)place->spending[spent[i]];
+	}
+	place->spending = Dictionary();
+	if (place->moving) {
+		place->built = true;
+		place->moving = false;
+		tell(name + String(" stands in its new place"));
+	} else if (place->built) {
 		place->node->set_level(place->node->get_level() + 1);
 		tell(name + String(" is now level ") + itos(place->node->get_level()));
 	} else {
 		place->built = true;
 		tell(name + String(" is ready"));
+	}
+	if (!moved) {
+		raise_field_by_making("building", place->node->get_kind(), place->node->get_level());
 	}
 	show_progress(place);
 	show_posts();

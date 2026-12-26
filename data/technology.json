@@ -1,17 +1,72 @@
 {
-	"about": "The fields that the town grows better in, what they open, and learning at school.",
-	"school": { "days": [5, 10, 20], "percent_per_day": [0.5, 2, 3], "military_slower": 4,
-		"notes": ["A scholar raises every field, but slowly.", "Level 1 raises the field at a normal speed. No work until they finish.", "Level 2 raises the field faster. No work until they finish."] },
+	"about": "The fields that the town grows better in, and what they open. level_points: what each level takes from the one before it. Work brings points each day, from the best workers of a field only; school brings more, and a better school more still. skilled counts for those with a skill of skilled_from or more. The first time that something is built or forged brings many points, the second a share, later ones again_points. Walls are levels that a full bar does not reach alone: someone of the field's class, with that skill, has to study at school for these days, which a better school makes fewer. general_points: a point for each level of a field, and what the general level needs. In opens, does is what the game counts with, and later marks what waits for the battles.",
+	"level_points": [100, 200, 300, 400],
+	"general_points": [0, 2, 6, 12, 20],
+	"field_work": { "most_workers": 5, "skilled_from": 2, "skilled": 1.5, "scholar": 0.5, "scholar_military": 0.25 },
+	"first_times": {
+		"building": [15, 30, 50], "smithing": [10, 15, 20, 30, 45, 60], "hunting": [15], "military": [20],
+		"second": 0.2, "again_points": 1
+	},
+	"walls": { "3": { "skill": 5, "days": 10 }, "5": { "skill": 8, "days": 20 } },
+	"school": { "days": [5, 10, 20], "speed": [1, 1.5, 2],
+		"notes": ["A scholar raises every field, but slowly.", "They raise the field, and don't work until they finish.", "Skilled people raise the field faster. No work until they finish."] },
+	"general_levels": [
+		["The start", "Every town begins here."],
+		["Town", "Scholars can be called directly."],
+		["City", "Big buildings, and moving buildings."],
+		["Great city", "New citizens may already know a weapon."],
+		["Golden age", "Anything can be built at level 3 directly."]
+	],
+	"knows_a_weapon": { "general": 4, "chance": 0.3, "most_level": 2 },
 	"field_order": ["farming", "woodcutting", "mining", "smithing", "building", "hunting", "faith", "military"],
-	"field_note": "At level 2, this work gives 10% more.",
 	"fields": {
-		"farming": { "name": "Farming", "icon": "harvest", "opens": [["crop_rotation", "Crop rotation", "Strategy"], ["stable", "Stable", "Building"]] },
-		"woodcutting": { "name": "Woodcutting", "icon": "axe", "opens": [["wood", "10% more wood", "Work"]] },
-		"mining": { "name": "Mining", "icon": "mining", "opens": [["stone", "10% more stone", "Work"], ["iron", "10% more iron", "Work"]] },
-		"smithing": { "name": "Smithing", "icon": "anvil", "opens": [["anvil", "Items of level 4", "At a forge of level 2"]] },
-		"building": { "name": "Building", "icon": "calipers", "opens": [["wall_tower", "Wall tower", "Building"], ["gate", "Gate", "Building"]] },
-		"hunting": { "name": "Hunting", "icon": "arrow", "opens": [["archery_range", "Archery range", "Building"], ["target", "Shoot and step back", "Strategy"]] },
-		"faith": { "name": "Faith", "icon": "pray", "opens": [["feast", "Feast day", "Strategy"], ["healing", "Healing", "Skill"]] },
-		"military": { "name": "Military", "icon": "spear", "note": "Battles raise it. Patrols and training are 4 times slower.", "opens": [["spear_wall", "Spear wall", "Strategy"], ["barracks", "Create footmen", "Also general level 2"]] }
+		"farming": { "name": "Farming", "icon": "harvest", "work": 1, "school": 2, "from": "Fields, fruit and animals", "classes": ["Farmer", "Grower", "Herder"], "who": "a farmer", "skills": ["farming"], "opens": [
+			[{ "icon": "harvest", "text": "Call farmers directly" }, { "icon": "basket", "text": "Plant fruit", "needs": { "general": 2 } }],
+			[{ "icon": "crop_rotation", "text": "Crop rotation: full fields slow farmers half as much", "does": { "less_crowding": 0.5 } }, { "icon": "wood", "text": "Decorative trees", "needs": { "general": 2, "woodcutting": 3 } }],
+			[{ "icon": "basket", "text": "Fruit grows back twice as fast", "does": { "fruit": 1 } }, { "icon": "leather", "text": "Animals in the pen grow 25% faster", "does": { "pen": 0.25 } }],
+			[{ "icon": "people", "text": "7 farmers on a field, not 5", "does": { "farmers": 2 } }]
+		] },
+		"woodcutting": { "name": "Woodcutting", "icon": "axe", "work": 1, "school": 2, "from": "Cutting wood", "classes": ["Woodcutter", "Heavy axe soldier"], "who": "a woodcutter", "skills": ["axe"], "opens": [
+			[{ "icon": "axe", "text": "Call woodcutters directly" }],
+			[{ "icon": "wood", "text": "Plant young trees for wood" }, { "icon": "wood", "text": "Decorative trees", "needs": { "general": 2, "farming": 3 } }],
+			[{ "icon": "saw", "text": "Each tree gives 25% more wood", "does": { "wood": 0.25 } }],
+			[{ "icon": "build", "text": "Buildings cost 10% less wood", "does": { "less_wood": 0.1 } }]
+		] },
+		"mining": { "name": "Mining", "icon": "mining", "work": 1, "school": 3, "from": "Digging stone and iron", "classes": ["Miner"], "who": "a miner", "skills": ["mining"], "opens": [
+			[{ "icon": "pickaxe", "text": "Call miners directly" }],
+			[{ "icon": "stone", "text": "Each deposit gives 25% more", "does": { "deposits": 0.25 } }],
+			[{ "icon": "iron", "text": "Miners find new small deposits", "does": { "find_deposits": 1 } }],
+			[{ "icon": "mining", "text": "Empty deposits still give a little", "does": { "deep_mines": 1 } }]
+		] },
+		"smithing": { "name": "Forge", "icon": "anvil", "work": 1, "school": 4, "from": "Forging and upgrading items", "per_level": 0.2, "classes": ["Blacksmith"], "who": "a blacksmith", "skills": ["smithing"], "opens": [
+			[{ "icon": "anvil", "text": "Call blacksmiths directly" }, { "icon": "sword", "text": "Every item works 10% better, for each level" }, { "icon": "steel_axe", "text": "Items of level 4" }],
+			[{ "icon": "advance", "text": "Upgrade items that you have", "does": { "item_upgrades": 1 } }, { "icon": "steel_axe", "text": "Items of level 5" }],
+			[{ "icon": "steel_axe", "text": "Items of level 6" }, { "icon": "iron", "text": "Melt old items" }],
+			[{ "icon": "iron", "text": "Items cost 20% less iron", "does": { "less_iron": 0.2 } }]
+		] },
+		"building": { "name": "Building", "icon": "calipers", "work": 1, "school": 4, "from": "Building and upgrading", "classes": ["Builder"], "who": "a builder", "skills": ["building"], "opens": [
+			[{ "icon": "calipers", "text": "Call builders directly" }, { "icon": "house", "text": "Houses and walls at level 2 directly", "needs": { "general": 2 } }, { "icon": "temple", "text": "Temple, wall tower, pavement" }],
+			[{ "icon": "build", "text": "Half of the material back from what you destroy", "does": { "back": 0.5 } }, { "icon": "advance", "text": "Upgrades to level 3" }, { "icon": "barracks", "text": "Anything at level 2 directly", "needs": { "general": 3 } }],
+			[{ "icon": "wheelbarrow", "text": "Move buildings", "needs": { "general": 3 }, "does": { "move": 1 } }, { "icon": "house", "text": "Houses and walls at level 3 directly", "needs": { "general": 4 } }, { "icon": "watchtower", "text": "Towers shoot at their own foot", "later": true }],
+			[{ "icon": "build", "text": "Three quarters of the material back", "does": { "back": 0.25 } }, { "icon": "town_centre", "text": "Anything at level 3 directly", "needs": { "general": 5 } }]
+		] },
+		"hunting": { "name": "Hunting", "icon": "arrow", "work": 1, "school": 2, "from": "Hunting animals", "classes": ["Hunter", "Archer"], "who": "a hunter", "skills": ["archery"], "opens": [
+			[{ "icon": "arrow", "text": "Call hunters directly" }, { "icon": "archery_range", "text": "Archery range", "needs": { "building": 2 } }],
+			[{ "icon": "target", "text": "Arrows fly 10% farther", "does": { "arrows": 0.1 } }],
+			[{ "icon": "scroll", "text": "See the animals on the small map", "does": { "see_animals": 1 } }],
+			[{ "icon": "food", "text": "Each animal gives 25% more", "does": { "animals": 0.25 } }]
+		] },
+		"faith": { "name": "Faith", "icon": "pray", "work": 1, "school": 4, "from": "Praying at a temple", "classes": ["Priest"], "who": "a priest", "skills": ["faith"], "opens": [
+			[{ "icon": "pray", "text": "Call priests directly" }, { "icon": "feast", "text": "Feast day: an extra meal gives twice the morale", "does": { "feast": 1 } }],
+			[{ "icon": "healing", "text": "Priests can heal", "later": true }],
+			[{ "icon": "temple", "text": "Religion is lost half as fast", "does": { "keeps_religion": 0.5 } }],
+			[{ "icon": "shield", "text": "Blessing: 10% more defence for a battle", "later": true }]
+		] },
+		"military": { "name": "Military", "icon": "spear", "work": 0.25, "school": 1, "from": "Battles, and slowly patrols and training", "classes": ["Footman", "Cavalry", "Heavy axe soldier", "Archer", "Swordsman", "Shield bearer", "Lancer", "Great rider", "Heavy rider"], "who": "a soldier", "skills": ["guarding", "sword", "shield", "lance", "archery", "axe", "riding"], "opens": [
+			[{ "icon": "spear", "text": "Call footmen directly", "needs": { "general": 2 } }, { "icon": "spear_wall", "text": "Spear wall", "later": true }],
+			[{ "icon": "boots", "text": "Call riders directly", "needs": { "general": 3 } }, { "icon": "arrows", "text": "Archers shoot and step back", "later": true }],
+			[{ "icon": "target", "text": "War machines hit 25% harder", "later": true }],
+			[{ "icon": "fist", "text": "New soldiers start with 10% more points", "does": { "soldier_points": 0.1 } }, { "icon": "shield", "text": "War machines last 25% longer", "later": true }]
+		] }
 	}
 }

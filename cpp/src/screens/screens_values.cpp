@@ -147,7 +147,7 @@ private:
 	}
 };
 
-// What the town knows, field by field.
+// What the town knows, field by field, and what each level opens.
 class TechnologyScreen : public Dialog {
 public:
 	explicit TechnologyScreen(const String &field) :
@@ -157,45 +157,70 @@ public:
 		Town *town = game->town;
 		Control *panel = full_panel("Technology");
 		const Dictionary fields = Rules::get("fields");
-		const Array order = Rules::data()["field_order"];
+		const Array order = Rules::data()["field_order"], general = Array(Rules::data()["general_levels"])[town->general_level - 1];
+		const int to_next = town->get_points_to_next_general();
 		ui::box(panel, Rect2(54, 72, 410, 44));
 		ui::framed(panel, ui::icon("scroll"), Rect2(62, 76, 36, 36));
-		ui::text(panel, "General level " + itos(town->general_level), Rect2(108, 85, 160, 16), 16);
-		ui::text(panel, "Scholars raise every field", Rect2(260, 85, 191, 16), 16, ui::MUTED, ui::BODY, ui::RIGHT);
+		ui::text(panel, vformat("General level %d: %s", town->general_level, general[0]), Rect2(108, 77, 220, 16), 16);
+		ui::text(panel, general[1], Rect2(108, 96, 340, 15), 14, ui::MUTED, ui::BODY);
+		ui::text(panel, to_next > 0 ? vformat("%d more for level %d", to_next, town->general_level + 1) : String("The highest"), Rect2(310, 77, 144, 16), 14, ui::GOOD, ui::BOLD, ui::RIGHT);
 		for (int i = 0; i < order.size(); i++) {
 			const String name = order[i];
 			const Dictionary field = fields[name];
+			const bool locked = town->get_field_percent(name) >= 100;
 			const float x = 54 + i % 2 * 208, y = 122 + i / 2 * 63;
 			ui::box(panel, Rect2(x, y, 202, 57), name == chosen);
 			ui::framed(panel, ui::icon(field["icon"]), Rect2(x + 9, y + 6, 46, 46));
 			ui::text(panel, field["name"], Rect2(x + 65, y + 13, 110, 17), 17);
+			if (locked) {
+				ui::image(panel, ui::icon("lock"), Rect2(x + 154, y + 11, 20, 20));
+			}
 			ui::text(panel, itos(town->get_field_level(name)), Rect2(x + 161, y + 13, 30, 17), 17, ui::TITLE, ui::BOLD, ui::RIGHT);
-			ui::meter(panel, Rect2(x + 65, y + 36, 126, 10), town->get_field_percent(name));
+			ui::meter(panel, Rect2(x + 65, y + 36, 126, 10), town->get_field_points(name) == 0 ? 100 : town->get_field_percent(name));
 			ui::touch(panel, Rect2(x, y, 202, 57), [this, name] {
 				chosen = name;
+				shown = 0;
 				game->refresh();
 			});
 		}
 
 		const Dictionary field = fields[chosen];
-		const int level = town->get_field_level(chosen);
-		ui::text(panel, field["name"], Rect2(488, 72, 250, 22), 20, ui::TITLE, ui::HEAD);
-		ui::text(panel, vformat("Level %d, %d%% of the way to level %d", level, town->get_field_percent(chosen), level + 1), Rect2(488, 100, 310, 17), 17);
-		ui::text(panel, field.get("note", Rules::data()["field_note"]), Rect2(488, 123, 310, 16), 16, ui::MUTED, ui::BODY);
-		ui::text(panel, "Level 2 opens", Rect2(488, 151, 250, 19), 17, ui::TITLE, ui::HEAD);
-		const Array opens = field["opens"];
-		for (int i = 0; i < opens.size() && i < 3; i++) {
-			const Array thing = opens[i];
-			const float y = 180 + i * 45;
-			ui::framed(panel, ui::picture(thing[0]), Rect2(488, y, 38, 38));
-			ui::text(panel, thing[1], Rect2(537, y + 10, 150, 17), 17);
-			ui::text(panel, thing[2], Rect2(650, y + 11, 140, 15), 15, ui::MUTED, ui::BODY, ui::RIGHT);
+		const int level = town->get_field_level(chosen), points = town->get_field_points(chosen), skill = town->get_wall_skill(chosen);
+		const double study = town->get_study_left(chosen);
+		ui::text(panel, vformat("%s, level %d", field["name"], level), Rect2(488, 72, 302, 22), 20, ui::TITLE, ui::HEAD);
+		ui::text(panel, points == 0 ? String("The highest level") : vformat("%d of %d points to level %d", (int)(points * town->get_field_percent(chosen) / 100.0), points, level + 1), Rect2(488, 98, 310, 16), 16);
+		const String how = "From: " + String(field["from"]).to_lower() + ". The first of each kind brings the most.";
+		const String wall = study > 0 ? vformat("Level %d also needs %s of skill %d to study at school, for %d more days.", level + 1, field["who"], skill, (int)Math::ceil(study)) : skill > 0 ? vformat("Someone has studied for level %d. Now only the points are missing.", level + 1) : how;
+		ui::paragraph(panel, wall, Rect2(488, 118, 306, 36), 14, study > 0 ? ui::BAD : ui::MUTED);
+
+		const Array levels = field["opens"];
+		if (shown == 0) {
+			shown = CLAMP(level + 1, 2, (int)levels.size() + 1);
 		}
-		ui::button(panel, "Send someone to school", Rect2(488, 318, 302, 50), ui::GOLDEN, [this] { game->open(make_school_days_screen()); }, 19);
+		PackedStringArray names;
+		for (int i = 0; i < levels.size(); i++) {
+			names.push_back("Level " + itos(i + 2));
+		}
+		ui::choices(panel, names, Rect2(488, 160, 302, 32), shown - 2, [this](int i) {
+			shown = i + 2;
+			game->refresh();
+		});
+		const Array opens = levels[shown - 2];
+		for (int i = 0; i < opens.size() && i < 3; i++) {
+			const Dictionary thing = opens[i], needs = thing.get("needs", Dictionary());
+			const float y = 200 + i * 38;
+			const bool later = thing.get("later", false);
+			const String missing = town->find_missing_level(needs);
+			const bool open = level >= shown && missing.is_empty() && !later;
+			ui::framed(panel, ui::picture(thing["icon"]), Rect2(488, y, 32, 32), false, open ? 1 : 0.55);
+			ui::paragraph(panel, String(thing["text"]) + (later ? String(" (with the battles)") : missing.is_empty() ? String() : " (" + missing.to_lower() + ")"), Rect2(529, y - 1, 262, 34), 14, open ? ui::TEXT : ui::MUTED);
+		}
+		ui::button(panel, "Send someone to school", Rect2(488, 322, 302, 46), ui::GOLDEN, [this] { game->open(make_school_days_screen()); }, 19);
 	}
 
 private:
 	String chosen;
+	int shown = 0; // the level whose things are listed
 };
 
 } // namespace

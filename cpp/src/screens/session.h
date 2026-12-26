@@ -71,6 +71,7 @@ private:
 	void set_aim(Aim value);
 	void place_building(bool again);
 	void begin_placing(const String &kind);
+	void begin_moving(Place *place);
 	void show_goal(const Goal &goal);
 	void draw_goal(Control *canvas) const;
 	void draw_selection(Control *canvas) const;
@@ -112,6 +113,7 @@ private:
 	void melt_buttons(Control *panel, int row, Place *forge);
 	void recruit_buttons(Control *panel);
 	void upgrade_button(Control *panel, int row);
+	void item_upgrade_button(Control *panel, int row);
 	void value_row(Control *panel, float y, const std::function<String()> &name, const std::function<String()> &value, const Color &color, const std::function<float()> &share);
 	void names(Control *panel, const String &first, const std::function<String()> &second, const String &band);
 	Place *get_forge() const;
@@ -137,7 +139,8 @@ private:
 	bool has_camera_place[4] = {};
 	size_t next_idle = 0;
 	bool menu_open = false, hidden = false;
-	int item_level = 1;
+	int item_level = 1, build_level = 1;
+	int build_page = 0; // of the buttons for buildings
 	Control *map_marks = nullptr;
 
 	Vector3 goal;

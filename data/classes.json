@@ -168,18 +168,18 @@
 	"recruit_together": 0.8,
 	"on_wall_cost": 0.8,
 	"recruits": [
-		{ "name": "Citizen", "icon": "people", "food": 50, "points": 150, "general": 0 },
-		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 200, "general": 2 },
-		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 200, "general": 2 },
-		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 200, "general": 2 },
-		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 200, "general": 2 },
-		{ "name": "Miner", "icon": "pickaxe", "food": 80, "points": 200, "general": 2 },
-		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 200, "general": 2 },
-		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 200, "general": 2 },
-		{ "name": "Priest", "icon": "pray", "food": 80, "points": 200, "general": 2 }
+		{ "name": "Citizen", "icon": "people", "food": 50, "points": 150 },
+		{ "name": "Woodcutter", "icon": "axe", "food": 80, "points": 200, "needs": { "woodcutting": 2 } },
+		{ "name": "Farmer", "icon": "harvest", "food": 80, "points": 200, "needs": { "farming": 2 } },
+		{ "name": "Builder", "icon": "calipers", "food": 80, "points": 200, "needs": { "building": 2 } },
+		{ "name": "Blacksmith", "icon": "anvil", "food": 80, "points": 200, "needs": { "smithing": 2 } },
+		{ "name": "Miner", "icon": "pickaxe", "food": 80, "points": 200, "needs": { "mining": 2 } },
+		{ "name": "Hunter", "icon": "arrow", "food": 80, "points": 200, "needs": { "hunting": 2 } },
+		{ "name": "Scholar", "icon": "scroll", "food": 80, "points": 200, "needs": { "general": 2 } },
+		{ "name": "Priest", "icon": "pray", "food": 80, "points": 200, "needs": { "faith": 2 } }
 	],
 	"soldiers": [
-		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 300, "general": 2, "military": 2 },
-		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 300, "general": 3, "military": 3 }
+		{ "name": "Footman", "info": "Fights on foot.", "icon": "spear", "food": 80, "iron": 20, "points": 300, "needs": { "general": 2, "military": 2 } },
+		{ "name": "Cavalry", "info": "Fights on horseback.", "building": "stable", "food": 150, "iron": 40, "points": 300, "needs": { "general": 3, "military": 3 } }
 	]
 }

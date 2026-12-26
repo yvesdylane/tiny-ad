@@ -55,7 +55,12 @@ bool Town::has_item_for(const String &task) const {
 double Town::get_pace(const Person *person, const String &task) const {
 	const Dictionary uses = get_uses(task);
 	const double use = task.begins_with("train_") ? person->held.get_use(uses) : person->get_use(uses); // beginners learn as fast
-	return uses.is_empty() ? 1 : MAX(use, (double)Rules::get("item_rules")["bare_hands"]);
+	return uses.is_empty() ? 1 : MAX(use * get_item_bonus(), (double)Rules::get("item_rules")["bare_hands"]);
+}
+
+/// Better smiths look after every item in the town.
+double Town::get_item_bonus() const {
+	return 1 + (double)Rules::get("item_rules")["per_forge_level"] * (get_field_level("smithing") - 1);
 }
 
 bool Town::lacks_weapon(const Person *person) const {
@@ -228,8 +233,8 @@ void Town::let_choose(Person *person) {
 Dictionary Town::get_forge(const Place *place) const {
 	const String kind = place->node->get_kind();
 	const Array levels = Dictionary(Rules::get("forging")["places"]).get(kind, Array());
-	if (levels.is_empty() || !place->built || place->gone || (kind == "camp" && has_building("town_centre"))) {
-		return Dictionary();
+	if (levels.is_empty() || !place->built || place->gone || (kind == "camp" && has_building("town_centre")) || (kind != "blacksmith" && has_building("blacksmith"))) {
+		return Dictionary(); // the best kind of place takes over from the others
 	}
 	return levels[CLAMP(place->node->get_level(), 1, (int)levels.size()) - 1];
 }
@@ -246,7 +251,27 @@ Place *Town::find_forge() const {
 }
 
 int Town::count_smiths(const Place *place) const {
-	return std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->order && person->place == place; });
+	return std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->task == "forge" && person->place == place; });
+}
+
+/// Where a smith without an order stays.
+Place *Town::find_smithy(const Person *person) const {
+	Place *best = nullptr;
+	for (const std::unique_ptr<Place> &place : places) {
+		const Dictionary forge = get_forge(place.get());
+		if (forge.is_empty() || count_smiths(place.get()) >= (int)forge["people"]) {
+			continue;
+		}
+		const Vector3 here = person->node->get_position();
+		if (place.get() == person->chosen_place || !best || (best != person->chosen_place && place->node->get_position().distance_to(here) < best->node->get_position().distance_to(here))) {
+			best = place.get();
+		}
+	}
+	return best;
+}
+
+bool Town::waits_at_forge(const Person *person) const {
+	return person->task == "forge" && person->place && !person->order && person->stage == Person::WORKING;
 }
 
 bool Town::can_forge(const Person *person, const Item &item) const {
@@ -258,7 +283,7 @@ bool Town::can_forge(const Person *person, const Item &item) const {
 Dictionary Town::get_item_cost(const Item &item) const {
 	Dictionary cost = item.get_cost().duplicate();
 	if (cost.has("iron")) {
-		cost["iron"] = (int)Math::ceil((int)cost["iron"] * (1 - get_help("saves_iron", "forge")));
+		cost["iron"] = (int)Math::ceil((int)cost["iron"] * (1 - get_help("saves_iron", "forge")) * (1 - get_effect("less_iron")));
 	}
 	return cost;
 }
@@ -284,8 +309,10 @@ String Town::find_missing_to_make(const Item &item, const Place *at) const {
 	if (cost.has("leather")) {
 		return "Leather comes later, with animals";
 	}
-	if (const int field = Array(rules["smithing"])[item.level - 1]; get_field_level("smithing") < field) {
-		return vformat("Needs smithing level %d", field);
+	Dictionary field;
+	field["smithing"] = Array(rules["smithing"])[item.level - 1];
+	if (const String low = find_missing_level(field); !low.is_empty()) {
+		return low;
 	}
 	if (std::none_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return can_forge(person.get(), item); })) {
 		const int skill = Array(rules["skill"])[item.level - 1];
@@ -297,17 +324,77 @@ String Town::find_missing_to_make(const Item &item, const Place *at) const {
 	return find_missing(cost);
 }
 
-void Town::order(const Item &item) {
+Order *Town::add_order(const Item &item, const Dictionary &cost) {
 	orders.push_back(std::make_unique<Order>());
 	Order *order = orders.back().get();
 	order->item = item;
-	order->cost = get_item_cost(item);
+	order->cost = cost;
 	order->work = order->work_left = Array(Rules::get("forging")["seconds"])[item.level - 1];
 	pay(order->cost);
-	for (const std::unique_ptr<Person> &person : people) { // smiths without work come at once
-		if (person->task == "forge" && person->stage == Person::WAITING) {
+	return order;
+}
+
+void Town::order(const Item &item) {
+	add_order(item, get_item_cost(item));
+	call_smiths();
+}
+
+/// Smiths without work begin at once.
+void Town::call_smiths() {
+	for (const std::unique_ptr<Person> &person : people) {
+		if ((person->task == "forge" && person->stage == Person::WAITING) || waits_at_forge(person.get())) {
 			person->seconds = 0;
 		}
+	}
+}
+
+Dictionary Town::get_item_upgrade_cost(const Item &item) const {
+	const Dictionary before = get_item_cost(item);
+	Dictionary cost = get_item_cost({ item.kind, item.level + 1 });
+	const Array names = cost.keys();
+	for (int i = 0; i < names.size(); i++) {
+		cost[names[i]] = MAX((int)cost[names[i]] - (int)before.get(names[i], 0), 0);
+	}
+	return cost;
+}
+
+String Town::find_missing_to_upgrade(const Person *person) const {
+	const Item next = { person->held.kind, person->held.level + 1 };
+	if (person->held.is_empty() || !next.exists()) {
+		return "There is no better one";
+	}
+	Dictionary field;
+	field["smithing"] = Rules::get("item_rules")["upgrades_from"];
+	if (const String low = find_missing_level(field); !low.is_empty()) {
+		return low;
+	}
+	const Place *forge = find_forge();
+	if (!forge) {
+		return "Needs a forge";
+	}
+	const String missing = find_missing_to_make(next, forge);
+	if (!missing.is_empty() && missing != find_missing(get_item_cost(next))) {
+		return missing;
+	}
+	const String weak = person->find_missing_for(next);
+	return weak.is_empty() ? find_missing(get_item_upgrade_cost(person->held)) : weak + String(" to use it");
+}
+
+/// The smith works on what someone held. They take something else meanwhile, and get it back.
+void Town::upgrade_item(Person *person) {
+	if (person->gone || !find_missing_to_upgrade(person).is_empty()) {
+		return;
+	}
+	Order *order = add_order({ person->held.kind, person->held.level + 1 }, get_item_upgrade_cost(person->held));
+	order->from = person->held;
+	order->owner = person;
+	person->held = Item();
+	person->keeps_item = false;
+	show_items(person);
+	share_items();
+	call_smiths();
+	if (count_working("forge") == 0) {
+		tell("Nobody forges yet. Select people and right click the forge");
 	}
 }
 
@@ -345,18 +432,31 @@ void Town::stop_order(const Order *order) {
 		return; // finished in the meantime
 	}
 	pay(order->cost, -1);
-	Person *maker = order->maker;
+	const Item from = order->from;
+	Person *maker = order->maker, *owner = order->owner;
 	if (maker) {
 		maker->order = nullptr;
 	}
 	orders.erase(here);
+	give_back(from, owner);
 	if (maker) {
 		decide(maker);
 	}
 }
 
+/// What was in the forge goes to its owner, or to the store when they are dead.
+void Town::give_back(const Item &item, Person *owner) {
+	add_item(item);
+	if (owner && !owner->gone && owner->school_days <= 0 && !item.is_empty()) {
+		give_item(owner, item);
+	} else {
+		share_items();
+	}
+}
+
 /// Takes the first order that this person can make somewhere, and says where.
 Place *Town::find_forge_work(Person *person) {
+	const auto count_busy = [this](const Place *place) { return std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other->order && other->place == place; }); };
 	for (const std::unique_ptr<Order> &order : orders) {
 		if (order->maker || !can_forge(person, order->item)) {
 			continue;
@@ -367,7 +467,7 @@ Place *Town::find_forge_work(Person *person) {
 			const Dictionary forge = get_forge(place.get());
 			// A faster place is worth a longer way.
 			const float away = place->node->get_position().distance_to(person->node->get_position()) / MAX((double)forge.get("speed", 0), 0.1);
-			if (order->item.level <= (int)forge.get("level", 0) && count_smiths(place.get()) < (int)forge["people"] && away < least) {
+			if (order->item.level <= (int)forge.get("level", 0) && count_busy(place.get()) < (int)forge["people"] && away < least) {
 				least = away;
 				best = place.get();
 			}
@@ -391,11 +491,12 @@ void Town::leave_order(Person *person) {
 void Town::finish_order(Person *person) {
 	const Order *order = person->order;
 	const Item item = order->item;
+	Person *owner = order->owner;
 	person->order = nullptr;
 	orders.erase(std::find_if(orders.begin(), orders.end(), [&](const std::unique_ptr<Order> &other) { return other.get() == order; }));
-	add_item(item);
+	raise_field_by_making("smithing", item.kind, item.level);
 	tell(item.get_name() + String(" is ready"));
-	share_items();
+	give_back(item, owner);
 	decide(person);
 }
 
@@ -409,8 +510,10 @@ String Town::find_missing_to_melt(const Item &item) const {
 	if (!has_building("blacksmith", rules["forge_level"])) {
 		return vformat("Melting needs a blacksmith, level %d", rules["forge_level"]);
 	}
-	if (get_field_level("smithing") < (int)rules["smithing"]) {
-		return vformat("Melting needs smithing level %d", rules["smithing"]);
+	Dictionary field;
+	field["smithing"] = rules["smithing"];
+	if (const String low = find_missing_level(field); !low.is_empty()) {
+		return low;
 	}
 	if (std::none_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->title == "Blacksmith" && person->get_skill_level("smithing") >= skill; })) {
 		return vformat("Melting needs a blacksmith of skill %d", skill);
@@ -432,7 +535,8 @@ void Town::melt(const Item &item) {
 Array Town::save_orders() const {
 	Array list;
 	for (const std::unique_ptr<Order> &order : orders) {
-		list.push_back(Array::make(order->item.save(), order->work_left, order->cost));
+		const auto owner = std::find_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person.get() == order->owner; });
+		list.push_back(Array::make(order->item.save(), order->work_left, order->cost, order->from.save(), owner == people.end() ? -1 : (int)(owner - people.begin())));
 	}
 	return list;
 }
@@ -458,6 +562,11 @@ void Town::restore_items(const Dictionary &saved) {
 			orders.back()->work = Array(Rules::get("forging")["seconds"])[item.level - 1];
 			orders.back()->work_left = entry[1];
 			orders.back()->cost = Dictionary(entry[2]).duplicate();
+			if (entry.size() > 4) {
+				orders.back()->from = Item::load(entry[3]);
+				const int owner = entry[4];
+				orders.back()->owner = owner >= 0 && owner < (int)people.size() ? people[owner].get() : nullptr;
+			}
 		}
 	}
 	if (saved.has("items")) {

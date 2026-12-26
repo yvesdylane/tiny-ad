@@ -33,6 +33,10 @@ struct Place {
 
 	Building *next = nullptr; // the next level of a wall, growing around it
 
+	Dictionary paid; // for all its levels. Empty when it was there from the beginning.
+	Dictionary spending; // on the work that is not finished
+	bool moving = false; // a building that stood elsewhere, and is closed until it stands again
+
 	bool needs_builders() const { return work_left > 0 && !gone; }
 	float get_progress() const { return work > 0 ? 1 - work_left / work : 1; }
 };
@@ -64,6 +68,8 @@ struct WallPiece {
 /// An item to forge.
 struct Order {
 	Item item;
+	Item from; // when it is an upgrade, what it was
+	Person *owner = nullptr; // who gets it back
 	Dictionary cost; // what was paid
 	double work_left = 0, work = 0; // seconds of a smith at normal speed
 	Person *maker = nullptr;
@@ -100,7 +106,8 @@ struct Notice {
 /// tasks. All numbers are in the files of data/.
 ///
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
-/// to second, town_days.cpp food, morale and learning, town_items.cpp
+/// to second, town_days.cpp food, morale and learning, town_technology.cpp
+/// how the fields grow and what they open, town_items.cpp
 /// tools, weapons and forging, town_animals.cpp animals and hunting, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
@@ -113,7 +120,9 @@ public:
 	String start_name;
 	Dictionary start; // the values this town started with
 	Dictionary stock; // food, wood, stone, iron
-	Dictionary fields; // name: [level, percent]
+	Dictionary fields; // name: [level, percent]. More than 100 while the next level waits for someone to study.
+	Dictionary studied; // field: the days that someone studied for a level that needs it
+	Dictionary made; // what was built, forged or hunted, and how many times
 	int morale = 0, day = 1, general_level = 1;
 	double day_time = 0; // from 0 to 1
 	int ration = 100;
@@ -138,7 +147,23 @@ public:
 	int count_working(const String &task) const;
 	int get_room() const;
 	int get_field_level(const String &field) const;
-	int get_field_percent(const String &field) const;
+	int get_field_percent(const String &field) const; // at most 100
+	/// What the next level of a field takes. 0 at the highest one.
+	int get_field_points(const String &field) const;
+	/// Points for a field, such as "military" after a fight.
+	void raise_field(const String &field, double points);
+	/// The same for something that the town made or hunted: the first of its kind brings the most.
+	void raise_field_by_making(const String &field, const String &what, int level = 1);
+	/// How much something that technology opened does, such as 0.25 for "wood". 0 while it is not open.
+	double get_effect(const String &effect) const;
+	/// What is missing of levels such as { "general": 2, "building": 2 }, or nothing.
+	String find_missing_level(const Dictionary &needs) const;
+	/// How many more levels of fields the next general level takes.
+	int get_points_to_next_general() const;
+	/// The skill that someone needs to open the next level of a field by studying. 0 when a full bar is enough.
+	int get_wall_skill(const String &field) const;
+	double get_study_left(const String &field) const; // days, at a school of level 1
+	bool can_open_level(const Person *person, const String &field) const;
 	bool has_building(const String &kind, int level = 1) const;
 	int count_students() const;
 	int count_school_places() const;
@@ -151,6 +176,8 @@ public:
 	bool has_item_for(const String &task) const;
 	/// How fast someone does a task with what they hold.
 	double get_pace(const Person *person, const String &task) const;
+	/// How much better than new every item works, with the level of the forge.
+	double get_item_bonus() const;
 	/// Whether they train with a weapon that they don't have.
 	bool lacks_weapon(const Person *person) const;
 	/// What someone lacks for even the simplest weapon of a training, such as "Needs 25 strength".
@@ -164,6 +191,11 @@ public:
 	String find_missing_to_make(const Item &item, const Place *at) const;
 	void order(const Item &item);
 	void stop_order(const Order *order);
+	/// Why what someone holds can't be made a level better. Empty when it can.
+	String find_missing_to_upgrade(const Person *person) const;
+	/// Only the difference of the two prices.
+	Dictionary get_item_upgrade_cost(const Item &item) const;
+	void upgrade_item(Person *person);
 	String find_missing_to_melt(const Item &item) const;
 	int get_iron_back(const Item &item) const;
 	void melt(const Item &item);
@@ -181,8 +213,9 @@ public:
 	/// What is missing for that class, such as "a barracks". Empty when they can take it.
 	String find_missing_for(const Person *person, const PersonClass &next) const;
 	void advance_class(Person *person, const PersonClass &next);
-	/// How many percent of a level someone adds to their field in a day at school.
-	double get_school_percent(const Person *person, const String &field) const;
+	/// How many points someone adds to a field in a day at school.
+	double get_school_points(const Person *person, const String &field) const;
+	double get_school_speed(const Person *person) const;
 	void send_to_school(Person *person, int days);
 	void call_back(Person *person);
 
@@ -231,31 +264,43 @@ public:
 	void start_upgrade(Place *place);
 	/// Stops an upgrade, or takes away a building site. The cost comes back.
 	void stop_work(Place *place);
-	/// Takes a building away. Only the cost of what was not finished comes back.
-	void remove(Place *place);
+	/// Takes a building away. What was paid for unfinished work comes back, and a share of the rest
+	/// that depends on technology, but nothing when enemies destroyed it.
+	void remove(Place *place, bool lost = false);
+	/// What would come back.
+	Dictionary get_refund(const Place *place) const;
+	/// Why a building can't be moved. Empty when it can.
+	String find_missing_to_move(const Place *place) const;
+	Dictionary get_move_cost(const Place *place) const;
+	/// Puts it somewhere else, where builders have to set it up again.
+	void move(Place *place, const Vector3 &position, float turn, const std::vector<Person *> &group = {});
 	void start_recruit(const Dictionary &kind, Place *at, int count = 1);
 	void stop_recruit(const Recruit *recruit);
 	void set_rally(Place *place, const Vector3 &goal, Source *source, Place *work);
-	static Dictionary get_upgrade_cost(const Place *place);
+	Dictionary get_upgrade_cost(const Place *place) const;
+	/// Why it can't be upgraded yet, apart from the cost.
+	String find_upgrade_lock(const Place *place) const;
+	/// Why a new building can't begin at this level, apart from the cost.
+	String find_level_lock(const String &kind, int level) const;
 	static Dictionary get_recruit_cost(const Dictionary &kind, int count = 1);
 
 	/// Gates and towers cost less on a wall that stands already.
-	static Dictionary get_build_cost(const String &kind, float length = Building::WALL_LENGTH, bool on_wall = false);
+	Dictionary get_build_cost(const String &kind, float length = Building::WALL_LENGTH, bool on_wall = false, int level = 1) const;
 	/// The least that one can cost, for a short wall or on top of one.
-	static Dictionary get_least_cost(const String &kind) { return get_build_cost(kind, kind == "wall" ? 0 : Building::WALL_LENGTH, true); }
+	Dictionary get_least_cost(const String &kind, int level = 1) const { return get_build_cost(kind, kind == "wall" ? 0 : Building::WALL_LENGTH, true, level); }
 	/// The finished wall that a gate or tower would stand on here, or nullptr.
 	Place *find_wall_under(const String &kind, const Vector3 &position) const;
 	/// How much ground a building takes.
 	static Vector2 get_plot(const Building *building);
 
 	/// Whether a building of this kind can stand here. Trees that were cut down are not in the way.
-	bool is_free(const String &kind, const Vector3 &position, float turn, float length = Building::WALL_LENGTH) const;
+	bool is_free(const String &kind, const Vector3 &position, float turn, float length = Building::WALL_LENGTH, const Place *except = nullptr) const;
 	/// Pays for a building and marks out its site. Builders do the rest.
-	Place *build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group = {}, float length = Building::WALL_LENGTH);
+	Place *build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group = {}, float length = Building::WALL_LENGTH, int level = 1);
 	/// As in 0 A.D., a wall goes from one point to another. Its pieces are made to fit, and look away from the town.
 	std::vector<WallPiece> plan_wall(const Vector3 &from, const Vector3 &to) const;
-	static Dictionary get_wall_cost(const std::vector<WallPiece> &pieces);
-	void build_wall(const std::vector<WallPiece> &pieces, const std::vector<Person *> &group);
+	Dictionary get_wall_cost(const std::vector<WallPiece> &pieces, int level = 1) const;
+	void build_wall(const std::vector<WallPiece> &pieces, const std::vector<Person *> &group, int level = 1);
 	/// The nearest end of a wall or wall tower, where a new wall can go on. Returns false when there is none.
 	bool find_wall_end(const Vector3 &near, float reach, Vector3 &end) const;
 	/// A piece of wall long enough for a gate to take its place.
@@ -274,6 +319,8 @@ protected:
 	static void _bind_methods() {}
 
 private:
+	friend class TownCheck;
+
 	// town.cpp
 	Person *add_person(Citizen *node, const Dictionary &source);
 	Place *add_place(Building *node);
@@ -282,7 +329,9 @@ private:
 	void show_map();
 	void find_paths();
 	int get_by_level(const Place *place, const Array &by_level) const;
-	Place *mark_site(const String &kind, const Vector3 &position, float turn, float length);
+	Place *mark_site(const String &kind, const Vector3 &position, float turn, float length, int level);
+	void leave_place(const Place *place);
+	static Dictionary get_paid(const Place *place);
 	void begin_site(Place *place, const std::vector<Person *> &group);
 	void clear_ground(const Place *place);
 	void show_posts();
@@ -310,7 +359,7 @@ private:
 	bool works_indoors(const Person *person) const;
 	void decide_patrol(Person *person);
 	void decide(Person *person);
-	void decide_work(Person *person);
+	void decide_work(Person *person, const Place *was_in);
 	bool find_way(Person *person, const Vector3 &goal);
 	void begin_walk(Person *person);
 	void walk(Person *person, const Vector3 &goal);
@@ -368,7 +417,12 @@ private:
 	void show_items(Person *person);
 	void hand_out(int most_level);
 	bool can_forge(const Person *person, const Item &item) const;
+	bool waits_at_forge(const Person *person) const;
+	Order *add_order(const Item &item, const Dictionary &cost);
+	void call_smiths();
+	void give_back(const Item &item, Person *owner);
 	Place *find_forge_work(Person *person);
+	Place *find_smithy(const Person *person) const;
 	void leave_order(Person *person);
 	void finish_order(Person *person);
 	Array save_orders() const;
@@ -381,10 +435,16 @@ private:
 	/// The best that anyone at this task can do for the whole town.
 	double get_help(const char *effect, const String &task) const;
 	void update_ready(Person *person);
-	void raise_field(const String &field, double percent);
 	void begin_day();
 	void update_morale();
 	void die(Person *person, const String &how);
+
+	// town_technology.cpp
+	void update_technology();
+	void pass_levels(const String &field);
+	void tell_of_wall(const String &field);
+	void study(Person *person, double days);
+	void raise_fields_by_work(double days);
 
 	// town_save.cpp
 	void restore(const Dictionary &saved);
@@ -406,6 +466,7 @@ private:
 	double eaten = 0; // part of a food not yet taken from the stock
 	double food_part = 0, losses = 0; // of morale
 	Dictionary told; // the day something was last told
+	Dictionary effects; // of what technology opened
 };
 
 } // namespace godot

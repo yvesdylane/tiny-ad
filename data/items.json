@@ -1,8 +1,8 @@
 {
-	"about": "Tools, weapons and bags: what they cost, what they need and what they do. Lists run from item level 1 to 6. null: there is none of that level. Items never wear out. What a weapon does is multiplied by unskilled, plus per_weapon_skill for each level of its skill.",
+	"about": "Tools, weapons and bags: what they cost, what they need and what they do. Lists run from item level 1 to 6. null: there is none of that level. Items never wear out, and all of them work better with each level of the forge field. From level upgrades_from of it, an item can be made a level better for the difference in price. What a weapon does is multiplied by unskilled, plus per_weapon_skill for each level of its skill.",
 	"item_rules": {
 		"bare_hands": 0.25, "pace": [0.7, 1, 1.2, 1.4, 1.6, 1.8],
-		"skill_faster_per_level": 0.1,
+		"skill_faster_per_level": 0.1, "per_forge_level": 0.1, "upgrades_from": 3,
 		"unskilled": 0.7, "per_weapon_skill": 0.06,
 		"melting": { "from_level": 3, "iron_back": 0.5, "forge_level": 3, "smithing": 4, "skill": 6 },
 		"old_story_level": 2

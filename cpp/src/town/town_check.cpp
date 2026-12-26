@@ -1,0 +1,179 @@
+#include "town/town_check.h"
+#include "rules/rules.h"
+#include "town/town.h"
+
+#include <godot_cpp/core/class_db.hpp>
+
+using namespace godot;
+
+namespace {
+
+const double STEP = 0.1; // seconds. The game takes smaller ones.
+
+std::vector<Person *> find(const Town *town, const PackedInt32Array &numbers) {
+	std::vector<Person *> group;
+	for (const int number : numbers) {
+		group.push_back(town->people[number].get());
+	}
+	return group;
+}
+
+} // namespace
+
+void TownCheck::begin(const String &start, const Dictionary &saved) {
+	if (town) {
+		town->queue_free();
+	}
+	town = memnew(Town);
+	add_child(town);
+	town->begin(start, saved);
+	town->find_paths(); // the first frame does this in the game
+}
+
+Dictionary TownCheck::save() const {
+	return town->save();
+}
+
+void TownCheck::pass_days(double days) {
+	for (double left = days * (double)Rules::data()["day_seconds"]; left > 0; left -= STEP) {
+		town->advance(STEP);
+	}
+}
+
+void TownCheck::set_field(const String &field, int level, double percent) {
+	town->fields[field] = Array::make(level, percent);
+	town->studied.erase(field);
+	town->update_technology();
+}
+
+void TownCheck::raise_field(const String &field, double points) {
+	town->raise_field(field, points);
+}
+
+void TownCheck::set_person(int number, const Dictionary &values) {
+	Person *person = town->people[number].get();
+	person->title = values.get("name", person->title);
+	person->skills.merge(values.get("skills", Dictionary()), true);
+	const Array stats = values.get("stats", Array());
+	for (int i = 0; i < stats.size(); i++) {
+		person->stats[i] = stats[i];
+	}
+}
+
+void TownCheck::set_task(const PackedInt32Array &group, const String &task) {
+	town->set_task(find(town, group), task);
+}
+
+void TownCheck::send(const PackedInt32Array &group, int place) {
+	town->send(find(town, group), nullptr, town->places[place].get());
+}
+
+void TownCheck::send_to_school(int number, int days) {
+	town->send_to_school(town->people[number].get(), days);
+}
+
+String TownCheck::build(const String &kind, const Vector3 &position, int level, bool finish) {
+	String missing = town->find_missing_level(Rules::get_building(kind).get("needs", Dictionary()));
+	missing = missing.is_empty() ? town->find_level_lock(kind, level) : missing;
+	missing = missing.is_empty() ? town->find_missing(town->get_build_cost(kind, Building::WALL_LENGTH, false, level)) : missing;
+	missing = missing.is_empty() && !town->is_free(kind, position, 0) ? String("In the way") : missing;
+	if (missing.is_empty()) {
+		Place *place = town->build(kind, position, 0, {}, Building::WALL_LENGTH, level);
+		if (finish) {
+			town->finish_building(place);
+		}
+	}
+	return missing;
+}
+
+String TownCheck::upgrade(int number, bool finish) {
+	Place *place = town->places[number].get();
+	String missing = town->find_upgrade_lock(place);
+	missing = missing.is_empty() ? town->find_missing(town->get_upgrade_cost(place)) : missing;
+	if (missing.is_empty()) {
+		town->start_upgrade(place);
+		if (finish) {
+			town->finish_building(place);
+		}
+	}
+	return missing;
+}
+
+String TownCheck::move(int number, const Vector3 &position, bool finish) {
+	Place *place = town->places[number].get();
+	const String missing = town->find_missing_to_move(place);
+	if (missing.is_empty()) {
+		town->move(place, position, 0);
+		if (finish) {
+			town->finish_building(place);
+		}
+	}
+	return missing;
+}
+
+void TownCheck::remove(int place, bool lost) {
+	town->remove(town->places[place].get(), lost);
+}
+
+String TownCheck::order(const String &kind, int level) {
+	const Place *forge = town->find_forge();
+	const Item item = { kind, level };
+	const String missing = forge ? town->find_missing_to_make(item, forge) : String("Needs a forge");
+	if (missing.is_empty()) {
+		town->order(item);
+	}
+	return missing;
+}
+
+String TownCheck::upgrade_item(int number) {
+	Person *person = town->people[number].get();
+	const String missing = town->find_missing_to_upgrade(person);
+	town->upgrade_item(person);
+	return missing;
+}
+
+Dictionary TownCheck::look() const {
+	Dictionary seen;
+	seen["effects"] = town->effects;
+	seen["general"] = town->general_level;
+	const Place *forge = town->find_forge();
+	seen["forge"] = forge ? forge->node->get_kind() : String();
+	seen["item_bonus"] = town->get_item_bonus();
+	Array people;
+	for (const std::unique_ptr<Person> &person : town->people) {
+		Dictionary entry;
+		entry["stage"] = person->stage;
+		entry["inside"] = person->inside;
+		entry["at"] = person->place ? person->place->node->get_kind() : String();
+		entry["does"] = town->describe(person.get());
+		entry["trouble"] = person->trouble;
+		entry["held"] = person->held.save();
+		people.push_back(entry);
+	}
+	seen["people"] = people;
+	Array news;
+	for (const Notice &notice : town->notices) {
+		news.push_back(notice.text);
+	}
+	seen["news"] = news;
+	return seen;
+}
+
+void TownCheck::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("begin", "start", "saved"), &TownCheck::begin);
+	ClassDB::bind_method(D_METHOD("save"), &TownCheck::save);
+	ClassDB::bind_method(D_METHOD("pass_days", "days"), &TownCheck::pass_days);
+	ClassDB::bind_method(D_METHOD("set_field", "field", "level", "percent"), &TownCheck::set_field);
+	ClassDB::bind_method(D_METHOD("raise_field", "field", "points"), &TownCheck::raise_field);
+	ClassDB::bind_method(D_METHOD("set_person", "number", "values"), &TownCheck::set_person);
+	ClassDB::bind_method(D_METHOD("set_task", "group", "task"), &TownCheck::set_task);
+	ClassDB::bind_method(D_METHOD("send", "group", "place"), &TownCheck::send);
+	ClassDB::bind_method(D_METHOD("send_to_school", "number", "days"), &TownCheck::send_to_school);
+	ClassDB::bind_method(D_METHOD("build", "kind", "position", "level", "finish"), &TownCheck::build);
+	ClassDB::bind_method(D_METHOD("upgrade", "place", "finish"), &TownCheck::upgrade);
+	ClassDB::bind_method(D_METHOD("move", "place", "position", "finish"), &TownCheck::move);
+	ClassDB::bind_method(D_METHOD("remove", "place", "lost"), &TownCheck::remove);
+	ClassDB::bind_method(D_METHOD("order", "kind", "level"), &TownCheck::order);
+	ClassDB::bind_method(D_METHOD("upgrade_item", "number"), &TownCheck::upgrade_item);
+	ClassDB::bind_method(D_METHOD("look"), &TownCheck::look);
+}

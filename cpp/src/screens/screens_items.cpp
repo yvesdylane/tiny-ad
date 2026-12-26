@@ -74,7 +74,7 @@ public:
 
 		ui::divider(panel, 624, 164, 206);
 		ui::paragraph(panel, chosen.get_name(), Rect2(640, 162, 154, 40), 16, ui::TITLE, ui::HEAD);
-		ui::paragraph(panel, advice::describe_item(chosen, person), Rect2(640, 206, 154, 36), 15, ui::TEXT);
+		ui::paragraph(panel, advice::describe_item(town, chosen, person), Rect2(640, 206, 154, 36), 15, ui::TEXT);
 		ui::paragraph(panel, advice::describe_needs(chosen), Rect2(640, 244, 154, 36), 15);
 		if (!uses.is_empty() && !uses.has(chosen.kind)) {
 			ui::paragraph(panel, "It does not help with their task.", Rect2(640, 284, 154, 36), 15, ui::BAD);

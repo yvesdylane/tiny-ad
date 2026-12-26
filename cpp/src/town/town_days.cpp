@@ -6,18 +6,6 @@
 
 using namespace godot;
 
-namespace {
-
-/// Adds percent to a [level, percent] pair. Returns true when the level rose.
-bool raise(Array pair, double percent) {
-	const double total = (double)pair[1] + percent;
-	pair[1] = Math::fmod(total, 100.0);
-	pair[0] = (int)pair[0] + (int)(total / 100);
-	return total >= 100;
-}
-
-} // namespace
-
 void Town::pass_time(double seconds) {
 	const double days = seconds / (double)Rules::data()["day_seconds"];
 	eat(days);
@@ -28,9 +16,10 @@ void Town::pass_time(double seconds) {
 		}
 		learn(person, days);
 	}
+	raise_fields_by_work(days);
 	for (const std::unique_ptr<Source> &source : sources) {
 		if (source->days_to_grow > 0) {
-			source->days_to_grow -= days;
+			source->days_to_grow -= days * (source->is_bush() ? 1 + get_effect("fruit") : 1.0);
 			if (source->days_to_grow <= 0) {
 				source->days_to_grow = 0;
 				source->amount = Dictionary(Rules::get("nature")[source->kind])["amount"];
@@ -44,14 +33,8 @@ void Town::pass_time(double seconds) {
 		}
 	}
 	const Dictionary faith = Rules::get("religion");
-	religion = MAX(religion - (double)faith["lost_per_day"] * days, 0.0);
+	religion = MAX(religion - (double)faith["lost_per_day"] * (1 - get_effect("keeps_religion")) * days, 0.0);
 
-	int levels = 0;
-	const Array names = fields.keys();
-	for (int i = 0; i < names.size(); i++) {
-		levels += get_field_level(names[i]);
-	}
-	general_level = MAX((int)Math::round(levels / (double)MAX(names.size(), 1)), 1);
 	if ((day_time += days) >= 1) {
 		day_time -= 1;
 		day++;
@@ -83,7 +66,8 @@ void Town::give_extra_meal() {
 	pay(cost);
 	extra_meal_given = true;
 	const Dictionary rules = Rules::get("morale");
-	food_part = MIN(food_part + (double)rules["extra_meal"], (double)rules["good_food"] + (double)rules["extra_meal"]);
+	const double more = (double)rules["extra_meal"] * (1 + get_effect("feast"));
+	food_part = MIN(food_part + more, (double)rules["good_food"] + more);
 	update_morale();
 }
 
@@ -115,16 +99,9 @@ void Town::learn(Person *person, double days) {
 		if (person->stage != Person::WORKING) {
 			return; // still on the way
 		}
-		const String field = Rules::get_task(person->task)["field"];
-		if (!field.is_empty()) {
-			raise_field(field, get_school_percent(person, field) * days);
-		} else if (person->is_scholar()) {
-			const Array names = fields.keys();
-			for (int i = 0; i < names.size(); i++) {
-				raise_field(names[i], get_school_percent(person, names[i]) * days);
-			}
-		}
-		if ((person->school_days -= days * (1 + get_help("school", "study"))) <= 0) {
+		const double lessons = days * (1 + get_help("school", "study"));
+		study(person, lessons);
+		if ((person->school_days -= lessons) <= 0) {
 			person->school_days = 0;
 			tell("Someone is back from school");
 			share_items();
@@ -134,6 +111,9 @@ void Town::learn(Person *person, double days) {
 	const bool at_school = person->school_days > 0;
 	if ((person->task == "idle" && !at_school) || person->stage == Person::WAITING || person->gathering || person->refusing) {
 		return;
+	}
+	if (person->task == "forge" && !person->order) {
+		return; // nothing to learn from an empty anvil
 	}
 	// School is for the field, not for the person, but those without a field learn to read.
 	const Dictionary work = Rules::get_task(person->task);
@@ -165,38 +145,8 @@ void Town::learn(Person *person, double days) {
 		tell("Someone can become " + Person::with_article(person->get_next_classes()[0].name));
 		changed = true;
 	}
-	if (at_school) {
-		return;
-	}
-	if (String(work["field"]) == "military") { // rises without school, but slowly
-		raise_field("military", get_school_percent(person, "military") * days);
-	} else if (person->task == "study" && person->stage == Person::WORKING && person->is_scholar()) {
-		const Array names = fields.keys();
-		for (int i = 0; i < names.size(); i++) {
-			raise_field(names[i], get_school_percent(person, names[i]) * days);
-		}
-	}
-}
-
-double Town::get_school_percent(const Person *person, const String &field) const {
-	const Dictionary school = Rules::get("school"), work = Rules::get_task(person->task);
-	const Array by_level = school["percent_per_day"];
-	double percent = by_level[0]; // for scholars, who raise every field
-	if (String(work["field"]) == field) {
-		percent = by_level[person->get_skill_level(work.get("skill", "")) < 2 ? 1 : 2];
-	} else {
-		percent *= 1 + person->get_bonus("technology");
-	}
-	if (field == "military") {
-		percent /= (double)school["military_slower"];
-	}
-	return percent / get_field_level(field);
-}
-
-void Town::raise_field(const String &field, double percent) {
-	if (raise(fields[field], percent)) {
-		tell(String(Dictionary(Rules::get("fields")[field])["name"]) + " is now level " + itos(get_field_level(field)));
-		changed = true;
+	if (!at_school && person->task == "study" && person->stage == Person::WORKING) {
+		study(person, days);
 	}
 }
 
@@ -295,6 +245,12 @@ void Town::update_morale() {
 }
 
 void Town::begin_day() {
+	const Array names = fields.keys();
+	for (int i = 0; i < names.size(); i++) {
+		if (get_field_percent(names[i]) >= 100) {
+			tell_of_wall(names[i]);
+		}
+	}
 	const Dictionary rules = Rules::get("morale");
 	extra_meal_given = false;
 	const double too_long = Rules::get("ration")["too_long_days"];

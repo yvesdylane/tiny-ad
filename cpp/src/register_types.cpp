@@ -9,6 +9,7 @@
 #include "rules/rules.h"
 #include "screens/ui_kit.h"
 #include "town/town.h"
+#include "town/town_check.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -32,6 +33,7 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(Game);
 #ifdef DEBUG_ENABLED
 	GDREGISTER_CLASS(PersonCheck);
+	GDREGISTER_CLASS(TownCheck);
 #endif
 }
 

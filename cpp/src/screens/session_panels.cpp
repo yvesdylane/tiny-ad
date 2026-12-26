@@ -141,7 +141,7 @@ void Session::top_bar(Control *parent) {
 
 	x = width / 2 + 60;
 	counter(x, "scroll", [town] { return itos(town->general_level); }, nullptr, [this] { game->open(make_technology_screen()); }, [town]() -> ui::Hint {
-		return { "Technology", KEY_NONE, "The general level is " + itos(town->general_level) + ".", {}, "", "Click to see all fields." };
+		return { "Technology", KEY_NONE, "The general level is " + itos(town->general_level) + "." + (town->get_points_to_next_general() > 0 ? vformat(" The next one takes %d more levels in any fields.", town->get_points_to_next_general()) : String()), {}, "", "Click to see all fields." };
 	});
 	keep(ui::text(bar, "Day " + itos(town->day), Rect2(x + 70, 0, 80, 34), 17, ui::TITLE), [town] { return "Day " + itos(town->day); });
 	ui::hint(ui::drawing(bar, Rect2(x + 68, 5, 70, 28), [town](Control *c) {
@@ -333,8 +333,10 @@ void Session::draw_map_marks(Control *canvas) const {
 		points.push_back(points[0]);
 		canvas->draw_polyline(points, Color::hex(0x6F9BFFFF), 1.5, true);
 	}
+	const bool sees_all = game->town->get_effect("see_animals") > 0;
+	const auto is_seen = [&](const Vector3 &place) { return sees_all || std::any_of(game->town->people.begin(), game->town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->node->get_position().distance_to(place) < 30; }); };
 	for (const std::unique_ptr<Animal> &animal : game->town->animals) { // in the colour that they have in 0 A.D.
-		if (animal->source->amount > 0) {
+		if (animal->source->amount > 0 && is_seen(animal->node->get_position())) {
 			canvas->draw_circle(spot(animal->node->get_position()), 1.3, Color::hex(0xE3828DFF));
 		}
 	}
@@ -486,7 +488,7 @@ void Session::person_details(Control *panel, Person *person) {
 	ui::text(panel, itos(person->level), Rect2(17, 9, 18, 18), 15, ui::SELECTED, ui::HEAVY, ui::CENTER);
 	if (!person->held.is_empty()) {
 		ui::framed(panel, ui::item_picture(person->held.kind, person->held.level), Rect2(67, 67, 29, 29));
-		ui::hint(ui::group(panel, Rect2(67, 67, 29, 29)), [person]() -> ui::Hint { return { person->held.get_name(), KEY_NONE, advice::describe_item(person->held, person) + "." }; });
+		ui::hint(ui::group(panel, Rect2(67, 67, 29, 29)), [this, person]() -> ui::Hint { return { person->held.get_name(), KEY_NONE, advice::describe_item(game->town, person->held, person) + "." }; });
 	}
 
 	const String skill = work.get("skill", "");
@@ -520,7 +522,7 @@ void Session::place_details(Control *panel, Place *place) {
 	const int level = place->node->get_level(), most = Array(rules.get("levels", Array())).size();
 	ui::framed(panel, ui::picture(kind, level), Rect2(5, 5, 94, 94));
 	if (place->needs_builders()) {
-		value_row(panel, 5, [place] { return String(place->built ? "Upgrade" : "Building"); }, [place] { return itos(place->get_progress() * 100) + "%"; }, ui::METER, [place] { return place->get_progress(); });
+		value_row(panel, 5, [place] { return String(place->built ? "Upgrade" : place->moving ? "Moving" : "Building"); }, [place] { return itos(place->get_progress() * 100) + "%"; }, ui::METER, [place] { return place->get_progress(); });
 	} else {
 		value_row(panel, 5, [] { return String("Health"); }, [] { return String("100%"); }, HEALTH, [] { return 1.0f; });
 	}
@@ -563,7 +565,7 @@ void Session::place_details(Control *panel, Place *place) {
 	}
 	const String about = rules.get("info", "");
 	names(panel, get_kind_name(place), [this, place, count, about] {
-		return place->needs_builders() && count() == 0 ? String("Nobody works on it") : !place->built ? String("Building site") : game->town->get_resistance(place).outside ? String("Yours, outside the border") : String("Yours");
+		return place->needs_builders() && count() == 0 ? String("Nobody works on it") : place->moving ? String("Moves here") : !place->built ? String("Building site") : game->town->get_resistance(place).outside ? String("Yours, outside the border") : String("Yours");
 	}, most > 0 ? vformat("Level %d of %d", level, most) : String());
 	ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [this, place, about]() -> ui::Hint { return { get_kind_name(place), KEY_NONE, about }; });
 }
@@ -688,8 +690,19 @@ void Session::commands(Control *panel) {
 								game->refresh();
 							} });
 		}
-		const bool site = std::all_of(places.begin(), places.end(), [](const Place *place) { return !place->built; });
-		list.push_back({ ui::hud_picture("kill"), site ? "Take it away" : "Destroy", KEY_DELETE, site ? "What it cost comes back." : "What it cost does not come back.", [this] { demolish(); } });
+		if (Place *place = places[0]; places.size() == 1 && place->built && !Array(Rules::get("moving")["never"]).has(place->node->get_kind())) {
+			const String lock = game->town->find_missing_to_move(place);
+			list.push_back({ ui::icon("wheelbarrow"), "Move", KEY_NONE, lock.is_empty() ? String("Builders set it up somewhere else, for a quarter of its price. It is closed until then.") : String(lock + String(".")), [this, place, lock] {
+								if (lock.is_empty()) {
+									begin_moving(place);
+								} else {
+									game->town->tell(lock);
+								}
+							} });
+		}
+		const bool site = std::all_of(places.begin(), places.end(), [](const Place *place) { return !place->built && !place->moving; });
+		const int back = Math::round(game->town->get_effect("back") * 100);
+		list.push_back({ ui::hud_picture("kill"), site ? "Take it away" : "Destroy", KEY_DELETE, site ? String("What it cost comes back.") : back > 0 ? vformat("%d%% of what it cost comes back.", back) : String("What it cost does not come back."), [this] { demolish(); } });
 	}
 	const float SIZE = 32, gap = 4, left = (panel->get_size().x - list.size() * (SIZE + gap) + gap) / 2;
 	for (size_t i = 0; i < list.size(); i++) {
@@ -711,6 +724,7 @@ void Session::right_panel(Control *panel) {
 		building_buttons(panel);
 		item_buttons(panel, 2, game->town->find_forge());
 		class_buttons(panel, 3);
+		item_upgrade_button(panel, 3);
 		return;
 	}
 	if (selected.places.empty()) {
@@ -750,28 +764,87 @@ void Session::right_panel(Control *panel) {
 }
 
 void Session::building_buttons(Control *panel) {
-	const std::vector<String> kinds = advice::get_buildings(game->town);
-	for (size_t i = 0; i < kinds.size() && i < 20; i++) {
+	std::vector<String> kinds = advice::get_buildings(game->town);
+	const int PAGES = 1;
+	kinds.erase(std::remove_if(kinds.begin(), kinds.end(), [this](const String &kind) { return (int)Rules::get_building(kind)["tab"] != build_page; }), kinds.end());
+	for (size_t i = 0; i < kinds.size() && i < 18; i++) {
 		const String kind = kinds[i];
+		const int level = advice::get_level(game->town, kind, build_level);
 		const Dictionary rules = Rules::get_building(kind);
 		const String lock = advice::find_building_lock(game->town, kind);
-		const bool pays = game->town->find_missing(Town::get_least_cost(kind)).is_empty();
+		const bool pays = game->town->find_missing(game->town->get_least_cost(kind, level)).is_empty();
 		ui::IconButton button;
-		button.picture = ui::picture(kind);
+		button.picture = ui::picture(kind, level);
 		button.zoom = 1.2;
+		button.count = level > 1 ? itos(level) : String();
 		button.state = !lock.is_empty() ? ui::IconButton::LOCKED : pays ? ui::IconButton::READY : ui::IconButton::TOO_EXPENSIVE;
 		button.chosen = placement && placement->get_kind() == kind;
-		button.action = [this, kind, rules] {
-			const String lock = advice::find_building_lock(game->town, kind), missing = lock.is_empty() ? game->town->find_missing(Town::get_least_cost(kind)) : lock;
+		button.action = [this, kind, level] {
+			const String lock = advice::find_building_lock(game->town, kind), missing = lock.is_empty() ? game->town->find_missing(game->town->get_least_cost(kind, level)) : lock;
 			if (missing.is_empty()) {
 				begin_placing(kind);
 			} else {
 				game->town->tell(missing);
 			}
 		};
-		button.hint = [this, kind, rules]() -> ui::Hint { return { rules["name"], KEY_NONE, rules["info"], rules["cost"], advice::find_building_lock(game->town, kind) }; };
+		button.hint = [this, kind, rules, level]() -> ui::Hint {
+			const String lock = level < build_level ? game->town->find_level_lock(kind, level + 1) : String();
+			return { String(rules["name"]) + (level > 1 ? ", level " + itos(level) : String()), KEY_NONE, rules["info"], game->town->get_build_cost(kind, Building::WALL_LENGTH, false, level), advice::find_building_lock(game->town, kind), lock.is_empty() ? lock : vformat("Level %d at once: %s.", level + 1, lock.to_lower()) };
+		};
 		ui::icon_button(panel, get_slot(i % 10, i / 10), button);
 	}
+	const auto change = [this](int way) {
+		build_level = (build_level - 1 + way + 3) % 3 + 1;
+		game->refresh();
+	};
+	ui::IconButton higher;
+	higher.picture = ui::icon("build");
+	higher.count = itos(build_level);
+	higher.action = [change] { change(1); };
+	higher.right_action = [change] { change(-1); };
+	higher.hint = [this]() -> ui::Hint { return { "Build at level " + itos(build_level), KEY_NONE, "With good technology, new buildings can begin at level 2 or 3. It costs as much as building and upgrading them. Those that can't yet begin at the level they can.", {}, "", "Click for the next level, right click for the one before." }; };
+	ui::icon_button(panel, get_slot(8, 1), higher);
+	if (PAGES > 1) {
+		ui::IconButton more;
+		more.picture = ui::icon("advance");
+		more.count = itos(build_page + 1);
+		more.action = [this, PAGES] {
+			build_page = (build_page + 1) % PAGES;
+			game->refresh();
+		};
+		more.hint = [this]() -> ui::Hint { return { build_page == 0 ? "More to build" : "Back to the buildings", KEY_NONE, "Fences, plants and decorations are on the second page." }; };
+		ui::icon_button(panel, get_slot(9, 1), more);
+	}
+}
+
+/// A better level of what the first of them holds.
+void Session::item_upgrade_button(Control *panel, int row) {
+	Town *town = game->town;
+	const auto here = std::find_if(selected.people.begin(), selected.people.end(), [](const Person *person) { return !person->held.is_empty() && Item{ person->held.kind, person->held.level + 1 }.exists(); });
+	if (here == selected.people.end()) {
+		return;
+	}
+	Person *person = *here;
+	const Item next = { person->held.kind, person->held.level + 1 };
+	const Dictionary cost = town->get_item_upgrade_cost(person->held);
+	const String missing = town->find_missing_to_upgrade(person);
+	ui::IconButton button;
+	button.picture = ui::item_picture(next.kind, next.level);
+	button.over = ui::hud_picture("upgrade");
+	button.state = missing.is_empty() ? ui::IconButton::READY : missing == town->find_missing(cost) ? ui::IconButton::TOO_EXPENSIVE : ui::IconButton::LOCKED;
+	button.action = [this, person] {
+		const String missing = game->town->find_missing_to_upgrade(person);
+		if (missing.is_empty()) {
+			game->town->upgrade_item(person);
+		} else {
+			game->town->tell(missing);
+		}
+		game->refresh();
+	};
+	button.hint = [town, person, next, cost, missing]() -> ui::Hint {
+		return { "Upgrade to: " + next.get_name(), KEY_NONE, "A smith makes the " + person->held.get_name().to_lower() + " a level better, and its owner gets it back. It costs only the difference.\n" + advice::describe_item(town, next, person) + ".", cost, missing == town->find_missing(cost) ? String() : missing };
+	};
+	ui::icon_button(panel, get_slot(9, row), button);
 }
 
 /// The classes that those who are selected can go on to.
@@ -798,7 +871,7 @@ void Session::class_buttons(Control *panel, int row) {
 		}
 	}
 	std::stable_sort(steps.begin(), steps.end(), [](const Step &a, const Step &b) { return !a.ready.empty() && b.ready.empty(); });
-	for (size_t i = 0; i < steps.size() && i < 10; i++) {
+	for (size_t i = 0; i < steps.size() && i < 9; i++) {
 		const Step &step = steps[i];
 		ui::IconButton button;
 		button.picture = ui::icon(step.next.get_icon());
@@ -861,7 +934,7 @@ void Session::item_buttons(Control *panel, int row, Place *forge) {
 			}
 			const String missing = town->find_missing_to_make(item, forge);
 			const bool poor = missing == town->find_missing(town->get_item_cost(item)); // the cost shows that
-			return { item.get_name(), KEY_NONE, String(item.get_kind_rules()["info"]) + "\n" + advice::describe_item(item) + ".\n" + advice::describe_needs(item) + ".", town->get_item_cost(item), poor ? String() : missing, vformat("%d free in the store.", town->count_items(item)) };
+			return { item.get_name(), KEY_NONE, String(item.get_kind_rules()["info"]) + "\n" + advice::describe_item(town, item) + ".\n" + advice::describe_needs(item) + ".", town->get_item_cost(item), poor ? String() : missing, vformat("%d free in the store.", town->count_items(item)) };
 		};
 		ui::icon_button(panel, get_slot(i, row), button);
 	}
@@ -926,11 +999,7 @@ std::vector<Dictionary> Session::get_recruits() const {
 }
 
 String Session::find_recruit_lock(const Dictionary &kind) const {
-	const int general = kind.get("general", 0), military = kind.get("military", 0);
-	if (game->town->general_level < general) {
-		return "Needs general level " + itos(general);
-	}
-	return game->town->get_field_level("military") < military ? "Needs military level " + itos(military) : String();
+	return game->town->find_missing_level(kind.get("needs", Dictionary()));
 }
 
 void Session::recruit_buttons(Control *panel) {
@@ -960,13 +1029,12 @@ void Session::upgrade_button(Control *panel, int row) {
 		return;
 	}
 	const Array next = levels[level];
-	const int people = next[3];
-	const auto find_lock = [this, people]() { return people > game->town->count_people() ? "Needs " + itos(people) + " people in the town" : String(); };
+	const auto find_lock = [this, place]() { return game->town->find_upgrade_lock(place); };
 	ui::IconButton button;
 	button.picture = ui::picture(place->node->get_kind(), level + 1);
 	button.zoom = 1.1;
 	button.over = ui::hud_picture("upgrade");
-	button.state = !find_lock().is_empty() ? ui::IconButton::LOCKED : game->town->find_missing(Town::get_upgrade_cost(place)).is_empty() ? ui::IconButton::READY : ui::IconButton::TOO_EXPENSIVE;
+	button.state = !find_lock().is_empty() ? ui::IconButton::LOCKED : game->town->find_missing(game->town->get_upgrade_cost(place)).is_empty() ? ui::IconButton::READY : ui::IconButton::TOO_EXPENSIVE;
 	button.action = [this, level, find_lock] {
 		Town *town = game->town;
 		String missing = find_lock();
@@ -974,7 +1042,7 @@ void Session::upgrade_button(Control *panel, int row) {
 			if (!missing.is_empty() || one->node->get_level() != level || !one->built || one->needs_builders()) {
 				continue;
 			}
-			missing = town->find_missing(Town::get_upgrade_cost(one));
+			missing = town->find_missing(town->get_upgrade_cost(one));
 			if (missing.is_empty()) {
 				town->start_upgrade(one);
 			}
@@ -989,7 +1057,7 @@ void Session::upgrade_button(Control *panel, int row) {
 	if (reach.size() > level && reach[level] != reach[level - 1]) {
 		text += vformat(" The border grows from %d to %d around it.", reach[level - 1], reach[level]);
 	}
-	button.hint = [this, place, level, text, find_lock]() -> ui::Hint { return { vformat("Upgrade to level %d", level + 1), KEY_NONE, text, Town::get_upgrade_cost(place), find_lock(), "Builders do the work." }; };
+	button.hint = [this, place, level, text, find_lock]() -> ui::Hint { return { vformat("Upgrade to level %d", level + 1), KEY_NONE, text, game->town->get_upgrade_cost(place), find_lock(), "Builders do the work." }; };
 	ui::icon_button(panel, get_slot(0, row), button);
 }
 

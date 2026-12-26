@@ -181,16 +181,18 @@ public:
 		const bool worker = !field.is_empty(), scholar = !worker && person->is_scholar();
 		const Array reading = person->skills.get("knowledge", Array::make(0, 0));
 		const int from = worker ? town->get_field_percent(field) : scholar ? 0 : (int)reading[1];
-		const double per_day = worker ? town->get_school_percent(person, field) : scholar ? (double)Array(school["percent_per_day"])[0] : person->get_skill_speed("knowledge", "study");
+		const double per_day = worker ? 100 * town->get_school_points(person, field) / MAX(town->get_field_points(field), 1) : scholar ? 100 * town->get_school_points(person, "farming") / MAX(town->get_field_points("farming"), 1) : person->get_skill_speed("knowledge", "study");
 		const int to = Math::round(from + per_day * (away ? person->school_days : stay));
 		const int now = worker ? town->get_field_level(field) : (int)reading[0];
+		const bool opens = worker && town->can_open_level(person, field), stuck = worker && !opens && town->get_wall_skill(field) > 0;
+		const int study_left = worker ? (int)Math::ceil(town->get_study_left(field) / town->get_school_speed(person)) : 0;
 		ui::box(panel, Rect2(448, 158, 342, 114));
 		ui::text(panel, worker ? String(Dictionary(fields[field])["name"]) : scholar ? String("All fields") : String("Knowledge"), Rect2(463, 171, 160, 19), 18);
-		ui::text(panel, to >= 100 ? "reaches level " + itos(now + 1) : scholar ? "up to +" + itos(to) + "%" : itos(from) + "% to " + itos(to) + "%",
+		ui::text(panel, to >= 100 && stuck ? String("full, but waits") : to >= 100 ? "reaches level " + itos(now + 1) : scholar ? "up to +" + itos(to) + "%" : itos(from) + "% to " + itos(to) + "%",
 				Rect2(595, 171, 180, 19), 18, ui::GOOD, ui::BOLD, ui::RIGHT);
 		ui::meter(panel, Rect2(463, 198, 312, 14), from, ui::METER, to);
 		const Array notes = school["notes"];
-		ui::paragraph(panel, away ? "At school. Back in " + itos(Math::ceil(person->school_days)) + " days." : worker ? String(notes[level < 2 ? 1 : 2]) : scholar ? String(notes[0]) : String("Knowledge level 2 makes a scholar, who raises every field."), Rect2(463, 222, 312, 44));
+		ui::paragraph(panel, away ? "At school. Back in " + itos(Math::ceil(person->school_days)) + " days." + (opens ? vformat(" Level %d needs %d more days of study.", now + 1, study_left) : String()) : opens ? vformat("Skilled enough to open level %d. It takes %d more days of study, and a full bar.", now + 1, study_left) : stuck ? vformat("Raises the field, but level %d also needs %s of skill %d to study.", now + 1, Dictionary(fields[field])["who"], town->get_wall_skill(field)) : worker ? String(notes[level < 2 ? 1 : 2]) : scholar ? String(notes[0]) : String("Knowledge level 2 makes a scholar, who raises every field."), Rect2(463, 222, 312, 44));
 
 		const int places = town->count_school_places(), used = town->count_students();
 		ui::text(panel, "Places at school", Rect2(448, 286, 200, 16), 16, ui::MUTED, ui::BODY);

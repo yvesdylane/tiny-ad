@@ -35,6 +35,8 @@ Dictionary Town::save() const {
 	saved["morale"] = morale;
 	saved["stock"] = stock.duplicate();
 	saved["fields"] = fields.duplicate(true);
+	saved["studied"] = studied.duplicate();
+	saved["made"] = made.duplicate();
 	saved["ration"] = ration;
 	saved["extra_meal_given"] = extra_meal_given;
 	saved["automatic_rations"] = Array::make(automatic_rations[0], automatic_rations[1], automatic_rations[2]);
@@ -113,6 +115,9 @@ Dictionary Town::save() const {
 		entry["on_wall"] = place->on_wall;
 		entry["work"] = place->work;
 		entry["work_left"] = place->work_left;
+		entry["paid"] = place->paid;
+		entry["spending"] = place->spending;
+		entry["moving"] = place->moving;
 		if (place->has_rally) {
 			entry["rally"] = Array::make(place->rally, get_source_name(place->rally_source), find_number(places, place->rally_place));
 		}
@@ -181,9 +186,16 @@ void Town::restore_animals(const Dictionary &saved) {
 void Town::restore(const Dictionary &saved) {
 	day = saved.get("day", day);
 	day_time = saved.get("day_time", 0);
-	general_level = saved.get("general_level", 1);
 	stock.merge(saved.get("stock", Dictionary()), true);
 	fields.merge(Dictionary(saved.get("fields", Dictionary())).duplicate(true), true);
+	const Array names = fields.keys();
+	for (int i = 0; i < names.size(); i++) { // before there was a highest level
+		Array state = fields[names[i]];
+		state[0] = MIN((int)state[0], (int)Array(Rules::data()["level_points"]).size() + 1);
+	}
+	studied = Dictionary(saved.get("studied", Dictionary())).duplicate();
+	made = Dictionary(saved.get("made", Dictionary())).duplicate();
+	update_technology();
 	ration = saved.get("ration", 100);
 	extra_meal_given = saved.get("extra_meal_given", false);
 	const Array automatic = saved.get("automatic_rations", Array());
@@ -218,6 +230,9 @@ void Town::restore(const Dictionary &saved) {
 		place->on_wall = entry.get("on_wall", false);
 		place->work = entry["work"];
 		place->work_left = entry["work_left"];
+		place->paid = entry.get("paid", Dictionary());
+		place->moving = entry.get("moving", false);
+		place->spending = entry.has("spending") ? (Dictionary)entry["spending"] : !place->built ? get_build_cost(building->get_kind(), building->get_length(), place->on_wall) : place->work_left > 0 ? get_upgrade_cost(place) : Dictionary();
 		show_progress(place);
 	}
 

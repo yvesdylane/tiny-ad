@@ -497,7 +497,14 @@ void Session::send_flare(const Vector3 &where) {
 
 void Session::begin_placing(const String &kind) {
 	aim = NOTHING;
-	placement = Placement::make(game->town, kind);
+	placement = Placement::make(game->town, kind, advice::get_level(game->town, kind, build_level));
+	placement->move(game->camera->get_ground(game->get_mouse()));
+	game->refresh();
+}
+
+void Session::begin_moving(Place *place) {
+	aim = NOTHING;
+	placement = Placement::make_move(game->town, place);
 	placement->move(game->camera->get_ground(game->get_mouse()));
 	game->refresh();
 }
@@ -511,8 +518,9 @@ void Session::place_building(bool again) {
 		return;
 	}
 	placement->build(selected.people);
+	const bool moved = placement->is_move();
 	const Dictionary building = Rules::get_building(kind);
-	if (!again || building.has("once") || !town->find_missing(Town::get_least_cost(kind)).is_empty()) {
+	if (!again || moved || building.has("once") || !town->find_missing(town->get_least_cost(kind, placement->get_level())).is_empty()) {
 		placement.reset();
 	}
 	game->refresh();
@@ -643,12 +651,23 @@ void Session::demolish() {
 		}
 		select(Selection());
 	};
-	if (std::all_of(places.begin(), places.end(), [](const Place *place) { return !place->built; })) {
+	if (std::all_of(places.begin(), places.end(), [](const Place *place) { return !place->built && !place->moving; })) {
 		destroy(); // the cost of a site comes back
 		return;
 	}
 	const String what = places.size() > 1 ? itos(places.size()) + " buildings" : "the " + String(Rules::get_building(places[0]->node->get_kind())["name"]).to_lower();
-	game->open(make_question_screen("Destroy " + what + "?", "It is gone for good, and what it cost does not come back.", "Destroy", destroy));
+	PackedStringArray back;
+	for (const char *name : { "wood", "stone", "iron" }) {
+		int sum = 0;
+		for (const Place *place : places) {
+			sum += (int)game->town->get_refund(place).get(name, 0);
+		}
+		if (sum > 0) {
+			back.push_back(vformat("%d %s", sum, name));
+		}
+	}
+	const String text = back.is_empty() ? String("What it cost does not come back. Building technology 3 gives a part of it back.") : "You get " + String(" and ").join(back) + " back.";
+	game->open(make_question_screen("Destroy " + what + "?", "It is gone for good. " + text, "Destroy", destroy));
 }
 
 void Session::recruit(int number, bool many) {
@@ -684,7 +703,7 @@ void Session::leave() {
 /// A number that is another one when the panels have something else to show.
 int64_t Session::get_state() const {
 	const Town *town = game->town;
-	Array state = Array::make(town->stock.hash(), town->items.hash(), town->count_people(), town->get_room(), (int)town->orders.size(), (int)town->recruits.size(), town->get_idle().size(), town->general_level);
+	Array state = Array::make(town->stock.hash(), town->items.hash(), town->count_people(), town->get_room(), (int)town->orders.size(), (int)town->recruits.size(), town->get_idle().size(), town->general_level, town->get_field_level("building"), town->get_field_level("smithing"), town->has_building("blacksmith"));
 	for (const Person *person : selected.people) {
 		if (selected.people.size() == 1) {
 			state.append_array(Array::make(person->held.kind, person->held.level, person->level, person->load, person->stats[0] + person->stats[1] + person->stats[2] + person->stats[3]));
@@ -692,7 +711,7 @@ int64_t Session::get_state() const {
 		state.append_array(Array::make(person->title, person->task, person->ready, person->school_days > 0, person->gone));
 	}
 	for (const Place *place : selected.places) {
-		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->gone, (int)town->get_inside(place).size(), place->has_rally));
+		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->built, place->gone, (int)town->get_inside(place).size(), place->has_rally));
 	}
 	if (selected.source) {
 		state.append(selected.source->amount > 0);

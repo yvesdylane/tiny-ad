@@ -153,6 +153,7 @@ void Town::begin(const String &name, const Dictionary &saved) {
 	if (animals.empty()) { // a new story, or one from before there were animals
 		add_herds();
 	}
+	update_technology();
 	show_posts();
 	update_territory();
 	update_morale();
@@ -286,7 +287,7 @@ int Town::get_field_level(const String &field) const {
 }
 
 int Town::get_field_percent(const String &field) const {
-	return Array(fields.get(field, Array::make(1, 0)))[1];
+	return MIN((double)Array(fields.get(field, Array::make(1, 0)))[1], 100.0);
 }
 
 bool Town::has_building(const String &kind, int level) const {
@@ -568,6 +569,9 @@ String Town::describe(const Person *person) const {
 	if (is_on_border(person) && !territory.is_empty()) {
 		return person->border_part.is_whole() ? String("Patrols the border") : "Patrols the " + person->border_part.get_side() + " border";
 	}
+	if (waits_at_forge(person)) {
+		return "Waits for an order";
+	}
 	return person->task == "farm" && person->source ? String("Picks fruit") : (String)Rules::get_task(person->task)["list"];
 }
 
@@ -587,7 +591,7 @@ int Town::get_most_workers(const Place *place) const {
 		return get_by_level(place, Rules::get_building("school")["places"]);
 	}
 	const Dictionary most = Rules::get("most_workers");
-	return most.get(kind, most["other"]);
+	return (int)most.get(kind, most["other"]) + (kind == "field" ? (int)get_effect("farmers") : 0);
 }
 
 void Town::gather(Person *person, const Vector3 &goal) {
@@ -717,16 +721,72 @@ void Town::back_to_work(const std::vector<Person *> &group) {
 	}
 }
 
-Dictionary Town::get_upgrade_cost(const Place *place) {
-	const Array levels = Rules::get_building(place->node->get_kind())["levels"];
+namespace {
+
+/// Adds a part of one price to another.
+void add_cost(Dictionary cost, const Dictionary &more, double part = 1) {
+	const Array names = more.keys();
+	for (int i = 0; i < names.size(); i++) {
+		cost[names[i]] = (int)cost.get(names[i], 0) + (int)Math::round((int)more[names[i]] * part);
+	}
+}
+
+/// What it takes from this level to the next one.
+Dictionary get_level_cost(const String &kind, int level) {
+	const Array levels = Rules::get_building(kind).get("levels", Array());
 	Dictionary cost;
-	if (place->node->get_level() < levels.size()) {
-		const Array next = levels[place->node->get_level()];
-		const double share = place->node->is_short() ? 0.5 : 1;
-		cost["wood"] = (int)Math::round((int)next[1] * share);
-		cost["stone"] = (int)Math::round((int)next[2] * share);
+	if (level < levels.size()) {
+		const Array next = levels[level];
+		cost["wood"] = next[1];
+		cost["stone"] = next[2];
 	}
 	return cost;
+}
+
+} // namespace
+
+Dictionary Town::get_upgrade_cost(const Place *place) const {
+	Dictionary cost;
+	add_cost(cost, get_level_cost(place->node->get_kind(), place->node->get_level()), place->node->is_short() ? 0.5 : 1);
+	if (cost.has("wood")) {
+		cost["wood"] = (int)Math::round((int)cost["wood"] * (1 - get_effect("less_wood")));
+	}
+	return cost;
+}
+
+String Town::find_upgrade_lock(const Place *place) const {
+	const Array levels = Rules::get_building(place->node->get_kind()).get("levels", Array());
+	const int next = place->node->get_level() + 1;
+	if (next > levels.size()) {
+		return "It is at its highest level";
+	}
+	const String missing = find_missing_level(Rules::get("upgrade_needs").get(itos(next), Dictionary()));
+	const int needed = Array(levels[next - 1])[3];
+	return missing.is_empty() && needed > count_people() ? "Needs " + itos(needed) + " people in the town" : missing;
+}
+
+String Town::find_level_lock(const String &kind, int level) const {
+	if (level <= 1) {
+		return "";
+	}
+	const Array levels = Rules::get_building(kind).get("levels", Array()), direct = Rules::data()["direct"];
+	if (level > levels.size()) {
+		return "There is no such level";
+	}
+	String missing;
+	for (int i = 0; i < direct.size(); i++) {
+		const Dictionary rule = direct[i];
+		if ((int)rule["level"] != level || (rule.has("kinds") && !Array(rule["kinds"]).has(kind))) {
+			continue;
+		}
+		const String one = find_missing_level(rule["needs"]);
+		if (one.is_empty()) {
+			const int needed = Array(levels[level - 1])[3];
+			return needed > count_people() ? "Needs " + itos(needed) + " people in the town" : String();
+		}
+		missing = missing.is_empty() ? one : missing; // the first is the easiest
+	}
+	return missing;
 }
 
 Dictionary Town::get_recruit_cost(const Dictionary &kind, int count) {
@@ -747,9 +807,9 @@ double get_work(const Dictionary &cost) {
 } // namespace
 
 void Town::start_upgrade(Place *place) {
-	const Dictionary cost = get_upgrade_cost(place);
-	pay(cost);
-	place->work = place->work_left = get_work(cost);
+	place->spending = get_upgrade_cost(place);
+	pay(place->spending);
+	place->work = place->work_left = get_work(place->spending);
 }
 
 void Town::stop_work(Place *place) {
@@ -759,7 +819,8 @@ void Town::stop_work(Place *place) {
 	}
 	place->work = place->work_left = 0;
 	show_progress(place);
-	pay(get_upgrade_cost(place), -1);
+	pay(place->spending, -1);
+	place->spending = Dictionary();
 	for (const std::unique_ptr<Person> &person : people) {
 		if (person->place == place) {
 			decide(person.get());
@@ -767,19 +828,93 @@ void Town::stop_work(Place *place) {
 	}
 }
 
-void Town::remove(Place *place) {
-	if (place->gone) {
-		return;
+/// What was paid for something that stands, or its price when it was there from the beginning.
+Dictionary Town::get_paid(const Place *place) {
+	Dictionary paid = place->paid.duplicate();
+	if (paid.is_empty() && (place->built || place->moving)) {
+		const String kind = place->node->get_kind();
+		const double part = place->node->is_short() ? 0.5 : 1;
+		add_cost(paid, Rules::get_building(kind).get("cost", Dictionary()), part);
+		for (int level = 1; level < place->node->get_level(); level++) {
+			add_cost(paid, get_level_cost(kind, level), part);
+		}
 	}
+	return paid;
+}
+
+Dictionary Town::get_refund(const Place *place) const {
+	Dictionary back = place->spending.duplicate();
+	if (place->built || place->moving) {
+		const Dictionary paid = get_paid(place);
+		const Array names = paid.keys();
+		for (int i = 0; i < names.size(); i++) {
+			back[names[i]] = (int)back.get(names[i], 0) + (int)((int)paid[names[i]] * get_effect("back"));
+		}
+	}
+	return back;
+}
+
+String Town::find_missing_to_move(const Place *place) const {
+	if (Array(Rules::get("moving")["never"]).has(place->node->get_kind())) {
+		return "This can't be moved";
+	}
+	if (!place->built || place->needs_builders()) {
+		return "The builders have to finish it first";
+	}
+	return get_effect("move") > 0 ? String() : find_missing_level(Dictionary(Rules::get("moving")["needs"]));
+}
+
+Dictionary Town::get_move_cost(const Place *place) const {
+	const String kind = place->node->get_kind();
+	const double part = Rules::get("moving")["cost"];
+	Dictionary cost;
+	add_cost(cost, Rules::get_building(kind)["cost"], part);
+	for (int level = 1; level < place->node->get_level(); level++) {
+		add_cost(cost, get_level_cost(kind, level), part);
+	}
+	return cost;
+}
+
+/// Everyone who was at a place that closed looks for something else.
+void Town::leave_place(const Place *place) {
 	for (size_t i = recruits.size(); i > 0; i--) {
 		if (recruits[i - 1]->at == place) {
 			stop_recruit(recruits[i - 1].get());
 		}
 	}
-	if (!place->built) {
-		pay(get_build_cost(place->node->get_kind(), place->node->get_length(), place->on_wall), -1);
-	} else if (place->needs_builders()) {
-		pay(get_upgrade_cost(place), -1);
+	for (const std::unique_ptr<Person> &person : people) {
+		if (person->place == place || (person->store == place && person->delivering && !person->gathering)) {
+			set_inside(person.get(), false);
+			decide(person.get());
+		}
+	}
+}
+
+void Town::move(Place *place, const Vector3 &position, float turn, const std::vector<Person *> &group) {
+	if (place->gone || !find_missing_to_move(place).is_empty()) {
+		return;
+	}
+	place->spending = get_move_cost(place);
+	pay(place->spending);
+	place->built = false;
+	place->moving = true;
+	place->work = place->work_left = get_work(place->spending);
+	leave_place(place);
+	place->node->set_position(position);
+	place->node->set_rotation(Vector3(0, turn, 0));
+	show_progress(place);
+	clear_ground(place);
+	update_territory();
+	begin_site(place, group);
+	changed = true;
+}
+
+void Town::remove(Place *place, bool lost) {
+	if (place->gone) {
+		return;
+	}
+	if (!lost) {
+		pay(get_refund(place), -1);
 	}
 	place->work = place->work_left = 0;
 	place->gone = true;
@@ -797,7 +932,7 @@ void Town::remove(Place *place) {
 		wall->set_position(place->node->get_position());
 		wall->set_rotation(place->node->get_rotation());
 		world->add_child(wall);
-		add_place(wall);
+		add_place(wall)->paid = place->paid;
 	}
 	paths_changed = true;
 	update_territory();
@@ -815,11 +950,8 @@ void Town::remove(Place *place) {
 				*chosen = nullptr;
 			}
 		}
-		if (person->place == place || (person->store == place && person->delivering && !person->gathering)) {
-			set_inside(person.get(), false);
-			decide(person.get());
-		}
 	}
+	leave_place(place);
 }
 
 void Town::start_recruit(const Dictionary &kind, Place *at, int count) {
@@ -848,8 +980,11 @@ void Town::set_rally(Place *place, const Vector3 &goal, Source *source, Place *w
 	place->rally_place = work == place ? nullptr : work;
 }
 
-Dictionary Town::get_build_cost(const String &kind, float length, bool on_wall) {
+Dictionary Town::get_build_cost(const String &kind, float length, bool on_wall, int level) const {
 	Dictionary cost = Dictionary(Rules::get_building(kind)["cost"]).duplicate();
+	for (int i = 1; i < level; i++) { // the same as building and upgrading it
+		add_cost(cost, get_level_cost(kind, i));
+	}
 	double part = 1;
 	if (kind == "wall") {
 		part = length < Building::WALL_LENGTH * 0.75 ? 0.5 : 1;
@@ -858,7 +993,7 @@ Dictionary Town::get_build_cost(const String &kind, float length, bool on_wall) 
 	}
 	const Array names = cost.keys();
 	for (int i = 0; i < names.size(); i++) {
-		cost[names[i]] = (int)Math::round((int)cost[names[i]] * part);
+		cost[names[i]] = (int)Math::round((int)cost[names[i]] * part * (names[i] == String("wood") ? 1 - get_effect("less_wood") : 1.0));
 	}
 	return cost;
 }
@@ -888,7 +1023,7 @@ Vector2 Town::get_plot(const Building *building) {
 	return plot;
 }
 
-bool Town::is_free(const String &kind, const Vector3 &position, float turn, float length) const {
+bool Town::is_free(const String &kind, const Vector3 &position, float turn, float length, const Place *except) const {
 	const bool wall = kind == "wall" || kind == "gate";
 	Vector2 mine[4], theirs[4], plot = ::get_plot(kind);
 	Vector3 ends[2], other_ends[2];
@@ -898,6 +1033,9 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 	}
 	get_corners(plot, position, turn, mine);
 	for (const std::unique_ptr<Place> &place : places) {
+		if (place.get() == except) {
+			continue;
+		}
 		const Building *other = place->node;
 		const Vector3 center = other->get_position();
 		if (kind == "gate" && other->get_kind() == "wall" && !other->is_short() && center.distance_to(position) < 0.5) {
@@ -946,15 +1084,19 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 }
 
 /// Pays for a building and puts it there, with its ground cleared.
-Place *Town::mark_site(const String &kind, const Vector3 &position, float turn, float length) {
+Place *Town::mark_site(const String &kind, const Vector3 &position, float turn, float length, int level) {
 	const bool on_wall = find_wall_under(kind, position) != nullptr;
-	const Dictionary cost = get_build_cost(kind, length, on_wall);
+	const Dictionary cost = get_build_cost(kind, length, on_wall, level);
 	pay(cost);
-	int level = 1;
+	Dictionary paid;
 	Place *old = kind == "gate" ? find_wall_for_gate(position, 0.5) : nullptr;
 	if (old) { // a gate in a wall is as strong as the wall
-		level = old->built ? old->node->get_level() : 1;
-		remove(old);
+		level = MAX(level, old->built ? old->node->get_level() : 1);
+		if (old->built) { // it stays paid for, as a part of the gate
+			paid = get_paid(old);
+			pay(old->spending, -1);
+		}
+		remove(old, old->built);
 	}
 	Building *building = memnew(Building);
 	building->set_kind(kind);
@@ -966,22 +1108,24 @@ Place *Town::mark_site(const String &kind, const Vector3 &position, float turn, 
 	Place *place = add_place(building);
 	place->built = false;
 	place->on_wall = on_wall;
+	place->paid = paid;
+	place->spending = cost;
 	place->work = place->work_left = get_work(cost);
 	show_progress(place);
 	clear_ground(place);
 	return place;
 }
 
-Place *Town::build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group, float length) {
-	Place *place = mark_site(kind, position, turn, length);
+Place *Town::build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group, float length, int level) {
+	Place *place = mark_site(kind, position, turn, length, level);
 	begin_site(place, group);
 	return place;
 }
 
-Dictionary Town::get_wall_cost(const std::vector<WallPiece> &pieces) {
+Dictionary Town::get_wall_cost(const std::vector<WallPiece> &pieces, int level) const {
 	Dictionary cost;
 	for (const WallPiece &piece : pieces) {
-		const Dictionary part = get_build_cost("wall", piece.length);
+		const Dictionary part = get_build_cost("wall", piece.length, false, level);
 		const Array names = part.keys();
 		for (int i = 0; i < names.size(); i++) {
 			cost[names[i]] = (int)cost.get(names[i], 0) + (int)part[names[i]];
@@ -990,10 +1134,10 @@ Dictionary Town::get_wall_cost(const std::vector<WallPiece> &pieces) {
 	return cost;
 }
 
-void Town::build_wall(const std::vector<WallPiece> &pieces, const std::vector<Person *> &group) {
+void Town::build_wall(const std::vector<WallPiece> &pieces, const std::vector<Person *> &group, int level) {
 	Place *first = nullptr;
 	for (const WallPiece &piece : pieces) {
-		Place *place = mark_site("wall", piece.place, piece.turn, piece.length);
+		Place *place = mark_site("wall", piece.place, piece.turn, piece.length, level);
 		first = first ? first : place;
 	}
 	if (first) {

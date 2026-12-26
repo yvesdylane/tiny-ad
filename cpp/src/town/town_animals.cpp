@@ -254,6 +254,9 @@ void Town::hit(Animal *animal, double damage, const Vector3 &from) {
 	if (animal->health <= 0) {
 		animal->health = 0;
 		animal->stage = Animal::DEAD;
+		if (!made.has("hunting " + animal->source->kind + " 1")) { // later ones bring no more than the work itself
+			raise_field_by_making("hunting", animal->source->kind);
+		}
 		animal->node->set_animation("death");
 	}
 	changed = true;
@@ -290,7 +293,7 @@ bool Town::stalks(const Person *person) const {
 
 double Town::get_reach(const Person *person) const {
 	const Dictionary rules = Rules::get("hunting");
-	return Dictionary(rules["reach"]).get(person->held.kind, rules["reach_by_hand"]);
+	return (double)Dictionary(rules["reach"]).get(person->held.kind, rules["reach_by_hand"]) * (person->held.kind == "bow" ? 1 + get_effect("arrows") : 1.0);
 }
 
 /// Goes after the animal, or shoots or strikes when it is near enough.

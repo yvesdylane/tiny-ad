@@ -1,0 +1,43 @@
+#pragma once
+
+#include <godot_cpp/classes/node3d.hpp>
+
+namespace godot {
+
+class Town;
+
+/// Lets tests/check_town.gd try the rules of a town without screens. Only in debug builds.
+/// People and buildings are named by their number, as in the saved town.
+class TownCheck : public Node3D {
+	GDCLASS(TownCheck, Node3D)
+
+public:
+	void begin(const String &start, const Dictionary &saved);
+	Dictionary save() const;
+	void pass_days(double days);
+
+	void set_field(const String &field, int level, double percent);
+	void raise_field(const String &field, double points);
+	/// Changes the class, the skills or the stats.
+	void set_person(int number, const Dictionary &values);
+	void set_task(const PackedInt32Array &group, const String &task);
+	void send(const PackedInt32Array &group, int place);
+	void send_to_school(int number, int days);
+	/// Returns what is missing, or nothing when it stands now, finished at once.
+	String build(const String &kind, const Vector3 &position, int level, bool finish);
+	String upgrade(int place, bool finish);
+	String move(int place, const Vector3 &position, bool finish);
+	void remove(int place, bool lost);
+	String order(const String &kind, int level);
+	String upgrade_item(int number);
+	/// Numbers about the town, the people and the buildings that a saved town does not have.
+	Dictionary look() const;
+
+protected:
+	static void _bind_methods();
+
+private:
+	Town *town = nullptr;
+};
+
+} // namespace godot
