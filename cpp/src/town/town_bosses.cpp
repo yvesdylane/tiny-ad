@@ -27,27 +27,27 @@ Vector3 get_front(const Creature *creature, const Vector3 &goal) {
 // Areas
 
 /// A wide open place far from the town, best at the edge of the round map.
-Vector3 Town::find_area(const CreatureKind &kind) const {
-	const float reach = get_map_size() * (double)Rules::get("wild")["map_part"] - kind.area * 0.4f;
+Vector3 Town::find_area(float area) const {
+	const float reach = get_map_size() * (double)Rules::get("wild")["map_part"] - area * 0.4f;
 	Vector3 best = Vector3(0, 0, reach);
 	double least = 1e9;
 	for (int i = 0; i < 400; i++) {
 		const Vector3 spot = Vector3(reach * Math::sqrt(random->randf_range(0.2, 1)), 0, 0).rotated(UP, random->randf_range(0, Math::TAU));
-		double wrong = MAX(kind.area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + (reach - spot.length()) * 0.1;
+		double wrong = MAX(area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + (reach - spot.length()) * 0.1;
 		for (int k = 0; k < 12; k++) {
 			for (const float beyond : { 2.0f, 6.0f, 10.0f }) { // guards walk along the border
-				wrong += territory.has(spot + Vector3(kind.area + beyond, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
+				wrong += territory.has(spot + Vector3(area + beyond, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
 			}
 		}
 		for (const std::unique_ptr<CreatureGroup> &other : groups) {
 			const CreatureKind &one = CreatureKind::find(other->kind);
-			const float room = kind.area + (one.is_boss() ? one.area + 4 : one.roam + 4);
-			wrong += MAX(room - other->home.distance_to(spot), 0.0f) * (one.is_boss() ? 3 : 1);
+			const float room = area + 4 + (one.is_boss() ? one.area : other->stage > 0 ? get_town_size(3) : one.roam);
+			wrong += MAX(room - other->home.distance_to(spot), 0.0f) * (one.is_boss() || other->stage > 0 ? 3 : 1);
 		}
 		for (const std::unique_ptr<Source> &source : sources) {
 			if (!source->creature && !source->is_gone()) {
 				const float away = source->node->get_position().distance_to(spot);
-				wrong += away < 9 ? 5 : away < kind.area && source->kind.ends_with("deposit") ? 8 : 0; // the town needs those that are there from the start
+				wrong += away < 9 ? 5 : away < area && source->kind.ends_with("deposit") ? 8 : 0; // the town needs those that are there from the start
 			}
 		}
 		if (wrong >= least) {

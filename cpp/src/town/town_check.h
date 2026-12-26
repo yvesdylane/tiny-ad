@@ -39,6 +39,18 @@ public:
 	/// Puts an enemy somewhere, who goes for someone.
 	void bring_enemy(const String &kind, const Vector3 &position, int victim);
 	void clear_enemies();
+	/// Makes a town of monsters around a place, at a stage from 1 to 3, with everyone who belongs there.
+	void add_monster_town(const String &kind, int stage, const Vector3 &position);
+	/// Kills all but some of a town of monsters. Its chief dies first.
+	void thin_out(int town, int left);
+	/// Hits every building of a kind in a town of monsters.
+	void strike(int town, const String &what, const String &weapon, double points);
+	/// Sends people to break the nearest building of a kind.
+	void attack(const PackedInt32Array &group, int town, const String &what);
+	void raid(int town);
+	/// Buys what a town of monsters offers.
+	void trade(int town, int offer);
+	void place_person(int number, const Vector3 &position);
 	/// Returns what is missing, or nothing when its site stands there, or the machine itself.
 	String make_machine(int workshop, const String &kind, bool finish);
 	/// Sends a machine somewhere, or after the living creature with this number.

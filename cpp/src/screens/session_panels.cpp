@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/time.hpp>
 
 #include <algorithm>
+#include <map>
 
 using namespace godot;
 
@@ -347,9 +348,17 @@ void Session::draw_map_marks(Control *canvas) const {
 			canvas->draw_arc(middle, middle.distance_to(spot(creature->group->home + Vector3(creature->kind->area, 0, 0))), 0, Math::TAU, 32, Color::hex(0xE02A20C0), 1.2, true);
 		}
 	}
+	for (const std::unique_ptr<CreatureGroup> &group : game->town->groups) {
+		if (group->stage > 0 && group->noticed) {
+			const Vector2 middle = spot(group->home);
+			const Color color = Color::hex(group->is_friend() ? 0x6F9BFFFF : 0xE02A20FF);
+			canvas->draw_arc(middle, game->town->get_town_size(group->stage) * scale, 0, Math::TAU, 32, color, 1.6, true);
+			canvas->draw_rect(Rect2(middle - Vector2(2.5, 2.5), Vector2(5, 5)), color);
+		}
+	}
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // in the colour that they have in 0 A.D.
 		if (creature->source->amount > 0 && is_seen(creature->node->get_position())) {
-			const bool dangerous = creature->is_alive() && (creature->kind->is_dangerous() || creature->stage == Creature::FIGHTING);
+			const bool dangerous = creature->is_alive() && !creature->group->is_friend() && (creature->kind->is_dangerous() || creature->stage == Creature::FIGHTING);
 			canvas->draw_circle(spot(creature->node->get_position()), dangerous ? 1.8 : 1.3, Color::hex(dangerous ? 0xE02A20FF : 0xE3828DFF));
 		}
 	}
@@ -483,6 +492,8 @@ void Session::middle_panel(Control *panel) {
 		person_details(panel, selected.people[0]);
 	} else if (!selected.places.empty()) {
 		place_details(panel, selected.places[0]);
+	} else if (selected.dwelling) {
+		dwelling_details(panel, selected.dwelling);
 	} else {
 		source_details(panel, selected.source);
 	}
@@ -683,6 +694,32 @@ void Session::source_details(Control *panel, Source *source) {
 	names(panel, get_source_name(source), [about] { return about; }, source->creature ? "Wild animal" : "Nature");
 }
 
+const CreatureGroup *Session::get_monster_town() const {
+	const CreatureGroup *group = selected.dwelling ? selected.dwelling->group : selected.source && selected.source->creature ? selected.source->creature->group : nullptr;
+	return group && group->stage > 0 ? group : nullptr;
+}
+
+/// Its health, and the town that it belongs to.
+void Session::dwelling_details(Control *panel, Dwelling *dwelling) {
+	const CreatureGroup *group = dwelling->group;
+	const CreatureKind &kind = CreatureKind::find(group->kind);
+	Town *town = game->town;
+	static const std::map<String, String> NAMES = { { "home", "Home" }, { "store", "Storehouse" }, { "hall", "Great hall" }, { "wall", "Wall" }, { "gate", "Gate" }, { "tower", "Tower" } };
+	ui::framed(panel, ui::hud_picture(kind.id), Rect2(5, 5, 94, 94));
+	value_row(panel, 5, [] { return String("Health"); }, [dwelling] { return itos(Math::ceil(dwelling->health)) + "/" + itos(dwelling->full); }, HEALTH, [dwelling] { return (float)dwelling->get_health_share(); });
+	const auto count = [town, group] { return town->count_alive(group); };
+	if (group->is_friend()) {
+		value_row(panel, 28, [] { return String("Loyalty"); }, [group] { return itos(Math::round(group->loyalty)) + "/100"; }, LEARNING, [group] { return (float)group->loyalty / 100; });
+	}
+	const auto living = [count, &kind] { return itos(count()) + " " + kind.name.to_lower() + (count() == 1 || kind.id == "lizardfolk" ? "" : "s") + " live here"; };
+	keep(ui::text(panel, living(), Rect2(105, 54, 118, 16), 13), living);
+	if (town->find_chief(group)) {
+		ui::text(panel, "They have a chief", Rect2(105, 72, 118, 16), 13, ui::SELECTED);
+	}
+	names(panel, NAMES.at(dwelling->what), [group] { return Town::get_town_name(group); }, group->is_friend() ? "Your friends" : kind.mode == CreatureKind::ATTACK ? "Monsters" : "Peaceful until you attack");
+	ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [group]() -> ui::Hint { return { Town::get_town_name(group), KEY_NONE, group->is_friend() ? "They bring food every day and come when you are attacked. Keep the morale high, or they rise against you." : "It falls when its chief is dead and few of the others are left." }; });
+}
+
 /// A field for each class or kind of building, with how many there are.
 void Session::many_details(Control *panel) {
 	struct Kind {
@@ -821,6 +858,19 @@ void Session::commands(Control *panel) {
 		const bool site = std::all_of(places.begin(), places.end(), [](const Place *place) { return !place->built && !place->moving; });
 		const int back = Math::round(game->town->get_effect("back") * 100);
 		list.push_back({ ui::hud_picture("kill"), site ? "Take it away" : "Destroy", KEY_DELETE, site ? String("What it cost comes back.") : back > 0 ? vformat("%d%% of what it cost comes back.", back) : String("What it cost does not come back."), [this] { demolish(); } });
+	}
+	if (const CreatureGroup *group = get_monster_town(); group && selected.people.empty() && !group->is_friend()) {
+		const Array trades = Town::get_trades(group);
+		for (int i = 0; i < trades.size(); i++) {
+			const Dictionary offer = trades[i], cost = offer["gives"];
+			const Array kinds = cost.keys();
+			String price;
+			for (int k = 0; k < kinds.size(); k++) {
+				price += (k > 0 ? " and " : "") + itos(cost[kinds[k]]) + " " + (String)kinds[k];
+			}
+			const String goods = vformat("%d %ss of level %d", offer["count"], offer["item"], offer["level"]);
+			list.push_back({ ui::item_picture(offer["item"], offer["level"]), "Trade: " + goods, KEY_NONE, "They want " + price + ". Send someone near their town first, but not too close.", [this, group, i] { game->town->trade(group, i); } });
+		}
 	}
 	const float SIZE = 32, gap = 4, left = (panel->get_size().x - list.size() * (SIZE + gap) + gap) / 2;
 	for (size_t i = 0; i < list.size(); i++) {

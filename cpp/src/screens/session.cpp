@@ -92,6 +92,9 @@ void Session::Selection::forget_gone() {
 	if (source && source->amount <= 0) {
 		source = nullptr;
 	}
+	if (dwelling && dwelling->health <= 0) {
+		dwelling = nullptr;
+	}
 }
 
 void Session::Selection::add(const Selection &other) {
@@ -234,6 +237,7 @@ Session::Goal Session::look(const Vector2 &point) const {
 	found.person = sight.person;
 	found.source = sight.source;
 	found.place = sight.place;
+	found.dwelling = sight.dwelling;
 	return found;
 }
 
@@ -273,6 +277,7 @@ void Session::tap(const Vector2 &point) {
 		touched.places.push_back(goal.place);
 	} else {
 		touched.source = goal.source;
+		touched.dwelling = goal.dwelling;
 	}
 	const bool twice = now() - last_tap_time < DOUBLE_CLICK && last_tap.distance_to(point) < 12;
 	last_tap = point;
@@ -322,10 +327,10 @@ void Session::drop(const Vector2 &point) {
 		}
 	}
 	if (aim == ATTACK) {
-		std::vector<Creature *> enemies;
+		std::vector<Fighter *> enemies;
 		for (const std::unique_ptr<Creature> &creature : game->town->creatures) {
 			const Vector3 middle = creature->get_position() + Vector3(0, 1, 0);
-			if (creature->is_alive() && !game->camera->is_position_behind(middle) && box.has_point(game->camera->get_screen(middle))) {
+			if (creature->is_alive() && !creature->group->is_friend() && !game->camera->is_position_behind(middle) && box.has_point(game->camera->get_screen(middle))) {
 				enemies.push_back(creature.get());
 			}
 		}
@@ -447,14 +452,14 @@ void Session::train(Place *place) {
 }
 
 /// Everyone selected attacks one of these.
-void Session::attack(const std::vector<Creature *> &enemies) {
+void Session::attack(const std::vector<Fighter *> &enemies) {
 	if (enemies.empty()) {
 		game->town->tell("There is nobody to attack there");
 		return;
 	}
 	game->town->attack(selected.people, enemies);
-	for (const Creature *creature : enemies) {
-		show_goal({ creature->get_position() });
+	for (const Fighter *enemy : enemies) {
+		show_goal({ enemy->get_position() });
 	}
 }
 
@@ -468,9 +473,12 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 		std::vector<Place *> machines;
 		std::copy_if(selected.places.begin(), selected.places.end(), std::back_inserter(machines), [](const Place *place) { return place->built && Town::is_machine(place); });
 		if (!machines.empty()) {
-			Creature *creature = goal.source && goal.source->creature && goal.source->creature->is_alive() ? goal.source->creature : nullptr;
-			town->drive(machines, goal.ground, creature);
-			show_goal({ creature ? creature->get_position() : goal.ground });
+			Fighter *enemy = goal.dwelling;
+			if (goal.source && goal.source->creature && goal.source->creature->is_alive()) {
+				enemy = goal.source->creature;
+			}
+			town->drive(machines, goal.ground, enemy);
+			show_goal({ enemy ? enemy->get_position() : goal.ground });
 			return;
 		}
 		for (Place *place : selected.places) { // new people go there
@@ -482,6 +490,14 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 		return;
 	}
 	const std::vector<Person *> &people = selected.people;
+	if (goal.dwelling && (what == ATTACK || what == NOTHING) && !later) {
+		if (goal.dwelling->group->is_friend()) {
+			town->tell("They are your friends");
+		} else {
+			attack({ goal.dwelling });
+		}
+		return;
+	}
 	if (what == PATROL && !later && town->get_territory().get_distance_to_border(goal.ground) < BORDER_REACH) {
 		town->patrol_border(people);
 		show_goal({ goal.ground });
@@ -508,13 +524,13 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 			float least = NEAR_ENEMY;
 			for (const std::unique_ptr<Creature> &creature : town->creatures) {
 				const float away = creature->get_position().distance_to(goal.ground);
-				if (creature->is_alive() && creature->kind->mode != CreatureKind::RUN && away < least) {
+				if (creature->is_alive() && creature->kind->mode != CreatureKind::RUN && !creature->group->is_friend() && away < least) {
 					least = away;
 					enemy = creature.get();
 				}
 			}
 		}
-		attack(enemy ? std::vector<Creature *>{ enemy } : std::vector<Creature *>());
+		attack(enemy ? std::vector<Fighter *>{ enemy } : std::vector<Fighter *>());
 	} else if (what == REPAIR && !(goal.place && goal.place->needs_work())) {
 		town->tell("There is nothing to build or repair there");
 	} else {
@@ -769,6 +785,9 @@ int64_t Session::get_state() const {
 		state.append(selected.source->amount > 0);
 		state.append(selected.source->creature && selected.source->creature->is_alive());
 	}
+	if (selected.dwelling) {
+		state.append_array(Array::make(selected.dwelling->health > 0, selected.dwelling->group->stage, selected.dwelling->group->is_friend()));
+	}
 	return state.hash();
 }
 
@@ -893,6 +912,9 @@ void Session::draw_selection(Control *canvas) const {
 	if (selected.source && !camera->is_position_behind(selected.source->node->get_position())) {
 		draw_ring(canvas, get_circle(camera, selected.source->node->get_position(), get_ring_size(selected.source), 28), Color(1, 1, 1));
 	}
+	if (selected.dwelling && selected.dwelling->health > 0 && !camera->is_position_behind(selected.dwelling->get_position())) {
+		draw_ring(canvas, get_circle(camera, selected.dwelling->get_position(), selected.dwelling->girth + 1.5, 28), Color(1, 1, 1));
+	}
 	// What the mouse is on, faintly
 	if (hover.person && !hover.person->gone && !contains(selected.people, hover.person)) {
 		draw_ring(canvas, get_circle(camera, hover.person->node->get_position(), 1.6, 20), Color(PLAYER, 0.5));
@@ -900,6 +922,8 @@ void Session::draw_selection(Control *canvas) const {
 		draw_ring(canvas, get_plot(camera, hover.place), Color(PLAYER, 0.5));
 	} else if (hover.source && hover.source != selected.source) {
 		draw_ring(canvas, get_circle(camera, hover.source->node->get_position(), get_ring_size(hover.source), 28), Color(1, 1, 1, 0.5));
+	} else if (hover.dwelling && hover.dwelling->health > 0 && hover.dwelling != selected.dwelling) {
+		draw_ring(canvas, get_circle(camera, hover.dwelling->get_position(), hover.dwelling->girth + 1.5, 28), Color(1, 1, 1, 0.5));
 	}
 }
 
@@ -951,7 +975,12 @@ void Session::draw_health(Control *canvas) const {
 	}
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) {
 		if (creature->is_alive() && (creature->get_health_share() < 0.995 || creature->quiet < 3 || selected.source == creature->source)) {
-			draw(*creature, creature->node->get_height() + creature->lift + 0.8, creature->stage == Creature::FIGHTING || creature->kind->is_dangerous() ? Color::hex(0xE02A20FF) : Color::hex(0xE0B030FF));
+			draw(*creature, creature->node->get_height() + creature->lift + 0.8, creature->group->is_friend() ? Color::hex(0x5C9BFFFF) : creature->stage == Creature::FIGHTING || creature->kind->is_dangerous() ? Color::hex(0xE02A20FF) : Color::hex(0xE0B030FF));
+		}
+	}
+	for (const std::unique_ptr<Dwelling> &dwelling : game->town->dwellings) {
+		if (dwelling->health > 0 && (dwelling->health < dwelling->full || selected.dwelling == dwelling.get())) {
+			draw(*dwelling, Object::cast_to<MeshInstance3D>(dwelling->node)->get_aabb().size.y + 1, dwelling->group->is_friend() ? Color::hex(0x5C9BFFFF) : Color::hex(0xE02A20FF));
 		}
 	}
 }

@@ -173,18 +173,28 @@ Dictionary Town::save() const {
 Array Town::save_creatures() const {
 	Array list;
 	for (const std::unique_ptr<CreatureGroup> &group : groups) {
+		if (group->base) {
+			continue;
+		}
 		Array members;
 		for (const std::unique_ptr<Creature> &creature : creatures) {
-			if (creature->group == group.get()) {
+			if (creature->group == group.get() || creature->group->base == group.get()) { // who is on a raid is at home again
 				const CreatureModel *node = creature->node;
 				PackedFloat64Array waits; // some take many minutes
 				for (const double wait : creature->waits) {
 					waits.push_back(wait);
 				}
-				members.push_back(Array::make(node->get_coat(), node->has_antlers(), node->get_position(), node->get_rotation().y, creature->health, creature->loot, creature->loot_amount, waits));
+				members.push_back(Array::make(node->get_coat(), node->has_antlers(), node->get_position(), node->get_rotation().y, creature->health, creature->loot, creature->loot_amount, waits, creature->chief));
 			}
 		}
-		list.push_back(Array::make(group->kind, group->home, members, group->hoard, group->next_raid, group->cut, group->revenge));
+		Array built; // the health of each building
+		for (const std::unique_ptr<Dwelling> &dwelling : dwellings) {
+			if (dwelling->group == group.get()) {
+				built.push_back(dwelling->health);
+			}
+		}
+		const Array town = Array::make(group->stage, group->turn, group->grows, group->anger, group->loyalty, group->leaves, group->noticed, built);
+		list.push_back(Array::make(group->kind, group->home, members, group->hoard, group->next_raid, group->cut, group->revenge, town));
 	}
 	return list;
 }
@@ -210,6 +220,24 @@ void Town::restore_creatures(const Dictionary &saved) {
 			group->cut = entry[5];
 			group->revenge = entry[6];
 		}
+		if (entry.size() > 7) {
+			const Array town = entry[7], built = town[7];
+			group->stage = town[0];
+			group->turn = town[1];
+			group->grows = town[2];
+			group->anger = town[3];
+			group->loyalty = town[4];
+			group->leaves = town[5];
+			group->noticed = town[6];
+			if (group->stage > 0) {
+				build_monster_town(group);
+				const size_t first = dwellings.size() - MIN((int)dwellings.size(), (int)built.size());
+				for (int k = 0; k < built.size() && first + k < dwellings.size(); k++) {
+					dwellings[first + k]->health = built[k];
+					dwellings[first + k]->node->set_visible(dwellings[first + k]->health > 0);
+				}
+			}
+		}
 		for (int k = 0; k < members.size(); k++) {
 			const Array member = members[k];
 			Creature *creature = add_creature(group, member[0], member[1]);
@@ -226,6 +254,10 @@ void Town::restore_creatures(const Dictionary &saved) {
 				for (size_t number = 0; number < creature->waits.size() && (int)number < waits.size(); number++) {
 					creature->waits[number] = waits[number];
 				}
+			}
+			if (member.size() > 8 && (bool)member[8]) {
+				creature->chief = true;
+				creature->node->set_scale(Vector3(1, 1, 1) * 1.3);
 			}
 			if (creature->health <= 0) {
 				creature->stage = Creature::DEAD;

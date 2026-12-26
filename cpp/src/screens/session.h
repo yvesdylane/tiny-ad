@@ -31,13 +31,14 @@ public:
 	void cancel() override;
 
 private:
-	/// Either people, or buildings, or one tree, bush or deposit.
+	/// Either people, or buildings, or one tree, bush or deposit, or a building of monsters.
 	struct Selection {
 		std::vector<Person *> people;
 		std::vector<Place *> places;
 		Source *source = nullptr;
+		Dwelling *dwelling = nullptr;
 
-		bool is_empty() const { return people.empty() && places.empty() && !source; }
+		bool is_empty() const { return people.empty() && places.empty() && !source && !dwelling; }
 		size_t count() const { return people.size() + places.size(); }
 		void forget_gone();
 		void add(const Selection &other);
@@ -49,6 +50,7 @@ private:
 		Person *person = nullptr;
 		Source *source = nullptr;
 		Place *place = nullptr;
+		Dwelling *dwelling = nullptr;
 	};
 
 	enum Aim { NOTHING, PATROL, GUARD, REPAIR, FLARE, ATTACK }; // what the next click on the town is for
@@ -67,7 +69,7 @@ private:
 	String find_task(const Goal &goal) const;
 	String find_training(const Person *person, const Place *place) const;
 	void give_order(const Goal &goal, Aim what, bool later);
-	void attack(const std::vector<Creature *> &enemies);
+	void attack(const std::vector<Fighter *> &enemies);
 	void train(Place *place);
 	void set_aim(Aim value);
 	void place_building(bool again);
@@ -108,6 +110,9 @@ private:
 	void place_details(Control *panel, Place *place);
 	void creature_details(Control *panel, Creature *creature);
 	void source_details(Control *panel, Source *source);
+	void dwelling_details(Control *panel, Dwelling *dwelling);
+	/// The town of monsters that is selected, or nullptr.
+	const CreatureGroup *get_monster_town() const;
 	void many_details(Control *panel);
 	void commands(Control *panel);
 	void herd_buttons(Control *panel, Place *pen);

@@ -58,7 +58,7 @@ struct Place {
 	// Only a machine can go somewhere.
 	std::vector<Vector3> way;
 	size_t corner = 0;
-	Creature *target = nullptr; // that it was told to shoot at
+	Fighter *target = nullptr; // that it was told to shoot at
 	double look_again = 0; // seconds until it looks where that one is
 
 	double harm = 0; // points of health that it lost
@@ -148,7 +148,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -177,6 +177,17 @@ public:
 	std::vector<std::unique_ptr<Source>> sources;
 	std::vector<std::unique_ptr<CreatureGroup>> groups;
 	std::vector<std::unique_ptr<Creature>> creatures;
+	std::vector<std::unique_ptr<Dwelling>> dwellings;
+	std::vector<std::unique_ptr<Dwelling>> rubble; // gone, but someone may still aim at them
+	/// What someone near a town of monsters can get there: { "gives", "item", "level", "count" }.
+	static Array get_trades(const CreatureGroup *group);
+	void trade(const CreatureGroup *group, int number);
+	int count_alive(const CreatureGroup *group) const;
+	Creature *find_chief(const CreatureGroup *group) const;
+	/// How far from its middle a town of monsters goes.
+	float get_town_size(int stage) const;
+	/// Such as "Orc village".
+	static String get_town_name(const CreatureGroup *group);
 	std::vector<std::unique_ptr<Recruit>> recruits;
 	Array books; // that wait to be read
 	Array placed_secrets; // the secret books that the map got
@@ -315,7 +326,7 @@ public:
 	void guard(const std::vector<Person *> &group, Place *place, const std::vector<Person *> &others = {});
 	/// They fight a creature until it is dead or gone, then go on with what they did.
 	/// Everyone goes for the nearest of them, but not all for the same one.
-	void attack(const std::vector<Person *> &group, const std::vector<Creature *> &enemies);
+	void attack(const std::vector<Person *> &group, const std::vector<Fighter *> &enemies);
 
 	// The rules of a fight, the same for people and creatures
 	/// Wounds someone. Their defence takes its part. by may be nullptr.
@@ -337,7 +348,7 @@ public:
 	/// Pays for a machine and marks its site in front of the workshop. Builders do the rest.
 	Place *make_machine(Place *workshop, const String &machine);
 	/// They go there, or go near enough to a creature and shoot at it.
-	void drive(const std::vector<Place *> &group, const Vector3 &goal, Creature *target = nullptr);
+	void drive(const std::vector<Place *> &group, const Vector3 &goal, Fighter *target = nullptr);
 	int count_crew(const Place *machine) const;
 	static int get_least_crew(const Place *machine);
 
@@ -528,7 +539,6 @@ private:
 	void look_out();
 	bool is_in_area(const Person *person, const CreatureGroup *group) const;
 	int count_people_at(const Vector3 &place, float reach) const;
-	int count_alive(const CreatureGroup *group) const;
 	void enrage(Creature *creature, Fighter *enemy);
 	void go_home(Creature *creature);
 	Fighter *find_victim(const Creature *creature) const;
@@ -559,7 +569,7 @@ private:
 	void show_lair(CreatureGroup *group);
 
 	// town_bosses.cpp
-	Vector3 find_area(const CreatureKind &kind) const;
+	Vector3 find_area(float area) const;
 	void fill_area(CreatureGroup *group);
 	/// The living boss that rules this ground, or nullptr.
 	Creature *find_ruler(const Vector3 &place, float beyond = 0) const;
@@ -582,6 +592,28 @@ private:
 	void regenerate(Creature *creature, double delta);
 	void advance_blazes(double delta);
 	void advance_thrown(double delta);
+
+	// town_monsters.cpp
+	void build_monster_town(CreatureGroup *group);
+	float get_chase(const Creature *creature) const;
+	bool is_at_home(const Creature *creature) const;
+	void grow_monster_towns();
+	void bear(CreatureGroup *group);
+	bool has_room_to_grow(const CreatureGroup *group) const;
+	void crown(CreatureGroup *group);
+	void send_raid(CreatureGroup *group);
+	void plunder(Creature *creature, double delta);
+	void look_at_monster_towns();
+	void end_town_raid(CreatureGroup *party);
+	void send_friends();
+	void fall(CreatureGroup *group);
+	void vanish(Creature *creature);
+	void advance_monster_towers(double delta);
+	void hurt(Dwelling *dwelling, const Hit &hit, Fighter *by);
+	void take_down(Dwelling *dwelling);
+	void add_monster_towns();
+	/// The town of monsters that needs this ground, now or when it has grown.
+	CreatureGroup *find_monster_town(const Vector3 &place, float beyond) const;
 
 	// town_herds.cpp
 	void find_pasture(Place *pen);
@@ -607,7 +639,7 @@ private:
 	void advance_defence(double delta);
 
 	// town_machines.cpp
-	Creature *choose_target(const Place *machine) const;
+	Fighter *choose_target(const Place *machine) const;
 	void aim_machine(Place *machine, double delta);
 	void go_through(const Arrow &arrow, const Vector3 &goal);
 	void carry_crew(Place *machine, bool moving);

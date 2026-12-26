@@ -221,6 +221,19 @@ TownCamera::Sight TownCamera::find_model(const Town *town, const Vector2 &point)
 			found.place = nullptr;
 		}
 	}
+	for (const std::unique_ptr<Dwelling> &dwelling : town->dwellings) {
+		if (dwelling->health <= 0) {
+			continue;
+		}
+		const AABB box = Object::cast_to<MeshInstance3D>(dwelling->node)->get_aabb();
+		const Transform3D inverse = dwelling->node->get_global_transform().affine_inverse();
+		const Vector3 start = inverse.xform(from), line = inverse.basis.xform(way);
+		if (box.intersects_ray(start, line) && is_nearer(MAX((box.get_center() - start).dot(line), 0.0f))) {
+			found.dwelling = dwelling.get();
+			found.place = nullptr;
+			found.source = nullptr;
+		}
+	}
 	return found;
 }
 
@@ -228,7 +241,7 @@ TownCamera::Sight TownCamera::see(const Town *town, const Vector2 &point) const 
 	Sight found = find_model(town, point);
 	found.person = find_person(town, point, found.away);
 	const float reach = touching ? FINGER : MOUSE;
-	for (int i = 0; i < 8 && !found.place && !found.source; i++) { // just beside something thin or small
+	for (int i = 0; i < 8 && !found.place && !found.source && !found.dwelling; i++) { // just beside something thin or small
 		const Sight beside = find_model(town, point + Vector2(reach, 0).rotated(i * Math::TAU / 8));
 		found.source = beside.source;
 		found.place = beside.place && Building::is_gate(beside.place->node->get_kind()) ? beside.place : nullptr; // between its doors

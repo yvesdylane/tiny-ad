@@ -59,7 +59,7 @@ int Town::get_least_crew(const Place *machine) {
 	return get_rules(machine).get("crew", 1);
 }
 
-void Town::drive(const std::vector<Place *> &group, const Vector3 &goal, Creature *target) {
+void Town::drive(const std::vector<Place *> &group, const Vector3 &goal, Fighter *target) {
 	int number = 0, without = 0;
 	for (Place *place : group) {
 		if (!is_machine(place) || !place->built || place->gone) {
@@ -79,16 +79,16 @@ void Town::drive(const std::vector<Place *> &group, const Vector3 &goal, Creatur
 }
 
 /// What it was told to shoot at, or else the strongest enemy in reach.
-Creature *Town::choose_target(const Place *machine) const {
+Fighter *Town::choose_target(const Place *machine) const {
 	const Dictionary shoots = get_rules(machine)["shoots"];
-	return machine->target ? machine->target : find_target(machine, shoots["least"], shoots["reach"], true);
+	return machine->target ? machine->target : (Fighter *)find_target(machine, shoots["least"], shoots["reach"], true);
 }
 
 /// Turns the great bow towards an enemy, and shoots when it is loaded.
 void Town::aim_machine(Place *place, double delta) {
 	const Dictionary shoots = get_rules(place)["shoots"];
 	Machine *node = Object::cast_to<Machine>(place->node);
-	Creature *target = choose_target(place);
+	Fighter *target = choose_target(place);
 	if (!target) {
 		return;
 	}
@@ -158,7 +158,7 @@ void Town::advance_machines(double delta) {
 		}
 		const Dictionary rules = get_rules(place), shoots = rules["shoots"];
 		const bool ready = count_crew(place) >= get_least_crew(place);
-		if (place->target && !place->target->is_alive()) {
+		if (place->target && !place->target->can_be_hurt()) {
 			place->target = nullptr;
 			place->way.clear();
 		}

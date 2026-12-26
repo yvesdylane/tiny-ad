@@ -13,9 +13,9 @@
 		"spider": { "name": "Giant spider", "stats": [90, 45, 38, 35], "mode": "attack", "group": [1, 3], "sight": 12, "together": 9, "blow": 1.3, "reach": 2.8, "chase": 26, "roam": 5, "steps": [1.47, 2.44], "ring": 2.4, "girth": 1, "away": [46, 95], "lair": "web", "abilities": ["ambush", "venom", "web"], "about": "Waits at its web, and holds its prey" },
 		"griffin": { "name": "Griffin", "stats": [260, 90, 70, 50], "mode": "warn", "group": [1, 2], "sight": 24, "near": 10, "patience": 6, "together": 40, "blow": 1.4, "reach": 3.2, "chase": 46, "roam": 8, "steps": [1.85, 4.02], "ring": 2.8, "girth": 1.3, "flies": true, "away": [56, 110], "lair": "nest", "abilities": ["nest_guard", "speedy", "wings", "dive"], "about": "Guards its nest, and dives on enemies" },
 		"goblin": { "name": "Goblin", "stats": [50, 18, 38, 15], "mode": "attack", "group": [4, 8], "sight": 30, "together": 30, "gives_up": 0.33, "flight": 40, "breath": 18, "blow": 1, "reach": 2.2, "chase": 50, "roam": 8, "steps": [1.29, 2.57], "ring": 1.4, "steals": true, "away": [48, 95], "lair": "camp", "abilities": ["light_feet", "brave_together", "sand"], "about": "Steals what people carry, and runs" },
-		"orc": { "name": "Orc", "stats": [170, 62, 34, 58], "mode": "attack", "group": [5, 10], "sight": 32, "together": 34, "blow": 1.5, "reach": 2.9, "chase": 60, "roam": 9, "steps": [2.41, 4.79], "ring": 2, "girth": 0.5, "away": [64, 130], "lair": "camp", "abilities": ["war_cry", "blood_rage"], "about": "Fights everyone, to the death" },
+		"orc": { "name": "Orc", "stats": [170, 62, 34, 58], "mode": "attack", "group": [5, 10], "sight": 32, "together": 34, "blow": 1.5, "reach": 2.9, "chase": 60, "roam": 9, "steps": [2.41, 4.79], "ring": 2, "girth": 0.5, "breaks": 1.2, "away": [64, 130], "lair": "camp", "abilities": ["war_cry", "blood_rage"], "about": "Fights everyone, to the death" },
 		"centaur": { "name": "Centaur", "stats": [160, 50, 72, 40], "mode": "warn", "group": [4, 8], "sight": 22, "near": 10, "patience": 7, "together": 40, "blow": 1.9, "reach": 15, "shoots": true, "keeps": 6, "chase": 46, "roam": 13, "steps": [2.5, 6.25], "ring": 2.8, "girth": 1.2, "away": [60, 120], "abilities": ["born_to_run", "volley"], "about": "Warns you off its land, then shoots" },
-		"lizardfolk": { "name": "Lizardfolk", "stats": [110, 42, 36, 60], "mode": "warn", "group": [5, 10], "sight": 24, "near": 10, "patience": 6, "together": 40, "blow": 1.6, "reach": 3.3, "chase": 21, "roam": 11, "steps": [2.16, 4.28], "ring": 1.9, "girth": 0.4, "away": [52, 110], "lair": "marsh", "abilities": ["marsh_people", "shield_wall"], "about": "Defends its marsh and never leaves it" },
+		"lizardfolk": { "name": "Lizardfolk", "stats": [110, 42, 36, 60], "mode": "warn", "group": [5, 10], "sight": 24, "near": 10, "patience": 6, "together": 40, "blow": 1.6, "reach": 3.3, "chase": 21, "roam": 11, "steps": [2.16, 4.28], "ring": 1.9, "girth": 0.4, "breaks": 0.8, "away": [52, 110], "lair": "marsh", "abilities": ["marsh_people", "shield_wall"], "about": "Defends its marsh and never leaves it" },
 		"minotaur": { "name": "Minotaur", "stats": [750, 160, 45, 90], "mode": "attack", "group": [1, 1], "area": 22, "sight": 24, "blow": 1.3, "reach": 3.6, "roam": 7, "steps": [4.12, 8.18], "ring": 3.5, "girth": 1.2, "lair": "ruins", "abilities": ["singularity", "bull_hide", "fury", "charge"], "about": "Rules the old ruins, and attacks everyone who enters",
 			"brings": { "model": "chest", "items": { "sword": 5 }, "book": "military 3", "fame": 3, "notice": "Old ruins. Something big walks between the walls", "tells": "The minotaur is dead! Its chest holds a master's sword" } },
 		"forest_guardian": { "name": "Forest guardian", "stats": [1200, 120, 15, 110], "mode": "sleep", "group": [1, 1], "area": 24, "sight": 24, "blow": 2, "reach": 4.6, "roam": 0, "steps": [4.31, 8.55], "ring": 5, "girth": 2, "lair": "old_grove", "abilities": ["regeneration", "super_regeneration", "forest_restriction", "tree_growth", "vine_coverage"], "about": "Leaves you in peace, until you cut too many of its trees",
@@ -95,5 +95,62 @@
 		"guard_sight": 24, "help_reach": 60, "help_power": 1.5, "alarm_every": 20,
 		"military_faster": 4,
 		"heal": 0.1, "heal_resting": 0.4, "heal_after": 10
+	},
+	"towns_about": "The towns that goblins, orcs, centaurs and lizardfolk build. Angles are in degrees, 0 is the side of the gate. Walls are the pieces around the town, and gates and towers stand between them.",
+	"monster_towns": {
+		"wall_length": 6,
+		"stages": [
+			{
+				"name": "camp", "people": 8, "from": 0, "size": 18,
+				"rings": [{ "far": 12, "homes": [60, 120, 180, 240, 300], "stores": [180] }]
+			},
+			{
+				"name": "village", "people": 20, "from": 16, "size": 32,
+				"rings": [{ "far": 12, "homes": [60, 120, 180, 240, 300], "stores": [180] }, { "far": 23, "homes": [38, 90, 145, 215, 270, 322] }],
+				"walls": 31, "gates": [0], "towers": [13, 347]
+			},
+			{
+				"name": "stronghold", "people": 50, "from": 42, "size": 49,
+				"rings": [
+					{ "far": 12, "homes": [60, 120, 180, 240, 300], "stores": [180] }, { "far": 23, "homes": [38, 90, 145, 215, 270, 322] },
+					{ "far": 33, "homes": [180], "hall": true }, { "far": 37, "homes": [40, 62, 84, 106, 132, 228, 254, 276, 298, 320], "stores": [132, 228] }
+				],
+				"walls": 48, "gates": [0], "towers": [8, 352, 73, 287, 156, 204]
+			}
+		],
+		"health": { "home": 500, "store": 600, "hall": 1800, "wall": 900, "gate": 1400, "tower": 1000 },
+		"girth": { "home": 3.5, "store": 3.5, "hall": 7, "wall": 1.5, "gate": 3, "tower": 2.5 },
+		"defence": 40,
+		"hits": { "sword": 0.3, "lance": 0.2, "axe": 0.7, "hammer": 0.7, "pickaxe": 0.7, "bow": 0.05, "bolt": 1.5, "ram": 4, "stone": 4, "other": 0.15 },
+		"repairs": 0.1, "in_home": 4, "most": 60,
+		"shoots": { "hit": 16, "seconds": 3, "reach": 26, "height": 9 },
+		"raid_seconds": 100, "raid_kills": 0.5, "falls_at": 0.25, "fame": [1, 3, 6], "trade_reach": 45,
+		"friends": { "begins": 30, "morale": 50, "up": 2, "down": -4, "food": 0.5 },
+		"peoples": {
+			"goblin": {
+				"plural": "goblins", "about": "They steal your food when they can", "joins": false, "grows": 2,
+				"raid": { "from": 8, "every": 6, "wants": "food", "if": 60, "sizes": [3, 6, 10], "takes": 15, "seconds": 5 },
+				"stock": { "food": 60, "wood": 80, "iron": 20 }, "book": "woodcutting 2"
+			},
+			"orc": {
+				"plural": "orcs", "about": "They will come to attack you, and more of them when their town grows", "joins": false, "grows": 4,
+				"raid": { "from": 10, "every": 9, "wants": "fight", "sizes": [2, 4, 9] },
+				"stock": { "food": 60, "iron": 90, "stone": 60 }, "book": "military 2"
+			},
+			"centaur": {
+				"plural": "centaurs", "about": "Don't go too close, and you can trade with them", "joins": true, "grows": 5,
+				"trades": [
+					{ "gives": { "food": 120 }, "item": "bow", "level": 3, "count": 2 },
+					{ "gives": { "food": 200, "wood": 150 }, "item": "bow", "level": 4, "count": 2 }
+				],
+				"stock": { "food": 100, "wood": 80 }, "book": "hunting 2"
+			},
+			"lizardfolk": {
+				"plural": "lizardfolk", "about": "They leave you alone, but don't build near their marsh", "joins": true, "grows": 4,
+				"near": 40, "angry_at": 12,
+				"raid": { "from": 1, "every": 3, "wants": "fight", "sizes": [4, 8, 12] },
+				"stock": { "food": 120, "stone": 60 }, "book": "faith 2"
+			}
+		}
 	}
 }

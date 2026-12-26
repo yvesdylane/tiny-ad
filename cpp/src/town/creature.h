@@ -25,6 +25,17 @@ struct CreatureGroup {
 	int cut = 0; // trees in the area of a boss that sleeps
 	int revenge = 0; // the day on which a dragon comes to the town. -1 after that
 	Vector3 raided; // where, while they do
+	int stage = 0; // of the town that they built: 1 camp, 2 village, 3 stronghold. 0 for none
+	float turn = 0; // where its gate looks
+	int grows = 0; // days until the next one is born there
+	int anger = 0; // about the buildings near it
+	double loyalty = 0; // of a town that joined the player's. 0 for all others
+	bool leaves = false; // its town fell, and those who are left run away
+	CreatureGroup *base = nullptr; // the town that sent them on a raid
+	double raid_seconds = 0;
+	int kills = 0; // people whom a raid killed
+
+	bool is_friend() const { return loyalty > 0; }
 
 	/// The middle of what they defend now.
 	Vector3 get_ground() const { return raids ? raided : home; }
@@ -39,6 +50,7 @@ struct Creature : Fighter {
 	CreatureGroup *group = nullptr;
 	const CreatureKind *kind = nullptr;
 	Stage stage = GRAZING;
+	bool chief = false;
 	double breath = 0; // seconds that it can still run fast
 	double seconds = 0; // left of grazing or lying dead, or how long it has warned
 	double calm = 0; // seconds in which it leaves people alone, after a chase
@@ -60,15 +72,33 @@ struct Creature : Fighter {
 	Place *target = nullptr; // the building that it breaks
 	std::vector<double> waits; // seconds until it can use each of its abilities again
 
+	static constexpr double CHIEF[4] = { 3, 1.5, 1, 1.3 }; // how much more a chief has of each stat
+
 	/// Too high for anything but arrows.
 	bool is_out_of_reach() const { return lift > 2.5; }
 	bool is_alive() const { return stage != DEAD; }
 
 	Node3D *get_body() const override { return node; }
-	double get_stat(int stat) const override { return kind->stats[stat] * MAX(1 + added[stat] + get_added(stat), 0.1); }
+	double get_stat(int stat) const override { return kind->stats[stat] * (chief ? CHIEF[stat] : 1.0) * MAX(1 + added[stat] + get_added(stat), 0.1); }
 	bool can_be_hurt() const override { return is_alive(); }
 	float get_girth() const override { return kind->girth; }
 	Creature *as_creature() override { return this; }
+};
+
+/// A home, storehouse, hall, wall, gate or tower that monsters built.
+struct Dwelling : Fighter {
+	Node3D *node = nullptr;
+	CreatureGroup *group = nullptr;
+	String what; // such as "home"
+	int number = 0; // in the plan of the town
+	double full = 1, defence = 0, girth = 0;
+	double reload = 0; // seconds until a tower shoots again
+
+	Node3D *get_body() const override { return node; }
+	double get_stat(int stat) const override { return stat == HEALTH ? full : stat == DEFENCE ? defence : 0; }
+	bool can_be_hurt() const override { return health > 0; }
+	float get_girth() const override { return girth; }
+	Dwelling *as_dwelling() override { return this; }
 };
 
 /// On its way to someone.

@@ -49,6 +49,7 @@ public:
 		Person *person = nullptr;
 		Place *place = nullptr;
 		Source *source = nullptr; // a tree, bush or deposit
+		Dwelling *dwelling = nullptr; // of monsters
 		float away = 1e9; // from the camera to the building or source
 	};
 	Sight see(const Town *town, const Vector2 &point) const;

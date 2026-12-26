@@ -203,6 +203,10 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 	if (!who->can_be_hurt()) {
 		return;
 	}
+	if (Dwelling *dwelling = who->as_dwelling()) {
+		hurt(dwelling, hit, by);
+		return;
+	}
 	double part = hit.plain ? 1.0 : 100 / (100 + who->get_stat(Fighter::DEFENCE));
 	if (const Creature *creature = who->as_creature()) {
 		for (const Ability *ability : creature->kind->abilities) { // hard scales, or a firm stand
@@ -237,7 +241,10 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 std::vector<Creature *> Town::find_enemies(const Vector3 &near, float reach) const {
 	std::vector<Creature *> found;
 	for (const std::unique_ptr<Creature> &creature : creatures) {
-		const bool fights = creature->stage == Creature::FIGHTING;
+		const bool fights = creature->stage == Creature::FIGHTING || (creature->stage == Creature::RAIDING && creature->group->base);
+		if (creature->group->is_friend() || creature->group->leaves) {
+			continue;
+		}
 		if (creature->is_alive() && (fights || (creature->kind->is_dangerous() && creature->stage != Creature::FLEEING)) && creature->get_position().distance_to(near) < reach) {
 			found.push_back(creature.get());
 		}
@@ -248,7 +255,7 @@ std::vector<Creature *> Town::find_enemies(const Vector3 &near, float reach) con
 
 // What people do
 
-void Town::attack(const std::vector<Person *> &group, const std::vector<Creature *> &enemies) {
+void Town::attack(const std::vector<Person *> &group, const std::vector<Fighter *> &enemies) {
 	const int most = (group.size() + enemies.size() - 1) / enemies.size(); // for each of them
 	std::vector<int> chosen(enemies.size(), 0);
 	int going = 0;
@@ -274,7 +281,8 @@ void Town::attack(const std::vector<Person *> &group, const std::vector<Creature
 		begin_fight(person, enemies[best], true);
 		going++;
 	}
-	const String name = enemies.size() == 1 ? Person::with_article(enemies[0]->kind->name.to_lower()) : vformat("%d enemies", (int)enemies.size());
+	const Creature *creature = enemies[0]->as_creature();
+	const String name = !creature ? String("a building") : enemies.size() == 1 ? Person::with_article(creature->kind->name.to_lower()) : vformat("%d enemies", (int)enemies.size());
 	tell(going == 0 ? String("They refuse to fight. Morale is too low") : going == 1 ? "One person attacks " + name : vformat("%d people attack %s", going, name));
 }
 
@@ -313,7 +321,7 @@ void Town::end_fight(Person *person) {
 	if (!hunted) {
 		for (Creature *other : find_enemies(here, get_rules()["guard_sight"])) {
 			const bool near_post = other->get_position().distance_to(person->post) < (double)get_rules()["people_follow"];
-			if (other != last && near_post && (other->stage == Creature::FIGHTING || person->was_told)) {
+			if (other != last && near_post && (person->was_told || !is_at_home(other)) && (other->stage == Creature::FIGHTING || person->was_told)) {
 				const Vector3 post = person->post;
 				begin_fight(person, other, person->was_told);
 				person->post = post;
@@ -339,7 +347,7 @@ void Town::fight(Person *person, double delta) {
 	const Dictionary rules = get_rules();
 	const Vector3 here = person->get_position(), goal = enemy->get_position();
 	const bool prey = creature && creature->kind->mode == CreatureKind::RUN;
-	const bool too_far = !person->was_told && here.distance_to(person->post) > (double)rules["people_follow"];
+	const bool too_far = !person->was_told && (here.distance_to(person->post) > (double)rules["people_follow"] || is_at_home(creature) || (creature && !creature->kind->is_boss() && find_ruler(here)));
 	const bool ran_away = creature && creature->stage == Creature::FLEEING && !prey && here.distance_to(goal) > (double)rules["guard_sight"];
 	if (!enemy->can_be_hurt() || too_far || ran_away || person->stuck > (double)rules["stuck_seconds"]) {
 		if (person->stuck > 0 && person->was_told) {
@@ -405,6 +413,9 @@ void Town::react(Person *person, Fighter *by) {
 		person->health = 0;
 		alarm = person->get_position();
 		alarm_left = 6;
+		if (creature) {
+			creature->group->kills++;
+		}
 		die(person, Person::begin_sentence(name) + " has killed " + get_about(person));
 		return;
 	}
@@ -456,12 +467,15 @@ void Town::run_home(Person *person, const Vector3 &from) {
 
 /// Those who guard, train or have nothing to do come, the nearest first, until they are enough.
 void Town::call_help(const Vector3 &place, Creature *creature) {
+	if (is_at_home(creature)) {
+		return;
+	}
 	const Dictionary rules = get_rules();
 	const bool dares = creature->kind->is_boss() && !territory.has(place); // only those who are there help someone in the area of a boss
 	const double reach = rules[dares ? "guard_sight" : "help_reach"];
 	double danger = 0, help = 0;
 	for (const std::unique_ptr<Creature> &other : creatures) {
-		if (other->group == creature->group && other->is_alive()) {
+		if (other->group == creature->group && other->is_alive() && (creature->group->stage <= 0 || other->stage == Creature::FIGHTING)) {
 			danger += get_power(other.get());
 		}
 	}

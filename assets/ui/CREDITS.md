@@ -34,7 +34,7 @@ Files used:
 - art/textures/ui/session/portraits/technologies/leather_boots.png
 - art/textures/ui/session/portraits/technologies/shields_generic_bronze.png
 - art/textures/ui/session/portraits/technologies/calipers.png
-- art/textures/ui/session/portraits/technologies/sword.png
+- art/textures/ui/session/portraits/technologies/sword.png (also crossed, for the Attack button)
 - art/textures/ui/session/portraits/technologies/plow.png
 - art/textures/ui/session/portraits/technologies/crop_rotation.png
 - art/textures/ui/session/portraits/technologies/wood_saw_two_man.png

@@ -8,6 +8,7 @@ namespace godot {
 
 struct Ability;
 struct Creature;
+struct Dwelling;
 struct Person;
 
 /// What a skill does to someone for a while.
@@ -44,6 +45,7 @@ struct Fighter {
 	virtual float get_girth() const { return 0; }
 	virtual Person *as_person() { return nullptr; }
 	virtual Creature *as_creature() { return nullptr; }
+	virtual Dwelling *as_dwelling() { return nullptr; }
 
 	Vector3 get_position() const { return get_body()->get_position(); }
 	/// The share that all effects add to a stat now.

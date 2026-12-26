@@ -326,6 +326,7 @@ void Town::find_deposits() {
 
 void Town::begin_day() {
 	find_deposits();
+	grow_monster_towns();
 	const Array names = fields.keys();
 	for (int i = 0; i < names.size(); i++) {
 		if (get_field_percent(names[i]) >= 100) {

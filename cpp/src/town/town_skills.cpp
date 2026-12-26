@@ -357,6 +357,10 @@ void Town::raid(Creature *creature, double delta) {
 		}
 		return;
 	}
+	if (creature->group->base) {
+		plunder(creature, delta);
+		return;
+	}
 	const double before = creature->seconds;
 	creature->seconds += delta;
 	face(creature, creature->group->raided, delta);
@@ -379,7 +383,8 @@ void Town::end_raids() {
 
 /// What one sees of the place where a group lives.
 void Town::show_lair(CreatureGroup *group) {
-	const String name = CreatureKind::find(group->kind).lair;
+	const String usual = CreatureKind::find(group->kind).lair;
+	const String name = group->stage > 0 && usual != "marsh" ? String("fireplace") : usual;
 	if (name.is_empty()) {
 		return;
 	}
@@ -389,7 +394,7 @@ void Town::show_lair(CreatureGroup *group) {
 		if (CreatureKind::find(group->kind).is_boss()) {
 			group->lair->add_child(CreatureModel::make_thing(name + String("_ground")));
 		}
-		if (name == "camp") {
+		if (name == "camp" || name == "fireplace") {
 			group->lair->add_child(fire::make(Transform3D(Basis().scaled(Vector3(1, 1, 1) * 0.9), Vector3(0, 0.25, 0))));
 		}
 		world->add_child(group->lair);

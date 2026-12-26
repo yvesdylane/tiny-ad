@@ -4,6 +4,8 @@
 
 #include <godot_cpp/core/class_db.hpp>
 
+#include <algorithm>
+
 using namespace godot;
 
 namespace {
@@ -16,6 +18,15 @@ std::vector<Person *> find(const Town *town, const PackedInt32Array &numbers) {
 		group.push_back(town->people[number].get());
 	}
 	return group;
+}
+
+CreatureGroup *find_town(const Town *town, int number) {
+	for (const std::unique_ptr<CreatureGroup> &group : town->groups) {
+		if (group->stage != 0 && number-- == 0) {
+			return group.get();
+		}
+	}
+	return nullptr;
 }
 
 } // namespace
@@ -177,6 +188,72 @@ void TownCheck::clear_enemies() {
 	}
 }
 
+void TownCheck::add_monster_town(const String &kind, int stage, const Vector3 &position) {
+	town->groups.push_back(std::make_unique<CreatureGroup>());
+	CreatureGroup *group = town->groups.back().get();
+	group->kind = kind;
+	group->home = position;
+	group->stage = stage;
+	group->grows = 1000;
+	town->build_monster_town(group);
+	town->find_paths();
+	while (town->count_alive(group) < (stage == 1 ? 8 : stage == 2 ? 20 : 50)) {
+		town->bear(group);
+	}
+	town->crown(group);
+}
+
+void TownCheck::thin_out(int number, int left) {
+	CreatureGroup *group = find_town(town, number);
+	if (Creature *chief = town->find_chief(group)) {
+		town->vanish(chief);
+	}
+	for (const std::unique_ptr<Creature> &creature : town->creatures) {
+		if (creature->group == group && creature->is_alive() && town->count_alive(group) > left) {
+			town->vanish(creature.get());
+		}
+	}
+}
+
+void TownCheck::strike(int number, const String &what, const String &weapon, double points) {
+	Hit hit;
+	hit.weapon = weapon;
+	hit.points = points;
+	std::vector<Dwelling *> struck;
+	for (const std::unique_ptr<Dwelling> &dwelling : town->dwellings) {
+		if (dwelling->group == find_town(town, number) && dwelling->what == what && dwelling->health > 0) {
+			struck.push_back(dwelling.get());
+		}
+	}
+	for (Dwelling *dwelling : struck) {
+		town->hurt(dwelling, hit, nullptr);
+	}
+}
+
+void TownCheck::attack(const PackedInt32Array &group, int number, const String &what) {
+	const Vector3 from = town->people[group[0]]->get_position();
+	Dwelling *nearest = nullptr;
+	for (const std::unique_ptr<Dwelling> &dwelling : town->dwellings) {
+		if (dwelling->group == find_town(town, number) && dwelling->what == what && dwelling->health > 0 && (!nearest || dwelling->get_position().distance_to(from) < nearest->get_position().distance_to(from))) {
+			nearest = dwelling.get();
+		}
+	}
+	town->attack(find(town, group), { nearest });
+}
+
+void TownCheck::raid(int number) {
+	town->send_raid(find_town(town, number));
+}
+
+void TownCheck::trade(int number, int offer) {
+	town->trade(find_town(town, number), offer);
+}
+
+void TownCheck::place_person(int number, const Vector3 &position) {
+	Person *person = town->people[number].get();
+	person->node->set_position(position);
+}
+
 void TownCheck::kill(int number) {
 	town->die(town->people[number].get(), "someone died");
 }
@@ -287,6 +364,31 @@ Dictionary TownCheck::look() const {
 		}
 	}
 	seen["creatures"] = enemies;
+	Array towns;
+	for (const std::unique_ptr<CreatureGroup> &group : town->groups) {
+		if (group->stage != 0) {
+			Dictionary entry, standing;
+			entry["kind"] = group->kind;
+			entry["stage"] = group->stage;
+			entry["home"] = group->home;
+			entry["loyalty"] = group->loyalty;
+			entry["hoard"] = group->hoard;
+			entry["alive"] = town->count_alive(group.get());
+			entry["chief"] = town->find_chief(group.get()) != nullptr;
+			entry["away"] = (int)std::count_if(town->creatures.begin(), town->creatures.end(), [&](const std::unique_ptr<Creature> &creature) { return creature->group->base == group.get() && creature->is_alive(); });
+			double health = 0;
+			for (const std::unique_ptr<Dwelling> &dwelling : town->dwellings) {
+				if (dwelling->group == group.get() && dwelling->health > 0) {
+					standing[dwelling->what] = (int)standing.get(dwelling->what, 0) + 1;
+					health += dwelling->health;
+				}
+			}
+			entry["standing"] = standing;
+			entry["health"] = health;
+			towns.push_back(entry);
+		}
+	}
+	seen["monster_towns"] = towns;
 	Array news;
 	for (const Notice &notice : town->notices) {
 		news.push_back(notice.text);
@@ -316,6 +418,13 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("make_machine", "workshop", "kind", "finish"), &TownCheck::make_machine);
 	ClassDB::bind_method(D_METHOD("drive", "place", "goal", "creature"), &TownCheck::drive);
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
+	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);
+	ClassDB::bind_method(D_METHOD("thin_out", "town", "left"), &TownCheck::thin_out);
+	ClassDB::bind_method(D_METHOD("strike", "town", "what", "weapon", "points"), &TownCheck::strike);
+	ClassDB::bind_method(D_METHOD("attack", "group", "town", "what"), &TownCheck::attack);
+	ClassDB::bind_method(D_METHOD("raid", "town"), &TownCheck::raid);
+	ClassDB::bind_method(D_METHOD("trade", "town", "offer"), &TownCheck::trade);
+	ClassDB::bind_method(D_METHOD("place_person", "number", "position"), &TownCheck::place_person);
 	ClassDB::bind_method(D_METHOD("kill", "number"), &TownCheck::kill);
 	ClassDB::bind_method(D_METHOD("upgrade", "place", "finish"), &TownCheck::upgrade);
 	ClassDB::bind_method(D_METHOD("move", "place", "position", "finish"), &TownCheck::move);

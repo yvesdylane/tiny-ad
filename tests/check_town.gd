@@ -43,6 +43,8 @@ func begin(changes := {}) -> void:
 func remove_animals(saved: Dictionary) -> void:
 	for group: Array in saved.animals:
 		group[2] = []
+		if group[7][0] > 0: # the towns of monsters fell long ago
+			group[7] = [-1, 0.0, 0, 0, 0.0, false, true, []]
 
 
 func check_levels() -> void:

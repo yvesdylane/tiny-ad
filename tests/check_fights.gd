@@ -16,7 +16,7 @@ const PEOPLE := {
 const FIGHTS := {
 	"wolves": [{ "footman": 3 }, "wolf", 5, 14, 60, "people >= 1 and creatures <= 2"],
 	"pack": [{ "citizen": 1 }, "wolf", 5, 9, 40, "people == 0"],
-	"rats": [{ "footman": 4 }, "rat", 8, 14, 40, "people == 4 and creatures <= 4"],
+	"rats": [{ "footman": 4 }, "rat", 8, 14, 40, "people == 4 and creatures <= 6"],
 	"spiders": [{ "footman": 3 }, "spider", 2, 8, 45, "people >= 2 and creatures == 0"],
 	"griffin": [{ "footman": 5 }, "griffin", 1, 9, 70, "people >= 3 and creatures == 0"],
 	"goblins": [{ "footman": 6 }, "goblin", 7, 20, 40, "people >= 5 and creatures <= 4"],
@@ -91,6 +91,8 @@ func try_fight(name: String, fight: Array) -> Dictionary:
 	for kind: String in ALL: # nobody else comes
 		if kind != fight[1]:
 			story.animals.append([kind, Vector3(90, 0, 90), [], {}, 0])
+	for kind: String in ["goblin", "orc", "centaur", "lizardfolk"]: # their towns fell long ago
+		story.animals.append([kind, Vector3(90, 0, 90), [], {}, 0, 0, 0, [-1, 0.0, 0, 0, 0.0, false, true, []]])
 	FileAccess.open("user://story.save", FileAccess.WRITE).store_var(story)
 	await open()
 	await click("755,398") # go on

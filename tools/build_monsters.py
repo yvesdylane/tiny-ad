@@ -19,9 +19,10 @@ from monsters.bosses import BOSSES
 from monsters.peoples import PEOPLES
 from monsters.rig import save
 from monsters.shape import bake, unfold
+from monsters.towns import TOWNS
 
 KINDS = {**BEASTS, **PEOPLES, **BOSSES}
-THINGS = {**lairs.LAIRS, **AREAS}
+THINGS = {**lairs.LAIRS, **AREAS, **TOWNS}
 
 
 def build(folder, name):

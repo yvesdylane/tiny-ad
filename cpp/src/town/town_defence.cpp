@@ -33,7 +33,7 @@ std::vector<Creature *> Town::find_attackers() const {
 	const Dictionary rules = get_rules();
 	std::vector<Creature *> found;
 	for (const std::unique_ptr<Creature> &creature : creatures) {
-		if (!creature->is_alive() || creature->kind->mode == CreatureKind::RUN || (creature->stage != Creature::FIGHTING && creature->stage != Creature::RAIDING)) {
+		if (!creature->is_alive() || creature->kind->mode == CreatureKind::RUN || creature->group->is_friend() || (creature->stage != Creature::FIGHTING && creature->stage != Creature::RAIDING)) {
 			continue;
 		}
 		const Vector3 here = creature->get_position();

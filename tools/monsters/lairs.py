@@ -90,9 +90,7 @@ def nest(path):
     solid(path, "nest", s, 4200, .024, 1024)
 
 
-def camp(path):
-    s = Shape()
-    chance = np.random.default_rng(8)
+def hearth(s, chance):
     s.ell((0, -.02, 0), (.42, .05, .42), "#2a2420", .03)
     for i in range(9):
         a = i * 6.283 / 9
@@ -100,6 +98,22 @@ def camp(path):
     for i in range(4):
         a = i * 1.57 + .4
         s.cap((.3 * math.cos(a), .05, .3 * math.sin(a)), .04, (-.05 * math.cos(a), .15, -.05 * math.sin(a)), .035, "#3a2a1e", .005, .03)
+
+
+def fireplace(path):
+    """In the middle of a town of monsters."""
+    s, chance = Shape(), np.random.default_rng(8)
+    hearth(s, chance)
+    for i in range(4):  # logs to sit on
+        a = i * math.pi / 2 + .6
+        x, z, u, v = 1.25 * math.cos(a), 1.25 * math.sin(a), -.42 * math.sin(a), .42 * math.cos(a)
+        s.cap((x - u, .13, z - v), .13, (x + u, .13, z + v), .12, "#5f4a34", .006, .05)
+    solid(path, "fireplace", s, 1400, .026, 512)
+
+
+def camp(path):
+    s, chance = Shape(), np.random.default_rng(8)
+    hearth(s, chance)
     for x, z, turn in ((-1.7, 1.0, -30), (-1.5, -1.35, 40)):  # tents of hide
         c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn))
 
@@ -244,7 +258,7 @@ def marsh(path):
     cards.save(path, "marsh", picture)
 
 
-LAIRS = {function.__name__: function for function in (burrow, nest, camp, web, cobweb, dust, marsh)}
+LAIRS = {function.__name__: function for function in (burrow, nest, camp, fireplace, web, cobweb, dust, marsh)}
 
 
 def build(folder, function):

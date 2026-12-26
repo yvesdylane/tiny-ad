@@ -166,7 +166,8 @@ void Town::begin(const String &name, const Dictionary &saved) {
 	update_technology();
 	show_posts();
 	update_territory();
-	add_groups(true); // the bosses first, who need the most room
+	add_monster_towns(); // the largest first
+	add_groups(true);
 	add_groups(false);
 	add_ruins(saved.has("ruins") ? 0 : -1); // also in older stories
 	update_morale();
@@ -297,6 +298,11 @@ void Town::find_paths() {
 		}
 	}
 	walls.find_outside();
+	for (const std::unique_ptr<Dwelling> &dwelling : dwellings) {
+		if (dwelling->what != "gate" && dwelling->health > 0) {
+			paths.close(dwelling->node->get_transform(), Object::cast_to<MeshInstance3D>(dwelling->node)->get_aabb());
+		}
+	}
 	for (const std::unique_ptr<Place> &place : places) {
 		if (place->node->get_kind() == "animal_pen") {
 			find_pasture(place.get());
@@ -655,6 +661,10 @@ String Town::describe(const Person *person) const {
 	}
 	if (person->enemy && person->enemy->as_creature()) {
 		return (stalks(person) ? "Hunts a " : "Fights a ") + person->enemy->as_creature()->kind->name.to_lower();
+	}
+	if (person->enemy && person->enemy->as_dwelling()) {
+		const String what = person->enemy->as_dwelling()->what;
+		return "Attacks " + Person::with_article(what == "hall" ? String("great hall") : what);
 	}
 	if (person->runs) {
 		return "Runs home";
