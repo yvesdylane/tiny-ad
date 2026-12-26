@@ -9,7 +9,7 @@ using namespace godot;
 namespace {
 
 const char *STATS[] = { "health", "strength", "speed", "defence" };
-const char *WHEN[] = { "always", "fighting", "hurt", "group", "alone", "many" };
+const char *WHEN[] = { "always", "fighting", "hurt", "group", "alone", "many", "each", "gang", "home", "flying", "loaded", "first", "hit", "kill" };
 const char *MODES[] = { "run", "defend", "warn", "attack" };
 
 template <size_t N>
@@ -41,6 +41,10 @@ const Ability *find_ability(const String &id) {
 		}
 		ability->damage = rules.get("damage", 0);
 		ability->again = rules.get("again", 0);
+		ability->seconds = rules.get("seconds", 0);
+		ability->holds = rules.get("holds", false);
+		ability->blinds = rules.get("blinds", false);
+		ability->picture = rules.get("picture", "");
 		ability->rules = rules;
 	}
 	return ability.get();
@@ -78,6 +82,18 @@ const CreatureKind &CreatureKind::find(const String &id) {
 		kind->together = rules.get("together", kind->together);
 		kind->gives_up = rules.get("gives_up", kind->gives_up);
 		kind->only_if_more = rules.get("only_if_more", false);
+		kind->keeps = rules.get("keeps", 0);
+		kind->shoots = rules.get("shoots", false);
+		kind->flies = rules.get("flies", false);
+		kind->steals = rules.get("steals", false);
+		kind->lair = rules.get("lair", "");
+		if (rules.has("raid")) {
+			const Dictionary raid = rules["raid"];
+			kind->raid_from = raid["from"];
+			kind->raid_every = raid["every"];
+			kind->raid_eats = raid["eats"];
+			kind->raid_if = raid["if"];
+		}
 		kind->ring = rules["ring"];
 		for (int i = 0; i < 2; i++) {
 			kind->steps[i] = steps[i];

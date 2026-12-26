@@ -24,7 +24,14 @@
 		"berry_bush": { "task": "farm", "workers": 8, "amount": 80, "days": 12 }, "stone_deposit": { "task": "mine", "workers": 12, "amount": 1500 }, "iron_deposit": { "task": "mine", "workers": 12, "amount": 800 },
 		"hare": { "task": "hunt", "workers": 2, "amount": 15, "days": 20 }, "deer": { "task": "hunt", "workers": 4, "amount": 50, "days": 40 }, "sheep": { "task": "hunt", "workers": 4, "amount": 40, "days": 40 },
 		"horse": { "task": "hunt", "workers": 5, "amount": 100, "days": 60 }, "boar": { "task": "hunt", "workers": 5, "amount": 75, "days": 40 }, "aurochs": { "task": "hunt", "workers": 6, "amount": 150, "days": 60 }, "bear": { "task": "hunt", "workers": 6, "amount": 80, "days": 80 },
-		"wolf": { "task": "fight", "workers": 6, "amount": 1, "days": 40 }
+		"wolf": { "task": "fight", "workers": 6, "amount": 1, "days": 40 },
+		"rat": { "task": "fight", "workers": 6, "amount": 1, "days": 30 },
+		"spider": { "task": "fight", "workers": 6, "amount": 1, "days": 50 },
+		"griffin": { "task": "fight", "workers": 6, "amount": 1, "days": 90 },
+		"goblin": { "task": "fight", "workers": 6, "amount": 1, "days": 50 },
+		"orc": { "task": "fight", "workers": 6, "amount": 1, "days": 80 },
+		"centaur": { "task": "fight", "workers": 6, "amount": 1, "days": 80 },
+		"lizardfolk": { "task": "fight", "workers": 6, "amount": 1, "days": 80 }
 	},
 	"collecting": {
 		"wood": { "resource": "wood", "from": ["oak", "pine", "olive", "young_tree"], "seconds": 1.5, "trouble": "There are no trees left to cut" },

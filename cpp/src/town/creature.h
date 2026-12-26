@@ -16,11 +16,19 @@ struct CreatureGroup {
 	String kind;
 	Vector3 home; // the middle of where they live. Those that run move it when they are chased away.
 	int size = 0; // with the dead ones
+	Node3D *lair = nullptr;
+	Dictionary hoard; // what they stole. Whoever kills the last of them gets it.
+	int next_raid = 0; // the day
+	bool raids = false; // now
+	Vector3 raided; // where, while they do
+
+	/// The middle of what they defend now.
+	Vector3 get_ground() const { return raids ? raided : home; }
 };
 
 /// An animal or monster around the town. Its meat is a Source, which can be taken once it is dead.
 struct Creature : Fighter {
-	enum Stage { GRAZING, WALKING, FLEEING, WARNING, FIGHTING, DEAD };
+	enum Stage { GRAZING, WALKING, FLEEING, WARNING, FIGHTING, RAIDING, DEAD };
 
 	CreatureModel *node = nullptr;
 	Source *source = nullptr;
@@ -31,12 +39,25 @@ struct Creature : Fighter {
 	double seconds = 0; // left of grazing or lying dead, or how long it has warned
 	double calm = 0; // seconds in which it leaves people alone, after a chase
 	double added[4] = {}, added_damage = 0; // shares that its traits add now
+	bool fresh = true; // has not hit anyone yet in this fight
+	double acts = 0; // seconds that it needs to use a skill
+	double backs = 0, back_again = 0; // seconds that it steps back, and until it can again
+	double soars = 0; // seconds that it flies away, to dive
+	bool dives = false; // the next blow comes from above
+	int arrows = 1; // of its next shot
+	bool in_air = false;
+	float lift = 0; // how high it is
+	String loot; // the resource it stole
+	int loot_amount = 0;
+	Node3D *load = nullptr; // what one sees of the loot
 	std::vector<double> waits; // seconds until it can use each of its abilities again
 
+	/// Too high for anything but arrows.
+	bool is_out_of_reach() const { return lift > 2.5; }
 	bool is_alive() const { return stage != DEAD; }
 
 	Node3D *get_body() const override { return node; }
-	double get_stat(int stat) const override { return kind->stats[stat] * (1 + added[stat]); }
+	double get_stat(int stat) const override { return kind->stats[stat] * MAX(1 + added[stat] + get_added(stat), 0.1); }
 	bool can_be_hurt() const override { return is_alive(); }
 	float get_girth() const override { return kind->girth; }
 	Creature *as_creature() override { return this; }

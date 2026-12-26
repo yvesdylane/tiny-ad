@@ -16,10 +16,12 @@ const float EASY = 0.35; // so much bigger than the animal is what the mouse can
 } // namespace
 
 HashMap<String, Ref<PackedScene>> CreatureModel::scenes;
+HashMap<String, Ref<Mesh>> CreatureModel::things;
 HashMap<String, Ref<StandardMaterial3D>> CreatureModel::materials;
 
 void CreatureModel::free_library() {
 	scenes.clear();
+	things.clear();
 	materials.clear();
 }
 
@@ -82,7 +84,7 @@ void CreatureModel::set_animation(const String &value, double speed) {
 
 void CreatureModel::begin_animation(const String &value, double seconds) {
 	animation = value;
-	if (player) {
+	if (player && player->has_animation(value)) {
 		pace = player->get_animation(value)->get_length() / seconds;
 		player->set_speed_scale(pace);
 		player->play(value, 0.15);
@@ -92,6 +94,37 @@ void CreatureModel::begin_animation(const String &value, double seconds) {
 
 double CreatureModel::get_pace_for(const String &value, double speed, double round) const {
 	return player ? speed * player->get_animation(value)->get_length() / round : 1;
+}
+
+void CreatureModel::set_lift(float value) {
+	lift = value;
+	if (model) {
+		model->set_position(Vector3(0, lift, 0));
+	}
+}
+
+MeshInstance3D *CreatureModel::make_thing(const String &name) {
+	Ref<Mesh> &mesh = things[name];
+	if (mesh.is_null()) {
+		const Ref<PackedScene> scene = ResourceLoader::get_singleton()->load(String(FOLDER) + name + ".glb");
+		ERR_FAIL_COND_V(scene.is_null(), memnew(MeshInstance3D));
+		Node *source = scene->instantiate();
+		mesh = Object::cast_to<MeshInstance3D>(source->find_children("*", "MeshInstance3D", true, false)[0])->get_mesh();
+		memdelete(source);
+		Ref<StandardMaterial3D> material;
+		material.instantiate();
+		material->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ResourceLoader::get_singleton()->load(String(FOLDER) + name + ".png"));
+		material->set_roughness(1);
+		material->set_specular(0);
+		material->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA_DEPTH_PRE_PASS);
+		material->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
+		mesh->surface_set_material(0, material);
+	}
+	MeshInstance3D *node = memnew(MeshInstance3D);
+	node->set_mesh(mesh);
+	const bool thin = name == "web" || name == "cobweb" || name == "dust" || name == "marsh";
+	node->set_cast_shadows_setting(thin ? GeometryInstance3D::SHADOW_CASTING_SETTING_OFF : GeometryInstance3D::SHADOW_CASTING_SETTING_ON);
+	return node;
 }
 
 void CreatureModel::skip_animation() {
@@ -131,6 +164,7 @@ void CreatureModel::rebuild() {
 		memdelete(model);
 	}
 	model = Object::cast_to<Node3D>(scene->instantiate());
+	model->set_position(Vector3(0, lift, 0));
 	model->set_rotation(Vector3(0, Math::PI, 0)); // it faces +Z, but Godot's forward is -Z
 	add_child(model, false, INTERNAL_MODE_FRONT);
 	player = Object::cast_to<AnimationPlayer>(model->find_children("*", "AnimationPlayer", true, false)[0]);
@@ -178,7 +212,7 @@ void CreatureModel::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("has_antlers"), &CreatureModel::has_antlers);
 	ClassDB::bind_method(D_METHOD("set_animation", "value", "speed"), &CreatureModel::set_animation, DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("get_animation"), &CreatureModel::get_animation);
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM, "hare,deer,sheep,horse,boar,aurochs,bear,wolf"), "set_kind", "get_kind");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM, "hare,deer,sheep,horse,boar,aurochs,bear,wolf,rat,spider,griffin,goblin,orc,centaur,lizardfolk"), "set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "coat", PROPERTY_HINT_RANGE, "1,4"), "set_coat", "get_coat");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "antlers"), "set_antlers", "has_antlers");
 }

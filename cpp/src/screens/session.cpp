@@ -896,7 +896,7 @@ void Session::draw_health(Control *canvas) const {
 	}
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) {
 		if (creature->is_alive() && (creature->get_health_share() < 0.995 || creature->quiet < 3 || selected.source == creature->source)) {
-			draw(*creature, creature->node->get_height() + 0.8, creature->stage == Creature::FIGHTING || creature->kind->is_dangerous() ? Color::hex(0xE02A20FF) : Color::hex(0xE0B030FF));
+			draw(*creature, creature->node->get_height() + creature->lift + 0.8, creature->stage == Creature::FIGHTING || creature->kind->is_dangerous() ? Color::hex(0xE02A20FF) : Color::hex(0xE0B030FF));
 		}
 	}
 }

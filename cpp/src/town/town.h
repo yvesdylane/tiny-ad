@@ -108,7 +108,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_fights.cpp the fights, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_fights.cpp the fights, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -432,17 +432,34 @@ private:
 	void look_out();
 	int count_people_at(const Vector3 &place, float reach) const;
 	int count_alive(const CreatureGroup *group) const;
-	void update_traits(Creature *creature);
 	void enrage(Creature *creature, Fighter *enemy);
 	void go_home(Creature *creature);
 	Fighter *find_victim(const Creature *creature) const;
-	void use_skills(Creature *creature);
 	void fight(Creature *creature, double delta);
 	void react(Creature *creature, Fighter *by);
 	void advance_creatures(double delta);
 	void clear_bodies(double seconds);
 	void come_back(Creature *creature);
 	bool stalks(const Person *person) const;
+	void strike(Creature *creature, double delta);
+	void set_lift(Creature *creature, double delta);
+
+	// town_skills.cpp
+	void give_effect(Fighter *who, const Ability *ability);
+	void clear_effects(Fighter *who);
+	void advance_effects(Fighter *who, double delta);
+	void update_traits(Creature *creature);
+	int count_near(const Creature *creature, float reach) const;
+	void use_skills(Creature *creature);
+	static void act(Creature *creature, const char *animation, double seconds);
+	void follow_hit(Creature *creature, Fighter *enemy);
+	void steal(Creature *creature, Person *person);
+	void show_loot(Creature *creature);
+	void take_back(Creature *creature);
+	void begin_raids();
+	void raid(Creature *creature, double delta);
+	void end_raids();
+	void show_lair(CreatureGroup *group);
 
 	// town_border.cpp
 	void update_territory();

@@ -2,6 +2,8 @@
 #include "town/town.h"
 #include "rules/rules.h"
 
+#include <godot_cpp/variant/utility_functions.hpp>
+
 #include <algorithm>
 
 using namespace godot;
@@ -316,6 +318,7 @@ void Town::die(Person *person, const String &how) {
 	add_item(person->worn);
 	person->held = person->worn = Item();
 	person->load_amount = 0;
+	clear_effects(person);
 	show_items(person);
 	person->node->set_animation("death"); // and lies there until the town is opened again
 	losses += (double)Rules::get("morale")["death"] * (1 - religion / 200);
@@ -327,6 +330,7 @@ void Town::die(Person *person, const String &how) {
 }
 
 void Town::tell(const String &text, const String &key) {
+	UtilityFunctions::print_verbose(vformat("Day %d: %s", day, text)); // for the tests
 	if (!key.is_empty()) { // not the same thing every few seconds
 		if (day - (int)told.get(key, -100) < 8) {
 			return;

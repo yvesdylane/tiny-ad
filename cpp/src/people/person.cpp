@@ -105,7 +105,7 @@ double Person::get_stat(int stat) const {
 		const Array block = get_weapon().get("block", Array());
 		value *= 1 + (block.is_empty() ? 0.0 : (double)block[CLAMP(held.level, 1, (int)block.size()) - 1]);
 	}
-	return value;
+	return value * MAX(1 + get_added(stat), 0.1);
 }
 
 Dictionary Person::get_weapon() const {
