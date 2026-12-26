@@ -99,6 +99,39 @@ double Person::get_use(const Dictionary &uses) const {
 	return held.is_empty() ? 0.0 : held.get_use(uses) * get_weapon_factor(held);
 }
 
+double Person::get_stat(int stat) const {
+	double value = stats[stat];
+	if (stat == DEFENCE && !held.is_empty()) {
+		const Array block = get_weapon().get("block", Array());
+		value *= 1 + (block.is_empty() ? 0.0 : (double)block[CLAMP(held.level, 1, (int)block.size()) - 1]);
+	}
+	return value;
+}
+
+Dictionary Person::get_weapon() const {
+	const Dictionary all = Rules::get("fighting")["weapons"];
+	return all.get(held.kind, all["hands"]);
+}
+
+double Person::get_might(const Dictionary &weapon) const {
+	const Dictionary rules = Rules::get("item_rules");
+	double use = rules["bare_hands"];
+	if (Dictionary(Rules::get("fighting")["weapons"]).has(held.kind)) {
+		use = (double)Array(rules["pace"])[CLAMP(held.level, 1, Item::LEVELS) - 1];
+		use *= (double)rules["unskilled"] + (double)rules["per_weapon_skill"] * get_skill_level(weapon["skill"]);
+	}
+	const bool bashes = weapon.has("bash") && held.level >= (int)weapon["bash_from"]; // too heavy to hold a spear besides
+	return get_stat(STRENGTH) / 10 * (double)weapon[bashes ? "bash" : "hit"] * use * (1 + get_bonus("hits"));
+}
+
+bool Person::is_soldier() const {
+	return get_class().is_soldier();
+}
+
+bool Person::is_brave() const {
+	return is_soldier() || (bool)get_weapon().get("brave", false);
+}
+
 String Person::find_missing_for(const Item &item) const {
 	const Dictionary needs = item.get_needs();
 	const Array all = Rules::data()["stats"];
@@ -284,6 +317,10 @@ void Person::guess_level() {
 		worked += days * (now * (now + 1) / 2 + (now + 1) * get_skill_percent(names[i]) / 100);
 	}
 	gain_experience(worked * (double)rules["experience_per_day"]);
+}
+
+String Person::begin_sentence(const String &text) {
+	return text.left(1).to_upper() + text.substr(1);
 }
 
 String Person::with_article(const String &name) {

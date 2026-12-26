@@ -2,6 +2,10 @@
 #include "town/town.h"
 #include "rules/rules.h"
 
+#include <algorithm>
+#include <functional>
+#include <numeric>
+
 using namespace godot;
 
 namespace {
@@ -100,7 +104,7 @@ void Town::raise_field_by_making(const String &field, const String &what, int le
 	const Array by_level = rules[field];
 	const String key = vformat("%s %s %d", field, what, level);
 	const int before = made.get(key, 0);
-	const double first = by_level[CLAMP(level, 1, (int)by_level.size()) - 1], again = rules["again_points"];
+	const double first = by_level[CLAMP(level, 1, (int)by_level.size()) - 1], again = Dictionary(rules["again_points"])[field];
 	made[key] = before + 1;
 	raise_field(field, before == 0 ? first : before == 1 ? MAX(first * (double)rules["second"], again) : again);
 }
@@ -215,25 +219,29 @@ void Town::study(Person *person, double days) {
 	}
 }
 
-/// Whoever is at their task raises its field, but only the best of them count.
+/// Whoever is at their task raises its field, but only the best of them count. A real fight teaches the military much faster.
 void Town::raise_fields_by_work(double days) {
 	const Dictionary rules = Rules::get("field_work"), all = Rules::get("fields");
 	const Array names = fields.keys();
 	for (int i = 0; i < names.size(); i++) {
-		int skilled = 0, others = 0;
+		std::vector<double> shares;
 		for (const std::unique_ptr<Person> &person : people) {
+			const bool fights = person->enemy && !stalks(person.get());
 			const bool away = person->school_days > 0 || person->gathering || person->refusing || person->stage == Person::WAITING || person->stage == Person::RESTING;
 			const Dictionary work = Rules::get_task(person->task);
-			if (away || String(work["field"]) != String(names[i]) || (person->task == "forge" && !person->order)) {
+			const String field = fights ? String("military") : String(work["field"]);
+			if ((away && !fights) || field != String(names[i]) || (person->task == "forge" && !person->order)) {
 				continue;
 			}
-			(person->get_skill_level(work.get("skill", "")) >= (int)rules["skilled_from"] ? skilled : others)++;
+			const String skill = fights ? person->get_weapon()["skill"] : work.get("skill", "");
+			const double share = person->get_skill_level(skill) >= (int)rules["skilled_from"] ? (double)rules["skilled"] : 1.0;
+			shares.push_back(share * (fights ? (double)Rules::get("fighting")["military_faster"] : 1.0));
 		}
-		const int most = rules["most_workers"];
-		skilled = MIN(skilled, most);
-		others = MIN(others, most - skilled);
-		if (skilled + others > 0) {
-			raise_field(names[i], (skilled * (double)rules["skilled"] + others) * (double)Dictionary(all[names[i]])["work"] * days);
+		std::sort(shares.begin(), shares.end(), std::greater<double>());
+		shares.resize(MIN(shares.size(), (size_t)(int)rules["most_workers"]));
+		const double sum = std::accumulate(shares.begin(), shares.end(), 0.0);
+		if (sum > 0) {
+			raise_field(names[i], sum * (double)Dictionary(all[names[i]])["work"] * days);
 		}
 	}
 }

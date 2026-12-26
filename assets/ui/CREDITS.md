@@ -107,6 +107,11 @@ Files used:
 - art/textures/ui/session/portraits/gaia/fauna_rabbit.png
 - art/textures/ui/session/portraits/gaia/fauna_deer.png
 - art/textures/ui/session/portraits/gaia/fauna_sheep.png
+- art/textures/ui/session/portraits/gaia/fauna_horse.png
+- art/textures/ui/session/portraits/gaia/fauna_boar.png
+- art/textures/ui/session/portraits/gaia/fauna_auroch.png
+- art/textures/ui/session/portraits/gaia/fauna_bear_brown.png
+- art/textures/ui/session/portraits/gaia/fauna_wolf.png
 
 The bows in items.jpg are drawn by the same tool.
 

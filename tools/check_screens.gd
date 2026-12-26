@@ -10,6 +10,7 @@ extends SceneTree
 #   wait:SECONDS, speed:TIMES
 #   town              waits until the town is there
 #   see:KIND          moves the view to the nearest thing of that kind to the middle of the town, see:KIND:-1 to the farthest
+#   wheel:TIMES       turns the wheel over the middle: closer, or farther when it is below 0
 #   story             prints the saved story
 #   anything else     saves a picture under this name
 # A POINT is "x,y" in the units of the interface, from the right or lower edge when it is below 0,
@@ -59,6 +60,12 @@ func run() -> void:
 			await wait(1)
 		elif step.begins_with("see:"):
 			await see(step.trim_prefix("see:"))
+		elif step.begins_with("wheel:"):
+			var times := step.trim_prefix("wheel:").to_int()
+			move(root.size / 2, 0)
+			for i in absi(times):
+				touch(root.size / 2, MOUSE_BUTTON_WHEEL_UP if times > 0 else MOUSE_BUTTON_WHEEL_DOWN, true)
+			await wait(1)
 		elif step == "story":
 			print_story()
 		elif "," in step or step.begins_with("@") or step.begins_with("r:"):
@@ -134,7 +141,7 @@ func see(kind: String) -> void:
 
 
 func get_nodes(kind: String) -> Array[Node3D]:
-	var type := "Citizen" if kind == "citizen" else "AnimalModel" if kind in ["hare", "deer", "sheep"] else "WorldModel"
+	var type := "Citizen" if kind == "citizen" else "CreatureModel" if kind in ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear", "wolf"] else "WorldModel"
 	var nodes: Array[Node3D] = []
 	for node: Node3D in root.get_camera_3d().get_parent().find_children("*", type, true, false):
 		if node.is_visible_in_tree() and (kind == "citizen" or node.get("kind") == kind) and node.get_viewport() == root:

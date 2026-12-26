@@ -5,7 +5,7 @@
 	"field_work": { "most_workers": 5, "skilled_from": 2, "skilled": 1.5, "scholar": 0.5, "scholar_military": 0.25 },
 	"first_times": {
 		"building": [15, 30, 50], "smithing": [10, 15, 20, 30, 45, 60], "hunting": [15], "military": [20],
-		"second": 0.2, "again_points": 1
+		"second": 0.2, "again_points": { "building": 1, "smithing": 1, "hunting": 0, "military": 5 }
 	},
 	"walls": { "3": { "skill": 5, "days": 10 }, "5": { "skill": 8, "days": 20 } },
 	"school": { "days": [5, 10, 20], "speed": [1, 1.5, 2],

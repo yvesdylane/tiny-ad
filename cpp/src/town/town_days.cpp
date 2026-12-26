@@ -9,6 +9,8 @@ using namespace godot;
 void Town::pass_time(double seconds) {
 	const double days = seconds / (double)Rules::data()["day_seconds"];
 	eat(days);
+	heal(seconds);
+	clear_bodies(seconds);
 	for (size_t i = 0; i < people.size(); i++) {
 		Person *person = people[i].get();
 		if (person->stage == Person::WORKING) {
@@ -23,8 +25,8 @@ void Town::pass_time(double seconds) {
 			if (source->days_to_grow <= 0) {
 				source->days_to_grow = 0;
 				source->amount = Dictionary(Rules::get("nature")[source->kind])["amount"];
-				if (source->animal) {
-					come_back(source->animal);
+				if (source->creature) {
+					come_back(source->creature);
 				} else {
 					paths_changed = true; // now it is in the way
 				}
@@ -114,6 +116,15 @@ void Town::learn(Person *person, double days) {
 	}
 	if (person->task == "forge" && !person->order) {
 		return; // nothing to learn from an empty anvil
+	}
+	if (person->enemy && !stalks(person)) { // a real fight teaches the weapon
+		const Dictionary weapon = person->get_weapon();
+		String news;
+		changed = person->practise(weapon["activity"], weapon["skill"], days, 1, 1, random, news) || changed;
+		if (!news.is_empty()) {
+			tell(news);
+		}
+		return;
 	}
 	// School is for the field, not for the person, but those without a field learn to read.
 	const Dictionary work = Rules::get_task(person->task);
@@ -294,6 +305,8 @@ void Town::begin_day() {
 void Town::die(Person *person, const String &how) {
 	tell(how);
 	person->gone = true;
+	person->health = 0;
+	person->enemy = nullptr;
 	set_inside(person, false);
 	person->way.clear();
 	person->source = nullptr;

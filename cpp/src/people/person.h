@@ -3,6 +3,7 @@
 #include "models/citizen.h"
 #include "people/item.h"
 #include "people/person_class.h"
+#include "town/fighter.h"
 #include "town/territory.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
@@ -22,8 +23,8 @@ struct Order;
 /// Three things grow with what they do. A skill, such as axe handling, opens classes. The
 /// personal level says how experienced they are in all. The stats grow by chance, until
 /// the highest personal level makes them final but for a few extra points.
-struct Person {
-	enum Stage { RESTING, WALKING, WORKING, WAITING };
+struct Person : Fighter {
+	enum Stage { RESTING, WALKING, WORKING, WAITING, FIGHTING };
 
 	Citizen *node = nullptr;
 	String title = "Citizen"; // the class, a key of "classes" in the rules
@@ -72,11 +73,11 @@ struct Person {
 	Stage stage = RESTING;
 	double seconds = 0; // left of this stage
 	double rate = 1; // how fast they work
-	std::vector<Vector3> way; // the corners still ahead
-	size_t corner = 0;
 	Vector3 home, facing; // where they idle, and what they look at while working
 	bool inside = false; // in a building, so nobody sees them
-	bool strikes = false; // hunts an animal that lives, so the end of this stage is a blow or a shot
+	bool runs = false; // home, from an enemy
+	bool was_told = false; // to fight, so they go on until there is no enemy left
+	Vector3 post; // where they began to fight, and don't go too far from
 	bool cuts = false; // takes meat, with a knife
 	bool delivering = false, gathering = false, refusing = false;
 	String load; // the resource they carry
@@ -91,7 +92,12 @@ struct Person {
 	Citizen *model = nullptr; // in the portrait
 	Camera3D *painter = nullptr;
 
-	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone; }
+	Node3D *get_body() const override { return node; }
+	double get_stat(int stat) const override;
+	bool can_be_hurt() const override { return !gone && !inside; }
+	Person *as_person() override { return this; }
+
+	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone && !enemy; }
 	PersonClass get_class() const { return PersonClass::find(title); }
 	bool is_scholar() const { return title == "Scholar" || title == "Administrator"; }
 
@@ -114,6 +120,14 @@ struct Person {
 	/// With a weapon it also depends on their skill.
 	double get_use(const Dictionary &uses) const;
 
+	/// How they fight with what they hold, or by hand: an entry of "weapons" in data/creatures.json.
+	Dictionary get_weapon() const;
+	/// What they do to someone without defence in a second of blows.
+	double get_might(const Dictionary &weapon) const;
+	/// Whether they fight back when they are hurt, and help others. The rest run home.
+	bool is_brave() const;
+	bool is_soldier() const;
+
 	/// What it takes to use an item and they don't have, such as "Needs 30 strength". Empty when they can.
 	String find_missing_for(const Item &item) const;
 
@@ -135,6 +149,7 @@ struct Person {
 	void guess_level();
 
 	/// "an archer", "a miner"
+	static String begin_sentence(const String &text);
 	static String with_article(const String &name);
 
 private:

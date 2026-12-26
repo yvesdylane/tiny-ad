@@ -27,7 +27,7 @@ Node3D *Town::make_load(const String &resource) {
 /// How someone's work looks. It depends on what they work on and with.
 String Town::find_work_animation(const Person *person) const {
 	if (person->task == "hunt") {
-		return !person->strikes ? "cut_meat" : person->held.kind == "bow" ? "shoot" : person->held.kind == "lance" ? "stab" : "quarrel";
+		return "cut_meat";
 	}
 	if ((person->task == "farm" && person->source) || (person->task == "wood" && person->held.is_empty())) {
 		return "pick_berries"; // or fallen branches
@@ -46,16 +46,17 @@ bool Town::advance(double delta) {
 	}
 	for (size_t i = 0; i < people.size(); i++) {
 		Person *person = people[i].get();
-		if (person->stage == Person::WALKING) {
+		if (person->stage == Person::FIGHTING) {
+			fight(person, delta);
+		} else if (person->stage == Person::WALKING) {
 			move(person, delta);
-			if (person->stage == Person::WALKING && stalks(person) && (person->seconds -= delta) <= 0) {
-				stalk(person);
-			}
-		} else if ((person->seconds -= person->stage == Person::WORKING && !person->strikes ? delta * person->rate : delta) <= 0) {
+		} else if ((person->seconds -= person->stage == Person::WORKING ? delta * person->rate : delta) <= 0) {
 			finish(person);
 		}
 	}
-	advance_animals(delta);
+	alarm_left = MAX(alarm_left - delta, 0.0);
+	alarm_quiet = MAX(alarm_quiet - delta, 0.0);
+	advance_creatures(delta);
 	advance_recruits(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
@@ -177,27 +178,11 @@ void Town::come_in(const Recruit *recruit) {
 }
 
 void Town::move(Person *person, double delta) {
-	const Dictionary rules = Rules::get("walking");
-	double step = ((double)rules["speed"] + (double)rules["per_speed_point"] * person->stats[2]) * (1 + person->get_bonus("walk")) * delta;
-	Vector3 place = person->node->get_position();
-	while (person->corner < person->way.size()) {
-		const Vector3 way = person->way[person->corner] - place;
-		const float length = way.length();
-		if (length > step) {
-			place += way / length * step;
-			const float wanted = Math::atan2(-way.x, -way.z), now = person->node->get_rotation().y;
-			person->node->set_rotation(Vector3(0, Math::lerp_angle(now, wanted, (float)MIN(delta * 10, 1.0)), 0));
-			person->node->set_position(place);
-			if (person->delivering && !person->gathering && is_touching(person, person->store)) {
-				arrive(person);
-			}
-			return;
-		}
-		step -= length;
-		place = person->way[person->corner++];
+	const double speed = get_speed(person) * (person->runs ? (double)Rules::get("fighting")["run"] : 1.0);
+	const bool there = follow_way(person, speed * delta, delta * 10);
+	if (there || (person->delivering && !person->gathering && is_touching(person, person->store))) {
+		arrive(person);
 	}
-	person->node->set_position(place);
-	arrive(person);
 }
 
 /// Returns false when there is none.
@@ -217,8 +202,9 @@ void Town::walk(Person *person, const Vector3 &goal) {
 
 void Town::begin_walk(Person *person) {
 	set_inside(person, false);
-	if (person->stage != Person::WALKING || person->node->get_animation() != "walk") {
-		person->node->set_animation("walk");
+	const String gait = person->runs ? "run" : "walk";
+	if (person->stage != Person::WALKING || person->node->get_animation() != gait) {
+		person->node->set_animation(gait);
 	}
 	person->stage = Person::WALKING;
 }
@@ -261,7 +247,8 @@ void Town::decide(Person *person) {
 	person->place = nullptr;
 	person->store = nullptr;
 	person->delivering = false;
-	person->strikes = false;
+	person->runs = false;
+	person->enemy = nullptr;
 	if (person->cuts) {
 		person->cuts = false;
 		show_items(person);
@@ -327,12 +314,12 @@ void Town::decide_work(Person *person, const Place *was_in) {
 			return;
 		}
 		person->last_used = person->source;
-		if (stalks(person)) {
-			stalk(person);
+		if (person->source->creature && person->source->creature->is_alive()) {
+			begin_fight(person, person->source->creature, false);
 			return;
 		}
 		const Vector3 place = person->source->node->get_position();
-		float distance = person->source->animal ? 1.7 : 2.6;
+		float distance = person->source->creature ? 1.7 : 2.6;
 		if (person->source->kind.ends_with("deposit") || person->source->is_bush()) {
 			const AABB box = person->source->plant->get_bounds();
 			distance = MAX(box.size.x, box.size.z) / 2 + 1.2;
@@ -510,9 +497,13 @@ Source *Town::find_source(const Person *person, const Array &kinds) const {
 			continue;
 		}
 		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.length())) * random->randf_range(1, 1.12);
-		if (source->animal && away > 0) { // they stay after the same one, and leave no meat
-			away *= source.get() == person->last_used ? 0.15 : source->animal->is_alive() ? 1.0 : 0.5;
-			const bool runs = source->animal->is_alive() && (double)source->animal->get_rules()["sight"] > get_reach(person);
+		if (source->creature && away > 0) { // they stay after the same one, and leave no meat
+			const Creature *creature = source->creature;
+			if (creature->is_alive() && creature->kind->mode != CreatureKind::RUN && source.get() != person->last_used) {
+				continue; // only on the player's word
+			}
+			away *= source.get() == person->last_used ? 0.15 : creature->is_alive() ? 1.0 : 0.5;
+			const bool runs = creature->is_alive() && MAX(creature->kind->sight, creature->kind->shy) > get_reach(person, person->get_weapon());
 			away *= runs ? (double)Dictionary(Rules::get("wild"))["avoid"] : 1.0;
 		}
 		if (away >= least) {
@@ -581,7 +572,7 @@ bool Town::is_touching(const Person *person, const Place *place) {
 
 void Town::arrive(Person *person) {
 	if (person->gathering) {
-		person->gathering = false;
+		person->gathering = person->runs = false;
 		if (take_step(person)) {
 			return;
 		}
@@ -624,11 +615,7 @@ void Town::arrive(Person *person) {
 			decide(person);
 			return;
 		}
-		if (stalks(person)) { // it has moved on, or is near enough
-			stalk(person);
-			return;
-		}
-		if (person->source && person->source->animal) {
+		if (person->source && person->source->creature) {
 			if (person->source->node->get_position().distance_to(person->node->get_position()) > 5) { // somebody else killed it
 				decide(person);
 				return;
@@ -671,20 +658,13 @@ void Town::finish(Person *person) {
 		}
 		return;
 	}
-	if (person->strikes) {
-		if (stalks(person)) {
-			strike(person);
-		}
-		decide(person);
-		return;
-	}
 	if (person->source || person->task == "farm") {
 		int amount = get_load(person);
 		String resource = "food";
 		if (Source *source = person->source) {
 			resource = source->kind == "stone_deposit" ? "stone" : source->kind == "iron_deposit" ? "iron" : person->task == "wood" ? "wood" : "food";
 			amount = MIN(amount, (int)source->amount);
-			const double richer = get_effect(source->animal ? "animals" : person->task == "wood" ? "wood" : person->task == "mine" ? "deposits" : "");
+			const double richer = get_effect(source->creature ? "animals" : person->task == "wood" ? "wood" : person->task == "mine" ? "deposits" : "");
 			source->amount -= amount / (1 + person->get_bonus("spares")) / (1 + richer);
 			if (source->amount < 1) {
 				use_up(source);
@@ -845,7 +825,7 @@ void Town::use_up(Source *source) {
 
 /// First a stump that sinks into the ground, then the same tree again, from small to big.
 void Town::show_source(Source *source) {
-	if (source->animal) {
+	if (source->creature) {
 		source->node->set_visible(source->amount > 0);
 		return;
 	}
