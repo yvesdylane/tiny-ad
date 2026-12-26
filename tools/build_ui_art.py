@@ -72,12 +72,30 @@ def load(name):
 
 
 def icons():
-    rows = -(-len(ICONS) // COLUMNS)
+    rows = -(-(len(ICONS) + 1) // COLUMNS)
     sheet = Image.new("RGBA", (COLUMNS * CELL, rows * CELL))
     for i, file in enumerate(ICONS.values()):
         sheet.paste(load("ui/session/" + file).resize((CELL, CELL), Image.LANCZOS), (i % COLUMNS * CELL, i // COLUMNS * CELL))
+    place = list(ICONS).index("sword")
+    sword = sheet.crop((place % COLUMNS * CELL, place // COLUMNS * CELL, (place % COLUMNS + 1) * CELL, (place // COLUMNS + 1) * CELL))
+    sheet.paste(crossed(sword), (len(ICONS) % COLUMNS * CELL, len(ICONS) // COLUMNS * CELL))
     sheet.save("assets/ui/icons.png")
-    Path("assets/ui/icons.json").write_text(json.dumps({name: i for i, name in enumerate(ICONS)}, indent="\t") + "\n")
+    Path("assets/ui/icons.json").write_text(json.dumps({name: i for i, name in enumerate([*ICONS, "attack"])}, indent="\t") + "\n")
+
+
+def crossed(sword):
+    """Two swords for the order to attack, cut out of the picture of one."""
+    mask = Image.new("L", (CELL * 4, CELL * 4))
+    draw = ImageDraw.Draw(mask)
+    along, across = (.7071, -.7071), (.7071, .7071)
+    for start, end, wide in ((0, 40, 9), (24, 50, 15), (46, 126, 8.5), (126, 146, 4)):  # handle, guard, blade, tip; from the lower left
+        corners = [(14 + along[0] * a + across[0] * w, 116 + along[1] * a + across[1] * w) for a, w in ((start, -wide), (end, -wide), (end, wide), (start, wide))]
+        draw.polygon([(x * 4, y * 4) for x, y in corners], fill=255)
+    light = sword.convert("L").point(lambda v: max(0, min(255, (v - 46) * 9))).filter(ImageFilter.MaxFilter(3))
+    mask = Image.composite(light, Image.new("L", light.size), mask.resize(light.size, Image.LANCZOS)).filter(ImageFilter.GaussianBlur(.6))
+    one = sword.copy()
+    one.putalpha(mask)
+    return Image.alpha_composite(one.transpose(Image.FLIP_LEFT_RIGHT), one)
 
 
 def on_dark(image, shadow):

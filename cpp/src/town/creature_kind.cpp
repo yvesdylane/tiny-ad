@@ -10,7 +10,7 @@ namespace {
 
 const char *STATS[] = { "health", "strength", "speed", "defence" };
 const char *WHEN[] = { "always", "fighting", "hurt", "group", "alone", "many", "each", "gang", "home", "flying", "loaded", "first", "hit", "kill" };
-const char *MODES[] = { "run", "defend", "warn", "attack" };
+const char *MODES[] = { "run", "defend", "warn", "attack", "sleep" };
 
 template <size_t N>
 int find_number(const char *const (&names)[N], const String &name) {
@@ -40,6 +40,9 @@ const Ability *find_ability(const String &id) {
 			ability->stats[i] = rules.get(STATS[i], 0);
 		}
 		ability->damage = rules.get("damage", 0);
+		ability->less = rules.get("less", Dictionary());
+		ability->heals = rules.get("heals", 0);
+		ability->pulse = rules.get("pulse", 0);
 		ability->again = rules.get("again", 0);
 		ability->seconds = rules.get("seconds", 0);
 		ability->holds = rules.get("holds", false);
@@ -87,6 +90,13 @@ const CreatureKind &CreatureKind::find(const String &id) {
 		kind->flies = rules.get("flies", false);
 		kind->steals = rules.get("steals", false);
 		kind->lair = rules.get("lair", "");
+		kind->area = rules.get("area", 0);
+		kind->chase = kind->is_boss() ? kind->area : kind->chase;
+		kind->heads = rules.get("heads", 1);
+		kind->breaks = rules.get("breaks", 0);
+		kind->revenge = rules.get("revenge", 0);
+		kind->wakes = rules.get("wakes", Dictionary());
+		kind->brings = rules.get("brings", Dictionary());
 		if (rules.has("raid")) {
 			const Dictionary raid = rules["raid"];
 			kind->raid_from = raid["from"];

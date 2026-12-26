@@ -165,7 +165,8 @@ void Town::begin(const String &name, const Dictionary &saved) {
 	update_technology();
 	show_posts();
 	update_territory();
-	add_groups();
+	add_groups(true); // the bosses first, who need the most room
+	add_groups(false);
 	if (!saved.has("ruins")) { // also in older stories
 		add_ruins();
 	}
@@ -221,6 +222,7 @@ Source *Town::add_source(NatureObject *node) {
 	source->node = source->plant = node;
 	source->kind = node->get_kind();
 	source->variant = node->get_variant();
+	node->set_scale(Vector3(1, 1, 1) * (double)rules.get("size", 1));
 	source->amount = source->full = rules["amount"];
 	return source;
 }
@@ -492,7 +494,7 @@ void Town::send(const std::vector<Person *> &all, Source *source, Place *place) 
 		std::copy_if(all.begin(), all.end(), std::back_inserter(fighters), [&](const Person *person) { return task == "fight" || person->is_soldier() || person->task == "patrol"; });
 		group.erase(std::remove_if(group.begin(), group.end(), [&](Person *person) { return std::find(fighters.begin(), fighters.end(), person) != fighters.end(); }), group.end());
 		if (!fighters.empty()) {
-			attack(fighters, source->creature);
+			attack(fighters, { source->creature });
 		}
 		if (group.empty()) {
 			return;
@@ -1046,6 +1048,9 @@ void Town::remove(Place *place, bool lost) {
 		if (other->rally_place == place) {
 			other->rally_place = nullptr;
 		}
+	}
+	for (const std::unique_ptr<Creature> &creature : creatures) {
+		creature->target = creature->target == place ? nullptr : creature->target;
 	}
 	for (const std::unique_ptr<Person> &person : people) {
 		for (Place **chosen : { &person->chosen_place, &person->earlier_place, &person->last_place }) {

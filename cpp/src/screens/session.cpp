@@ -16,6 +16,7 @@ namespace {
 
 const uint64_t DOUBLE_CLICK = 500, FLARE_TIME = 6000; // milliseconds
 const Color PLAYER = Color::hex(0x6F9BFFFF);
+const float NEAR_ENEMY = 16; // so far from a click an enemy is still meant
 const float BORDER_REACH = 4; // a click this near to the border means the border
 
 uint64_t now() {
@@ -238,7 +239,7 @@ Session::Goal Session::look(const Vector2 &point) const {
 
 /// Keys that are held down choose what a right click means, as the buttons do for a left one.
 Session::Aim Session::get_aim() const {
-	return aim != NOTHING ? aim : is_held(KEY_P) ? PATROL : is_held(KEY_G) ? GUARD : is_held(KEY_J) ? REPAIR : NOTHING;
+	return aim != NOTHING ? aim : is_held(KEY_P) ? PATROL : is_held(KEY_G) ? GUARD : is_held(KEY_J) ? REPAIR : is_held(KEY_T) ? ATTACK : NOTHING;
 }
 
 void Session::set_aim(Aim value) {
@@ -319,6 +320,23 @@ void Session::drop(const Vector2 &point) {
 		if (is_seen(person.get(), box) && (!only_soldiers || is_soldier(person.get())) && (!only_idle || person->is_idle())) {
 			found.people.push_back(person.get());
 		}
+	}
+	if (aim == ATTACK) {
+		std::vector<Creature *> enemies;
+		for (const std::unique_ptr<Creature> &creature : game->town->creatures) {
+			const Vector3 middle = creature->get_position() + Vector3(0, 1, 0);
+			if (creature->is_alive() && !game->camera->is_position_behind(middle) && box.has_point(game->camera->get_screen(middle))) {
+				enemies.push_back(creature.get());
+			}
+		}
+		aim = NOTHING;
+		if (enemies.empty()) { // or a click with an unsteady hand
+			give_order(look(box.get_center()), ATTACK, false);
+		} else {
+			attack(enemies);
+		}
+		game->refresh();
+		return;
 	}
 	if (aim == GUARD) {
 		aim = NOTHING;
@@ -428,6 +446,18 @@ void Session::train(Place *place) {
 	}
 }
 
+/// Everyone selected attacks one of these.
+void Session::attack(const std::vector<Creature *> &enemies) {
+	if (enemies.empty()) {
+		game->town->tell("There is nobody to attack there");
+		return;
+	}
+	game->town->attack(selected.people, enemies);
+	for (const Creature *creature : enemies) {
+		show_goal({ creature->get_position() });
+	}
+}
+
 void Session::give_order(const Goal &goal, Aim what, bool later) {
 	Town *town = game->town;
 	if (what == FLARE) {
@@ -463,6 +493,20 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 			town->guard(people, goal.place);
 			show_goal(goal);
 		}
+	} else if (what == ATTACK) {
+		Creature *enemy = goal.source ? goal.source->creature : nullptr;
+		if (!enemy || !enemy->is_alive()) { // the nearest one there, for a click beside it or on the small map
+			enemy = nullptr;
+			float least = NEAR_ENEMY;
+			for (const std::unique_ptr<Creature> &creature : town->creatures) {
+				const float away = creature->get_position().distance_to(goal.ground);
+				if (creature->is_alive() && creature->kind->mode != CreatureKind::RUN && away < least) {
+					least = away;
+					enemy = creature.get();
+				}
+			}
+		}
+		attack(enemy ? std::vector<Creature *>{ enemy } : std::vector<Creature *>());
 	} else if (what == REPAIR && !(goal.place && goal.place->needs_work())) {
 		town->tell("There is nothing to build or repair there");
 	} else {

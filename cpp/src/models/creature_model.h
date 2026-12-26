@@ -46,6 +46,9 @@ public:
 	/// How high its back or head is.
 	float get_height() const { return body ? body->get_mesh()->get_aabb().size.y : 2; }
 
+	/// Where its head is now, in the world.
+	Vector3 get_head() const;
+
 	/// The place where a kind lives, or what a skill leaves on someone: assets/animals/NAME.glb with the picture NAME.png.
 	static MeshInstance3D *make_thing(const String &name);
 

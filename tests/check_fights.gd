@@ -4,11 +4,13 @@ extends "res://tools/check_screens.gd"
 ## XDG_DATA_HOME=/tmp/fights godot --headless --path . --fixed-fps 30 --script tests/check_fights.gd -- [NAME ...]
 
 const CENTRE := Vector3(0, 0, -62)
-const ALL := ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear", "wolf", "rat", "spider", "griffin", "goblin", "orc", "centaur", "lizardfolk"]
+const ALL := ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear", "wolf", "rat", "spider", "griffin", "goblin", "orc", "centaur", "lizardfolk", "minotaur", "forest_guardian", "stone_giant", "hydra", "dragon"]
 const PEOPLE := {
 	"citizen": ["Citizen", [72, 26, 26, 27], [], "idle"],
 	"footman": ["Footman", [147, 51, 51, 52], ["sword", 2], "patrol"],
 	"swordsman": ["Swordsman", [230, 100, 70, 90], ["sword", 3], "patrol"],
+	"champion": ["Swordsman", [450, 220, 110, 160], ["sword", 5], "patrol"],
+	"master": ["Archer", [320, 200, 130, 100], ["bow", 5], "patrol"],
 }
 # people, creatures, how far they are, seconds, what must be true at the end
 const FIGHTS := {
@@ -23,6 +25,12 @@ const FIGHTS := {
 	"lizards": [{ "swordsman": 6 }, "lizardfolk", 6, 16, 60, "people >= 4 and creatures == 0"],
 	"centaurs": [{ "swordsman": 6 }, "centaur", 4, 22, 80, "people >= 4 and creatures <= 1"],
 	"thief": [{ "swordsman": 3 }, "goblin", 1, 6, 20, "creatures == 0 and wood == 28 and food > 80"], # what it stole comes back
+	"minotaur": [{ "champion": 6 }, "minotaur", 1, 18, 60, "people >= 4 and creatures == 0"],
+	"few_against_minotaur": [{ "footman": 6 }, "minotaur", 1, 18, 60, "people <= 3 and creatures == 1"],
+	"hydra": [{ "champion": 16 }, "hydra", 1, 20, 90, "people >= 9 and left < 1300"],
+	"dragon": [{ "champion": 14, "master": 12 }, "dragon", 1, 24, 110, "people >= 8 and left < 2200"],
+	"few_against_dragon": [{ "swordsman": 12 }, "dragon", 1, 24, 80, "people <= 3 and creatures == 1"],
+	"asleep": [{ "champion": 6 }, "stone_giant", 1, 14, 20, "people == 6 and creatures == 1"],
 	"raid": [{ "citizen": 1 }, "rat", 8, 40, 70, "people == 1 and food < 485 and food > 440"],
 }
 
@@ -93,9 +101,9 @@ func try_fight(name: String, fight: Array) -> Dictionary:
 	var began: float = story.day + story.day_time
 	story = read_story()
 	if story.is_empty() or story.day + story.day_time == began: # nobody is left, so it is not saved any more
-		return { "people": 0, "creatures": fight[2], "food": 0, "wood": 0 }
+		return { "people": 0, "creatures": fight[2], "left": health, "food": 0, "wood": 0 }
 	var alive: int = story.animals[0][2].filter(func(member: Array) -> bool: return member[4] > 0).size()
-	return { "people": story.people.size(), "creatures": alive, "food": story.stock.food, "wood": story.stock.wood }
+	return { "people": story.people.size(), "creatures": alive, "left": story.animals[0][2][0][4], "food": story.stock.food, "wood": story.stock.wood }
 
 
 func open() -> void:

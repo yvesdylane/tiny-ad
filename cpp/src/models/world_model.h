@@ -106,6 +106,7 @@ public:
 protected:
 	static void _bind_methods();
 	String get_folder() const override { return "nature"; }
+	String get_file() const override { return kind == "old_oak" ? String("oak") : kind; }
 };
 
 /// A tool, weapon or bag. Its origin is where the hand holds it, see Citizen::equip().

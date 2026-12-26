@@ -16,6 +16,8 @@ struct Ability {
 	double value = 0; // for some of these
 	double stats[4] = {}; // shares that a trait adds
 	double damage = 0;
+	Dictionary less; // the share that hits with a weapon lose, such as { "bow": 0.7 }
+	double heals = 0, pulse = 0; // shares of its health: in each second, and each time that again is over
 	double again = 0; // seconds between two uses. 0 for once in a fight.
 	double seconds = 0; // that its effect lasts
 	bool holds = false, blinds = false; // what the effect does besides the stats
@@ -25,7 +27,7 @@ struct Ability {
 
 /// An animal or monster as data/creatures.json describes it.
 struct CreatureKind {
-	enum Mode { RUN, DEFEND, WARN, ATTACK };
+	enum Mode { RUN, DEFEND, WARN, ATTACK, SLEEP };
 
 	String id, name, about;
 	double stats[4] = {}; // health, strength, speed, defence
@@ -46,8 +48,15 @@ struct CreatureKind {
 	int raid_from = 0, raid_every = 0; // days. They come to the town for food. 0 for never
 	int raid_eats = 0; // food, each of them
 	double raid_if = 0; // the town has at least this much
+	float area = 0; // that a boss rules, around its home. 0 for all others
+	int heads = 1; // how many enemies a blow hits
+	double breaks = 0; // how much harder it hits buildings. 0 when it leaves them alone
+	int revenge = 0; // days after which it comes to the town, when someone hurt it and got away
+	Dictionary wakes; // what someone must do near it
+	Dictionary brings; // what is in its area, and what the town gets for beating it
 	std::vector<const Ability *> abilities;
 
+	bool is_boss() const { return area > 0; }
 	/// Whether people have something to fear from it.
 	bool is_dangerous() const { return mode == WARN || mode == ATTACK; }
 

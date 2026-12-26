@@ -153,7 +153,17 @@ def stone_giant():
             pose.turn("fore" + side, pitch=16 + 14 * up)
         legs.stand(pose, {"R": (-.40, 0, 0), "L": (.55, 0, 0)})
 
-    clips.update({"attack": (1.6, attack), "throw": (2.2, throw)})
+    def sleep(pose, t):  # crouched like a hill
+        breath = .012 * wave(t)
+        pose.move(x=-.1, y=-1.05 + breath)
+        pose.turn("chest", pitch=-62)
+        pose.turn("head", pitch=-14)
+        for side, sign in (("R", 1), ("L", -1)):
+            pose.turn("arm" + side, pitch=62, roll=sign * 6)
+            pose.turn("fore" + side, pitch=14)
+        legs.stand(pose, {"R": (-.25, 0, 0), "L": (.25, 0, 0)})
+
+    clips.update({"attack": (1.6, attack), "throw": (2.2, throw), "sleep-loop": (5, sleep)})
     clips["death"] = (2.0, clips["death"][1])
     return Kind(s, b.rig(), clips, rounds, 2.5, 5200, .012, 1024, grain=1.6, shrink=.30)
 

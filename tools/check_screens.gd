@@ -145,7 +145,7 @@ func see(kind: String) -> void:
 
 
 func get_nodes(kind: String) -> Array[Node3D]:
-	var type := "Citizen" if kind == "citizen" else "CreatureModel" if kind in ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear", "wolf", "rat", "spider", "griffin", "goblin", "orc", "centaur", "lizardfolk"] else "WorldModel"
+	var type := "Citizen" if kind == "citizen" else "CreatureModel" if kind in ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear", "wolf", "rat", "spider", "griffin", "goblin", "orc", "centaur", "lizardfolk", "minotaur", "forest_guardian", "stone_giant", "hydra", "dragon"] else "WorldModel"
 	var nodes: Array[Node3D] = []
 	for node: Node3D in root.get_camera_3d().get_parent().find_children("*", type, true, false):
 		if node.is_visible_in_tree() and (kind == "citizen" or node.get("kind") == kind) and node.get_viewport() == root:

@@ -32,6 +32,7 @@ struct Fighter {
 	double look_again = 0; // seconds until they look where the enemy is now
 	double stuck = 0; // seconds without a way to the enemy
 	std::vector<Effect> effects;
+	Vector3 thrown; // how fast something pushes them away
 
 	virtual ~Fighter() = default;
 	virtual Node3D *get_body() const = 0;
