@@ -7,7 +7,7 @@ ART_DIR is 0 A.D.'s public/art folder. Writes for each animal KIND.glb, with its
 movements, and its coats as KIND_1.png and so on. The game puts a coat on, so the .glb has none.
 The antlers of the deer always wear the first one. The mane and tail of a horse have
 KIND_hair_1.png and so on, one for each coat, with holes between the hairs.
-Prints how far an animal comes in one round of a movement, for "steps" in data/animals.json.
+Prints how far an animal comes in one round of a movement, for "steps" in data/creatures.json.
 Needs Pillow.
 
 The models, movements and textures are by Wildfire Games, CC BY-SA 3.0, http://www.wildfiregames.com/
