@@ -4,7 +4,7 @@
 	"starts": {
 		"people": {
 			"name": "Only people", "about": "Five people, a camp fire and very little else. Make the first tools at the fire, plant a field for food, and build a town centre.",
-			"scene": "res://scenes/starts/village_0.tscn", "herds": { "hare": 2, "deer": 1, "sheep": 1 }, "picture": "res://assets/ui/view_camp.jpg", "map_size": 200, "view": [0, -16, 88],
+			"scene": "res://scenes/starts/village_0.tscn", "creatures": { "hare": 2, "deer": 1, "sheep": 1, "boar": 1, "horse": 1, "bear": 1, "wolf": 1 }, "picture": "res://assets/ui/view_camp.jpg", "map_size": 200, "view": [0, -16, 88],
 			"food": 60, "wood": 30, "stone": 10, "iron": 0, "day": 1,
 			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
 			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
@@ -18,7 +18,7 @@
 		},
 		"village": {
 			"name": "Small village", "about": "Five people, a town centre, a few small buildings and some food. Order the first tools at the town centre.",
-			"scene": "res://scenes/starts/village_1.tscn", "herds": { "hare": 2, "deer": 1, "sheep": 1 }, "picture": "res://assets/ui/view_village.jpg", "map_size": 200, "view": [0, -7, 90],
+			"scene": "res://scenes/starts/village_1.tscn", "creatures": { "hare": 2, "deer": 1, "sheep": 1, "boar": 1, "horse": 1, "bear": 1, "wolf": 1 }, "picture": "res://assets/ui/view_village.jpg", "map_size": 200, "view": [0, -7, 90],
 			"food": 120, "wood": 90, "stone": 40, "iron": 10, "room": 6, "day": 1,
 			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
 			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
@@ -32,7 +32,7 @@
 		},
 		"town": {
 			"name": "Full town", "about": "A walled town with every building. Workers have their tools, and soldiers a weapon or a shield.", "item_level": 3,
-			"scene": "res://scenes/starts/village_3.tscn", "herds": { "hare": 3, "deer": 2, "sheep": 2 }, "picture": "res://assets/ui/view_town.jpg", "map_size": 330, "view": [0, 0, 185],
+			"scene": "res://scenes/starts/village_3.tscn", "creatures": { "hare": 3, "deer": 2, "sheep": 2, "boar": 2, "horse": 1, "aurochs": 1, "bear": 2, "wolf": 2 }, "picture": "res://assets/ui/view_town.jpg", "map_size": 330, "view": [0, 0, 185],
 			"food": 2400, "wood": 1850, "stone": 1200, "iron": 640, "room": 110, "day": 140,
 			"morale_parts": { "food": 12, "battles": 10, "losses": -4 }, "religion": 50,
 			"fields": { "farming": [3, 60], "woodcutting": [3, 40], "mining": [2, 15], "smithing": [2, 50], "building": [3, 30], "hunting": [3, 20], "faith": [2, 5], "military": [2, 10] },

@@ -114,14 +114,15 @@ void Town::share_items() {
 	std::stable_sort(choices.begin(), choices.end(), [](const Choice &a, const Choice &b) { return a.rank > b.rank; });
 	Dictionary bags;
 	bags["bag"] = 1;
-	for (const bool must : { true, false }) { // patrols only take what nobody else wants
+	const Dictionary spare = Rules::get_task("patrol")["may_carry"];
+	for (const bool must : { true, false }) { // patrols and soldiers without a task only take what nobody else wants
 		for (const Choice &choice : choices) {
 			Person *person = choice.person;
 			if (person->school_days > 0) {
 				continue;
 			}
 			if (!person->keeps_item && person->held.is_empty()) {
-				person->held = take_best(person, must ? get_uses(person->task) : Dictionary(Rules::get_task(person->task).get("may_carry", Dictionary())));
+				person->held = take_best(person, must ? get_uses(person->task) : person->task == "patrol" || (person->task == "idle" && person->is_soldier()) ? spare : Dictionary());
 			}
 			if (must && collects(person->task)) {
 				person->worn = take_best(person, bags);

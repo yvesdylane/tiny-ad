@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Convert the wild animals of 0 A.D. for the game.
 
-Usage: python3 tools/build_animals.py ART_DIR assets/animals
+Usage: python3 tools/build_animals.py ART_DIR assets/animals [KIND ...]
 
 ART_DIR is 0 A.D.'s public/art folder. Writes for each animal KIND.glb, with its body and its
 movements, and its coats as KIND_1.png and so on. The game puts a coat on, so the .glb has none.
-The antlers of the deer always wear the first one.
+The antlers of the deer always wear the first one. The mane and tail of a horse have
+KIND_hair_1.png and so on, one for each coat, with holes between the hairs.
 Prints how far an animal comes in one round of a movement, for "steps" in data/animals.json.
 Needs Pillow.
 
@@ -36,6 +37,33 @@ ANIMALS = {
         "coats": ["animal_sheep_no_player_color_a.dds"],
         "clips": {"idle-loop": ("sheep_idle_01", 2.4), "graze-loop": ("sheep_idle_02", 1.6), "walk-loop": ("sheep_walk", 0.73),
                   "run-loop": ("sheep_run", 0.33), "death": ("sheep_death", 0.9)}},
+    "horse": {
+        "mesh": "skeletal/horse_celtic", "skeleton": "horse", "foot": "l_hoof",
+        "coats": ["horse_brown.png", "horse_tan.png", "horse_cherrybay.png", "horse_gray.png"],
+        "hair": ["props/horse/hair_mane_01", "props/horse/hair_tail_01"],
+        "hair_coats": ["hair_black.png", "hair_brown.png", "hair_black.png", "hair_gray.png"],
+        "clips": {"idle-loop": ("horse_idle_02", 2.46), "graze-loop": ("horse_idle_01", 2.46), "walk-loop": ("horse_walk", 1.63),
+                  "run-loop": ("horse_gallop", 0.5), "attack": ("horse_attack_01", 1.2), "death": ("horse_death_01", 1.9)}},
+    "boar": {
+        "mesh": "skeletal/animal_boar", "skeleton": "boar", "foot": "Boar_Front_Foot_Left",
+        "coats": ["animal_boar_01.png"],
+        "clips": {"idle-loop": ("animal_boar_idle_02", 6.3), "graze-loop": ("animal_boar_idle_01", 6.3), "walk-loop": ("animal_boar_walk_01", 1.0),
+                  "run-loop": ("animal_boar_run_01", 0.5), "attack": ("animal_boar_attack_01", 0.6), "death": ("animal_boar_death_01", 1.2)}},
+    "aurochs": {
+        "mesh": "skeletal/auroch_a", "skeleton": "bovidae_skeleton", "foot": "Bovidae_FrontFoot_left",
+        "coats": ["animal_cattle_black.png"],
+        "clips": {"idle-loop": ("bovidae_idle_a", 3.3), "graze-loop": ("bovidae_feeding", 10), "walk-loop": ("bovidae_walk_relax", 2.27),
+                  "run-loop": ("bovidae_run", 0.8), "attack": ("bovidae_attack", 1.2), "death": ("bovidae_death_a", 1.6)}},
+    "bear": {
+        "mesh": "skeletal/bear", "skeleton": "ursidae_armature", "foot": "Ursidae_Paw_L",
+        "coats": ["animal_bear_brown.png", "animal_bear_black.png"],
+        "clips": {"idle-loop": ("bear_idle_01", 2.46), "graze-loop": ("bear_idle_02", 3.3), "warn-loop": ("bear_attack_02", 1.97), "walk-loop": ("bear_walk", 1.3),
+                  "run-loop": ("bear_run", 0.97), "attack": ("bear_attack_01", 0.97), "death": ("bear_death_01", 1.36)}},
+    "wolf": {
+        "mesh": "skeletal/wolf", "skeleton": "wolf", "foot": "FrontToe_L",
+        "coats": ["animal_wolf_grey.png", "animal_wolf.png"],
+        "clips": {"idle-loop": ("wolf_idle_03", 9.2), "graze-loop": ("wolf_idle_02", 5.9), "walk-loop": ("wolf_walk", 1.93),
+                  "run-loop": ("wolf_run", 0.77), "attack": ("wolf_attack_01", 1.3), "death": ("wolf_death_01", 0.9)}},
 }
 
 
@@ -64,6 +92,12 @@ def convert(art, folder, kind, animal):
         place, bone = body.points["antler"]
         antlers = Mesh(compiled(art / "meshes" / f"{animal['antlers']}.dae", "pmd").read_bytes())
         glb.node("antlers", joints[bone], place, mesh=glb.mesh("antlers", antlers, material, False))
+    for number, hair in enumerate(animal.get("hair", []), 1):
+        mesh = Mesh(compiled(art / "meshes" / f"{hair}.dae", "pmd").read_bytes())
+        place, bone = body.points["hair"]
+        moves = len(mesh.bones) == len(joints)  # it has the horse's bones, or hangs on one of them
+        glb.node(f"hair_{number}", root if moves else joints[bone], None if moves else place,
+                 mesh=glb.mesh(f"hair_{number}", mesh, material, moves), **({"skin": skin} if moves else {}))
     for name, (file, seconds) in animal["clips"].items():
         _, frames = read_animation(compiled(art / "animation/quadraped" / f"{file}.dae", "psa").read_bytes())
         loops = name.endswith("-loop")
@@ -74,13 +108,15 @@ def convert(art, folder, kind, animal):
     for number, coat in enumerate(animal["coats"], 1):
         image = Image.open(compiled(art / "textures/skins/skeletal" / coat, "dds"))
         image.convert("RGBA").convert("RGB").save(folder / f"{kind}_{number}.png")
+    for number, coat in enumerate(animal.get("hair_coats", []), 1):
+        Image.open(compiled(art / "textures/skins/props/horse" / coat, "dds")).convert("RGBA").save(folder / f"{kind}_hair_{number}.png")
 
 
 def main():
     art, folder = Path(sys.argv[1]), Path(sys.argv[2])
     folder.mkdir(parents=True, exist_ok=True)
-    for kind, animal in ANIMALS.items():
-        convert(art, folder, kind, animal)
+    for kind in sys.argv[3:] or ANIMALS:
+        convert(art, folder, kind, ANIMALS[kind])
 
 
 if __name__ == "__main__":

@@ -56,7 +56,9 @@ SESSION = {  # the pictures of the panels while playing, each in its own file: f
     "manual": "session/icons/encyclopaedia", "settings": "session/icons/match-settings", "time": "session/icons/resources/time_small",
     "tree": "session/portraits/gaia/flora_tree_generic", "bush": "session/portraits/gaia/flora_bush_berry",
     "stone_deposit": "session/portraits/gaia/geology_stone", "iron_deposit": "session/portraits/gaia/geology_metal",
-    "hare": "session/portraits/gaia/fauna_rabbit", "deer": "session/portraits/gaia/fauna_deer", "sheep": "session/portraits/gaia/fauna_sheep"}
+    "hare": "session/portraits/gaia/fauna_rabbit", "deer": "session/portraits/gaia/fauna_deer", "sheep": "session/portraits/gaia/fauna_sheep",
+    "horse": "session/portraits/gaia/fauna_horse", "boar": "session/portraits/gaia/fauna_boar", "aurochs": "session/portraits/gaia/fauna_auroch",
+    "bear": "session/portraits/gaia/fauna_bear_brown", "wolf": "session/portraits/gaia/fauna_wolf"}
 GROUND = {"grass": "aegean_anatolia/grass_01", "grass_green": "aegean_anatolia/grass_03", "dirt": "aegean_anatolia/dirt_01"}
 
 used = []

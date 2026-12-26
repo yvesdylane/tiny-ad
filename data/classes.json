@@ -15,7 +15,7 @@
 				{ "name": "Sharp axe", "effect": "Cuts 15% faster", "after": "wood", "does": { "work": 0.15 } },
 				{ "name": "Broad back", "effect": "Carries 50% more", "after": "wood", "does": { "carry": 0.5 } },
 				{ "name": "Forester", "effect": "Trees grow back sooner", "after": "wood" },
-				{ "name": "Heavy swing", "effect": "Hits harder in a fight", "after": "axe" }
+				{ "name": "Heavy swing", "effect": "Hits 15% harder in a fight", "after": "axe", "does": { "hits": 0.15 } }
 			] },
 		"Farmer": { "icon": "harvest", "tier": 1, "from": ["Citizen"], "needs": { "farming": 2 },
 			"own": ["farm"],
@@ -31,7 +31,7 @@
 				{ "name": "Tracker", "effect": "Finds food from farther away", "after": "hunt" },
 				{ "name": "Clean shot", "effect": "Brings 15% more food", "after": "hunt", "does": { "yield": 0.15 } },
 				{ "name": "Silent step", "effect": "Monsters notice them later", "after": "hunt" },
-				{ "name": "Long draw", "effect": "Shoots 10% farther", "after": "bow" }
+				{ "name": "Long draw", "effect": "Shoots 10% farther", "after": "bow", "does": { "range": 0.1 } }
 			] },
 		"Miner": { "icon": "pickaxe", "tier": 1, "from": ["Citizen"], "needs": { "mining": 2 },
 			"own": ["mine"],
@@ -95,22 +95,22 @@
 				{ "name": "Shield breaker", "effect": "Ignores part of a shield", "after": "axe" },
 				{ "name": "Gate breaker", "effect": "Double damage to gates and walls", "after": "wood" },
 				{ "name": "Wide swing", "effect": "Hits two enemies at once", "after": "axe" },
-				{ "name": "Monster slayer", "effect": "25% more damage to monsters", "after": "wood" }
+				{ "name": "Monster slayer", "effect": "25% more damage to monsters", "after": "wood", "does": { "slays": 0.25 } }
 			] },
 		"Archer": { "icon": "arrows", "tier": 2, "soldier": true, "from": ["Hunter", "Footman"], "needs": { "archery": 5 }, "building": "archery_range",
 			"own": ["bow"], "near": ["hunt", "ride", "patrol"], "opposite": ["shield"], "opposite_lowers": 2,
 			"learns_at": [6, 8], "learns": [
 				{ "name": "Tracker", "effect": "Finds enemies and animals from farther away", "after": "hunt" },
 				{ "name": "Silent step", "effect": "Enemies and monsters notice them later", "after": "hunt" },
-				{ "name": "Long shot", "effect": "Shoots 20% farther", "after": "bow" },
-				{ "name": "Fast hands", "effect": "Shoots 15% faster", "after": "bow", "a_little_after": "hunt" },
+				{ "name": "Long shot", "effect": "Shoots 20% farther", "after": "bow", "does": { "range": 0.2 } },
+				{ "name": "Fast hands", "effect": "Shoots 15% faster", "after": "bow", "a_little_after": "hunt", "does": { "shots": 0.15 } },
 				{ "name": "Fire arrows", "effect": "Sets wooden buildings on fire", "after": "bow" },
 				{ "name": "Step back", "effect": "Moves away once, then waits 10 seconds", "after": "bow" }
 			] },
 		"Swordsman": { "icon": "sword", "tier": 2, "soldier": true, "from": ["Footman"], "needs": { "sword": 5 }, "building": "barracks",
 			"own": ["sword"], "near": ["shield", "lance", "axe", "patrol"],
 			"learns_at": [6, 8], "learns": [
-				{ "name": "Fast blade", "effect": "Strikes 15% faster", "after": "sword" },
+				{ "name": "Fast blade", "effect": "Strikes 15% faster", "after": "sword", "does": { "strikes": 0.15 } },
 				{ "name": "Parry", "effect": "Can turn a hit away", "after": "shield" },
 				{ "name": "Duel", "effect": "Stronger against a single enemy", "after": "sword" },
 				{ "name": "Leader", "effect": "The unit around them fights better", "after": "patrol" }

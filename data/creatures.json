@@ -1,0 +1,44 @@
+{
+	"about": "The animals and monsters that live around the town. What they give, and how many can take from one, is under nature in economy.json. stats: health, strength, speed, defence. mode: run: flees. defend: leaves people alone until it is hit. warn: warns those who come near, attacks when they stay for its patience or come nearer than near. attack: attacks on sight. sight: how near someone comes before it does that; those who run only mind hunters, and shy ones anybody within shy. flight: how far they run. breath: seconds they can run before they are tired. chase: how far from its home it follows. blow: seconds of one blow, and a blow is as strong as it is long. together: how near others of the group are who join a fight. gives_up: the share of the group that is dead when the others run. only_if_more: attacks only when the group is bigger than the people there. steps: how far one round of walking and of running goes. ring: the size of the circle when selected. girth: how thick it is, for those who strike it. away: how far from the buildings it lives.",
+	"creatures": {
+		"hare": { "name": "Hare", "stats": [10, 2, 60, 2], "mode": "run", "group": [1, 3], "sight": 13, "flight": 20, "breath": 8, "roam": 9, "steps": [1.9, 3], "ring": 1.1, "about": "Runs when it sees a hunter" },
+		"deer": { "name": "Deer", "stats": [45, 12, 58, 10], "mode": "run", "group": [5, 8], "sight": 9, "flight": 26, "breath": 14, "roam": 12, "steps": [1.9, 5.5], "ring": 2, "about": "The herd runs when a hunter is near" },
+		"sheep": { "name": "Wild sheep", "stats": [50, 14, 40, 15], "mode": "run", "group": [4, 7], "sight": 0, "flight": 14, "breath": 9, "roam": 10, "steps": [1.4, 4], "ring": 1.6, "about": "The flock runs when one is hit" },
+		"horse": { "name": "Wild horse", "stats": [90, 30, 75, 20], "mode": "run", "group": [4, 6], "sight": 15, "shy": 9, "flight": 34, "breath": 18, "roam": 13, "steps": [3, 7.4], "ring": 2.7, "girth": 1.4, "away": [34, 70], "about": "The herd runs from everyone, far and fast" },
+		"boar": { "name": "Wild boar", "stats": [110, 45, 40, 40], "mode": "defend", "group": [1, 2], "blow": 1, "reach": 2.2, "chase": 34, "roam": 9, "steps": [1.75, 3.5], "ring": 1.9, "away": [24, 60], "about": "Leaves you alone. Charges whoever hits it" },
+		"aurochs": { "name": "Aurochs", "stats": [200, 60, 35, 50], "mode": "defend", "group": [3, 5], "together": 60, "blow": 1.3, "reach": 3.4, "chase": 36, "roam": 12, "steps": [2.15, 6], "ring": 3, "girth": 1.8, "away": [34, 70], "about": "Hit one and the whole herd turns on you" },
+		"bear": { "name": "Brown bear", "stats": [240, 85, 42, 55], "mode": "warn", "group": [1, 1], "sight": 17, "near": 6, "patience": 6, "blow": 1.4, "reach": 3, "chase": 40, "roam": 10, "steps": [3.6, 5.5], "ring": 2.5, "girth": 1.3, "away": [44, 90], "abilities": ["my_territory"], "about": "Warns you. Step back and it calms down" },
+		"wolf": { "name": "Wolf", "stats": [55, 28, 50, 15], "mode": "attack", "group": [4, 6], "sight": 19, "only_if_more": true, "together": 12, "gives_up": 0.5, "flight": 40, "breath": 20, "blow": 1.2, "reach": 2.1, "chase": 45, "roam": 9, "steps": [2, 6.2], "ring": 1.6, "away": [50, 95], "abilities": ["howl", "pack_hunt"], "about": "The pack hunts those who are fewer than it" }
+	},
+	"abilities_about": "What creatures can do. Traits always work, or when: fighting, hurt (health at or below the share in value), group (at least value others of its group near it), alone or many (one enemy, or at least value). Skills are used and then need time: again is in seconds, 0 once in a fight. stats and damage are shares that are added, so 0.2 is 20% more.",
+	"abilities": {
+		"my_territory": { "name": "My territory", "about": "When it is attacked: strength +100%, defence +20%, speed +30%, until the fight ends.", "when": "fighting", "strength": 1, "defence": 0.2, "speed": 0.3 },
+		"howl": { "name": "Howl", "about": "Calls up to 3 other wolves. Once in a fight.", "skill": "call", "again": 0, "count": 3, "reach": 90 },
+		"pack_hunt": { "name": "Pack hunt", "about": "In a group: damage +20%.", "when": "group", "value": 1, "damage": 0.2 }
+	},
+	"wild": {
+		"walk": 1.6, "run": 1.35, "tired": 0.45, "recover": 0.12, "avoid": 2.5, "rest": [4, 16], "look_every": 0.4,
+		"from_buildings": [20, 46], "between_herds": 26, "map_part": 0.47, "keep_off": 12,
+		"heal_after": 8, "heal": 0.02, "body_lies": 40
+	},
+	"hunting": { "hit": 6 },
+	"fighting_about": "The same rules for people and creatures. A second of blows does a tenth of the strength, times hit, times what the level and the skill of the weapon make of it, times 100 / (100 + defence). lands: the part of the blow after which it hits. block: how much more defence a shield of each level gives. People who are not brave run home when they are hurt; help comes from help_reach away until it is help_power times as strong. Out of a fight someone gets heal of their health back in a day, and those who rest much more.",
+	"fighting": {
+		"weapons": {
+			"hands": { "hit": 1, "seconds": 1.6, "lands": 0.6, "reach": 2.4, "animation": "quarrel", "activity": "patrol", "skill": "guarding" },
+			"knife": { "hit": 0.4, "seconds": 1.4, "lands": 0.55, "reach": 2.4, "animation": "stab", "activity": "bow", "skill": "archery" },
+			"lance": { "hit": 1, "seconds": 1.9, "lands": 0.55, "reach": 3.4, "animation": "stab", "activity": "lance", "skill": "lance", "brave": true },
+			"sword": { "hit": 1, "seconds": 1.4, "lands": 0.55, "reach": 2.7, "animation": "strike", "activity": "sword", "skill": "sword", "brave": true },
+			"axe": { "hit": 1, "seconds": 1.7, "lands": 0.55, "reach": 2.7, "animation": "swing_axe", "activity": "axe", "skill": "axe", "brave": true },
+			"shield": { "hit": 0.5, "seconds": 1.9, "lands": 0.55, "reach": 2.8, "animation": "bash", "activity": "shield", "skill": "shield", "brave": true, "block": [0.2, 0.3, 0.4, 0.5, 0.6, 0.7], "bash_from": 5, "bash": 0.65 },
+			"bow": { "hit": 1, "seconds": 2.4, "lands": 0.62, "reach": 17, "animation": "shoot", "activity": "bow", "skill": "archery", "brave": true, "shoots": true, "close": 4 },
+			"hammer": { "hit": 0.6, "seconds": 1.4, "lands": 0.55, "reach": 2.5, "animation": "strike", "activity": "patrol", "skill": "guarding" },
+			"pickaxe": { "hit": 0.7, "seconds": 1.7, "lands": 0.55, "reach": 2.6, "animation": "swing_axe", "activity": "patrol", "skill": "guarding" },
+			"farm_tool": { "hit": 0.5, "seconds": 1.4, "lands": 0.55, "reach": 2.6, "animation": "strike", "activity": "patrol", "skill": "guarding" }
+		},
+		"arrow_speed": 34, "run": 1.35, "people_follow": 45, "stuck_seconds": 3,
+		"guard_sight": 24, "help_reach": 60, "help_power": 1.5, "alarm_every": 20,
+		"military_faster": 4,
+		"heal": 0.1, "heal_resting": 0.4, "heal_after": 10
+	}
+}

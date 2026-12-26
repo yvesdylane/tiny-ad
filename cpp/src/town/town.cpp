@@ -145,16 +145,14 @@ void Town::begin(const String &name, const Dictionary &saved) {
 		}
 	}
 	if (!saved.is_empty()) {
-		restore_animals(saved); // before the people, who may be after them
+		restore_creatures(saved); // before the people, who may be after them
 		restore(saved);
 	} else if (start.has("item_level")) {
 		hand_out(start["item_level"]);
 	}
-	if (animals.empty()) { // a new story, or one from before there were animals
-		add_herds();
-	}
 	show_posts();
 	update_territory();
+	add_groups();
 	update_morale();
 	show_ground();
 	show_map();
@@ -185,6 +183,7 @@ Person *Town::add_person(Citizen *node, const Dictionary &source) {
 	const Array traits = Rules::get("traits").keys();
 	person->traits = source.get("traits", traits[random->randi() % traits.size()]);
 	std::copy(person->stats, person->stats + 4, person->class_stats);
+	person->health = person->get_stat(Fighter::HEALTH);
 	person->node->set_animation("idle");
 	person->seconds = random->randf_range(0, 2); // not everyone at the same moment
 	return person;
@@ -357,7 +356,8 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->earlier_task = "";
 		person->school_days = 0;
 		person->home = person->node->get_position();
-		person->gathering = false;
+		person->gathering = person->runs = false;
+		person->enemy = nullptr;
 		person->has_begun = false;
 		person->last_used = nullptr;
 	}
@@ -379,6 +379,9 @@ void Town::start_work(const std::vector<Person *> &group) {
 }
 
 String Town::find_task_at(const Source *source, const Place *place) {
+	if (source && source->creature && !source->creature->is_alive() && Dictionary(Rules::get("nature")[source->kind])["task"] == Variant("fight")) {
+		return ""; // nothing to take from it
+	}
 	if (source) {
 		return Dictionary(Rules::get("nature")[source->kind])["task"];
 	}
@@ -426,8 +429,20 @@ void Town::begin_task(const std::vector<Person *> &group, const String &task, So
 	}
 }
 
-void Town::send(const std::vector<Person *> &group, Source *source, Place *place) {
+void Town::send(const std::vector<Person *> &all, Source *source, Place *place) {
 	const String task = find_order_at(source, place);
+	std::vector<Person *> group = all;
+	if (source && source->creature && source->creature->is_alive()) { // soldiers only fight it, the others hunt it for its meat
+		std::vector<Person *> fighters;
+		std::copy_if(all.begin(), all.end(), std::back_inserter(fighters), [&](const Person *person) { return task == "fight" || person->is_soldier() || person->task == "patrol"; });
+		group.erase(std::remove_if(group.begin(), group.end(), [&](Person *person) { return std::find(fighters.begin(), fighters.end(), person) != fighters.end(); }), group.end());
+		if (!fighters.empty()) {
+			attack(fighters, source->creature);
+		}
+		if (group.empty()) {
+			return;
+		}
+	}
 	begin_task(group, task, source, place);
 	start_work(group);
 	const int going = std::count_if(group.begin(), group.end(), [](const Person *person) { return !person->gone && !person->refusing; });
@@ -556,6 +571,12 @@ String Town::describe(const Person *person) const {
 	if (person->refusing) {
 		return "Refuses to work";
 	}
+	if (person->enemy && person->enemy->as_creature()) {
+		return (stalks(person) ? "Hunts a " : "Fights a ") + person->enemy->as_creature()->kind->name.to_lower();
+	}
+	if (person->runs) {
+		return "Runs home";
+	}
 	if (person->stage == Person::WAITING) {
 		return "Has to wait";
 	}
@@ -593,6 +614,8 @@ int Town::get_most_workers(const Place *place) const {
 void Town::gather(Person *person, const Vector3 &goal) {
 	if (!person->gone) {
 		leave_order(person);
+		person->enemy = nullptr;
+		person->runs = false;
 		person->gathering = true;
 		person->home = goal;
 		walk(person, goal);
@@ -679,6 +702,11 @@ bool Town::take_step(Person *person) {
 		person->steps = later;
 		gather(person, find_room(next.goal, taken));
 	} else {
+		if (next.source && next.source->creature && next.source->creature->is_alive() && (task == "fight" || person->is_soldier())) {
+			begin_fight(person, next.source->creature, true);
+			person->steps = later;
+			return true;
+		}
 		begin_task({ person }, task, next.source, next.place);
 		person->steps = later; // before they start, as this one may be over already
 		start_work({ person });
@@ -924,7 +952,7 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 		}
 	}
 	for (const std::unique_ptr<Source> &source : sources) {
-		if (source->animal) {
+		if (source->creature) {
 			continue; // they make way
 		}
 		get_corners(source->node, theirs);
@@ -1026,7 +1054,7 @@ void Town::clear_ground(const Place *place) {
 	Vector2 mine[4], theirs[4];
 	get_corners(get_plot(place->node), place->node->get_position(), place->node->get_rotation().y, mine);
 	for (const std::unique_ptr<Source> &source : sources) {
-		if (source->animal) {
+		if (source->creature) {
 			continue;
 		}
 		get_corners(source->node, theirs);

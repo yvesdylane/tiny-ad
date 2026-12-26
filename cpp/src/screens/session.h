@@ -75,6 +75,7 @@ private:
 	void draw_goal(Control *canvas) const;
 	void draw_selection(Control *canvas) const;
 	void draw_people_marks(Control *canvas) const;
+	void draw_health(Control *canvas) const;
 	void draw_building_marks(Control *canvas) const;
 	void draw_patrol(Control *canvas) const;
 	void draw_border(Control *canvas, const BorderPart &part) const;
@@ -103,6 +104,7 @@ private:
 	void queue_panel(Control *parent, const Rect2 &rect);
 	void person_details(Control *panel, Person *person);
 	void place_details(Control *panel, Place *place);
+	void creature_details(Control *panel, Creature *creature);
 	void source_details(Control *panel, Source *source);
 	void many_details(Control *panel);
 	void commands(Control *panel);

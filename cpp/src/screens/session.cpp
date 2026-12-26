@@ -78,7 +78,7 @@ void draw_ring(Control *canvas, const PackedVector2Array &ring, const Color &col
 }
 
 float get_ring_size(const Source *source) {
-	return source->animal ? (double)source->animal->get_rules()["ring"] : source->kind.ends_with("deposit") ? 4 : source->is_bush() ? 3 : 2.4;
+	return source->creature ? source->creature->kind->ring : source->kind.ends_with("deposit") ? 4 : source->is_bush() ? 3 : 2.4;
 }
 
 } // namespace
@@ -696,7 +696,7 @@ int64_t Session::get_state() const {
 	}
 	if (selected.source) {
 		state.append(selected.source->amount > 0);
-		state.append(selected.source->animal && selected.source->animal->is_alive());
+		state.append(selected.source->creature && selected.source->creature->is_alive());
 	}
 	return state.hash();
 }
@@ -854,6 +854,34 @@ void Session::draw_people_marks(Control *canvas) const {
 	}
 }
 
+/// As in 0 A.D., a bar over those who are hurt, in a fight or selected: green for people, red for creatures.
+void Session::draw_health(Control *canvas) const {
+	const auto draw = [&](const Fighter &fighter, float height, const Color &color) {
+		const Vector3 above = fighter.get_position() + Vector3(0, height, 0);
+		if (game->camera->is_position_behind(above)) {
+			return;
+		}
+		const Vector2 point = game->camera->get_screen(above);
+		if (!canvas->get_rect().has_point(point)) {
+			return;
+		}
+		const float size = CLAMP(point.distance_to(game->camera->get_screen(above + Vector3(0, 1.4, 0))), 10.0f, 30.0f);
+		const Rect2 bar = Rect2(point - Vector2(size, 2), Vector2(size * 2, 4));
+		canvas->draw_rect(bar.grow(1), Color(0, 0, 0, 0.8));
+		canvas->draw_rect(Rect2(bar.position, Vector2(bar.size.x * fighter.get_health_share(), bar.size.y)), color);
+	};
+	for (const std::unique_ptr<Person> &person : game->town->people) {
+		if (person->can_be_hurt() && (person->get_health_share() < 0.995 || person->quiet < 3 || contains(selected.people, person.get()))) {
+			draw(*person, 5.1, Color::hex(0x3CC020FF));
+		}
+	}
+	for (const std::unique_ptr<Creature> &creature : game->town->creatures) {
+		if (creature->is_alive() && (creature->get_health_share() < 0.995 || creature->quiet < 3 || selected.source == creature->source)) {
+			draw(*creature, creature->node->get_height() + 0.8, creature->stage == Creature::FIGHTING || creature->kind->is_dangerous() ? Color::hex(0xE02A20FF) : Color::hex(0xE0B030FF));
+		}
+	}
+}
+
 /// How far building sites are, and how many people are inside.
 void Session::draw_building_marks(Control *canvas) const {
 	HashMap<const Place *, int> inside;
@@ -889,9 +917,14 @@ void Session::draw_marks(Control *canvas) {
 	draw_selection(canvas);
 	draw_building_marks(canvas);
 	draw_people_marks(canvas);
+	draw_health(canvas);
 	draw_goal(canvas);
 	if (const float age = (now() - flare_time) / 1000.0; flare_time > 0 && now() - flare_time < FLARE_TIME && !game->camera->is_position_behind(flare)) {
 		canvas->draw_polyline(get_circle(game->camera, flare, 2 + Math::fmod(age * 6, 8.0f)), Color(1, 0.35, 0.2, 1 - Math::fmod(age * 6, 8.0f) / 8), 4, true);
+	}
+	if (const Town *town = game->town; town->alarm_left > 0 && !game->camera->is_position_behind(town->alarm)) { // where someone was hurt
+		const float age = Math::fmod((6 - town->alarm_left) * 1.2, 1.0);
+		canvas->draw_polyline(get_circle(game->camera, town->alarm, 1.5 + age * 4), Color(1, 0.25, 0.15, 1 - age), 3, true);
 	}
 	if (dragging) { // a white line on a black one, as in 0 A.D.
 		const Rect2 box = get_box();

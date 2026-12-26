@@ -30,15 +30,15 @@ String get_kind_name(const Place *place) {
 
 /// "Berry bush"
 String get_source_name(const Source *source) {
-	if (source->animal) {
-		return source->animal->get_rules()["name"];
+	if (source->creature) {
+		return source->creature->kind->name;
 	}
 	const String name = source->kind.replace("_", " ");
 	return name.left(1).to_upper() + name.substr(1);
 }
 
 Ref<Texture2D> get_source_picture(const Source *source) {
-	return ui::hud_picture(source->is_bush() ? String("bush") : source->animal || source->kind.ends_with("deposit") ? source->kind : String("tree"));
+	return ui::hud_picture(source->is_bush() ? String("bush") : source->creature || source->kind.ends_with("deposit") ? source->kind : String("tree"));
 }
 
 String get_people_text(int count) {
@@ -333,9 +333,10 @@ void Session::draw_map_marks(Control *canvas) const {
 		points.push_back(points[0]);
 		canvas->draw_polyline(points, Color::hex(0x6F9BFFFF), 1.5, true);
 	}
-	for (const std::unique_ptr<Animal> &animal : game->town->animals) { // in the colour that they have in 0 A.D.
-		if (animal->source->amount > 0) {
-			canvas->draw_circle(spot(animal->node->get_position()), 1.3, Color::hex(0xE3828DFF));
+	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // in the colour that they have in 0 A.D.
+		if (creature->source->amount > 0) {
+			const bool dangerous = creature->is_alive() && (creature->kind->is_dangerous() || creature->stage == Creature::FIGHTING);
+			canvas->draw_circle(spot(creature->node->get_position()), dangerous ? 1.8 : 1.3, Color::hex(dangerous ? 0xE02A20FF : 0xE3828DFF));
 		}
 	}
 	const float dot = game->town->count_people() > 60 ? 1.1 : 1.8;
@@ -490,7 +491,7 @@ void Session::person_details(Control *panel, Person *person) {
 	}
 
 	const String skill = work.get("skill", "");
-	value_row(panel, 5, [] { return String("Health"); }, [person] { return itos(person->stats[0]) + "/" + itos(person->stats[0]); }, HEALTH, [] { return 1.0f; });
+	value_row(panel, 5, [] { return String("Health"); }, [person] { return itos(Math::ceil(person->health)) + "/" + itos(person->get_stat(Fighter::HEALTH)); }, HEALTH, [person] { return (float)person->get_health_share(); });
 	if (!skill.is_empty()) {
 		const String name = Dictionary(Rules::get("skills")[skill])["name"];
 		value_row(panel, 28, [name] { return name; }, [person, skill] { return "Level " + itos(person->get_skill_level(skill)); }, LEARNING, [person, skill] { return (float)person->get_skill_percent(skill) / 100; });
@@ -568,24 +569,58 @@ void Session::place_details(Control *panel, Place *place) {
 	ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [this, place, about]() -> ui::Hint { return { get_kind_name(place), KEY_NONE, about }; });
 }
 
+/// Health, stats and what it can do.
+void Session::creature_details(Control *panel, Creature *creature) {
+	const CreatureKind &kind = *creature->kind;
+	value_row(panel, 5, [] { return String("Health"); }, [creature] { return itos(Math::ceil(creature->health)) + "/" + itos(creature->get_stat(Fighter::HEALTH)); }, HEALTH, [creature] { return (float)creature->get_health_share(); });
+	const Array stats = Rules::data()["stats"];
+	for (int i = 1; i < 4; i++) {
+		const Array stat = stats[i];
+		const float x = 105 + (i - 1) * 40;
+		const auto get = [creature, i] { return itos(Math::round(creature->get_stat(i))); };
+		ui::image(panel, ui::icon(stat[0]), Rect2(x, 32, 13, 13));
+		keep(ui::text(panel, get(), Rect2(x + 14, 30, 25, 16), 13), get);
+		ui::hint(ui::group(panel, Rect2(x, 28, 38, 22)), [name = String(stat[1])]() -> ui::Hint { return { name, KEY_NONE, "With all that raises or lowers it at this moment." }; });
+	}
+	for (size_t i = 0; i < kind.abilities.size() && i < 6; i++) {
+		const Ability *ability = kind.abilities[i];
+		const Rect2 place = Rect2(105, 51 + i * 16, 118, 15);
+		if (place.position.y > 90) {
+			break; // the rest is in the hint of the picture
+		}
+		ui::text(panel, ability->name, place, ui::width_of(ability->name, 13) > 116 ? 11 : 13, ability->skill.is_empty() ? ui::TEXT : ui::SELECTED);
+		ui::hint(ui::group(panel, place), [ability]() -> ui::Hint { return { ability->name, KEY_NONE, ability->about }; });
+	}
+	ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [&kind]() -> ui::Hint {
+		String all;
+		for (const Ability *ability : kind.abilities) {
+			all += ability->name + String(": ") + ability->about + String("\n");
+		}
+		return { kind.name, KEY_NONE, all.is_empty() ? kind.about : all.strip_edges() };
+	});
+	static const char *MODES[] = { "Runs", "Fights back", "Warns, then attacks", "Attacks on sight" };
+	names(panel, kind.name, [&kind] { return kind.about; }, MODES[kind.mode]);
+}
+
 void Session::source_details(Control *panel, Source *source) {
 	const Dictionary rules = Rules::get("nature")[source->kind];
 	ui::framed(panel, get_source_picture(source), Rect2(5, 5, 94, 94));
+	if (source->creature && source->creature->is_alive()) {
+		creature_details(panel, source->creature);
+		return;
+	}
 	const String task = rules["task"], resource = source->kind == "iron_deposit" ? "Iron" : task == "mine" ? "Stone" : task == "wood" ? "Wood" : "Food";
+	if (task == "fight") {
+		names(panel, get_source_name(source), [] { return String("Dead"); }, "");
+		return;
+	}
 	const int full = rules["amount"], room = rules["workers"];
 	Town *town = game->town;
 	const auto count = [town, source] { return (int)std::count_if(town->people.begin(), town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->source == source; }); };
 	value_row(panel, 5, [resource] { return resource; }, [source, full] { return itos(Math::ceil(source->amount)) + "/" + itos(full); }, LOAD, [source, full] { return (float)source->amount / full; });
 	value_row(panel, 28, [] { return String("People"); }, [count, room] { return itos(count()) + "/" + itos(room); }, LEARNING, [count, room] { return (float)count() / room; });
-	String about = rules.has("days") ? "Grows back when it is used up" : "Does not come back";
-	if (const Animal *animal = source->animal) {
-		about = animal->is_alive() ? (String)animal->get_rules()["about"] : String("Dead. Hunters bring its meat home");
-		const float health = animal->get_stat(0);
-		if (animal->is_alive()) {
-			value_row(panel, 51, [] { return String("Health"); }, [animal, health] { return itos(Math::ceil(animal->health)) + "/" + itos(health); }, HEALTH, [animal, health] { return (float)animal->health / health; });
-		}
-	}
-	names(panel, get_source_name(source), [about] { return about; }, source->animal ? "Wild animal" : "Nature");
+	const String about = source->creature ? "Dead. Hunters bring its meat home" : rules.has("days") ? "Grows back when it is used up" : "Does not come back";
+	names(panel, get_source_name(source), [about] { return about; }, source->creature ? "Wild animal" : "Nature");
 }
 
 /// A field for each class or kind of building, with how many there are.
@@ -642,7 +677,15 @@ void Session::many_details(Control *panel) {
 			}
 			return (float)load / MAX(most, 1);
 		};
-		keep(ui::bar(panel, Rect2(178, 68, 7, 88), HEALTH, EMPTY, [] { return 1.0f; }, true));
+		const auto get_health = [this] {
+			double health = 0, full = 0;
+			for (const Person *person : selected.people) {
+				health += MAX(person->health, 0.0);
+				full += person->get_stat(Fighter::HEALTH);
+			}
+			return (float)(health / MAX(full, 1.0));
+		};
+		keep(ui::bar(panel, Rect2(178, 68, 7, 88), HEALTH, EMPTY, get_health, true));
 		keep(ui::bar(panel, Rect2(200, 68, 7, 88), LOAD, EMPTY, get_load, true));
 	}
 }

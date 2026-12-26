@@ -67,6 +67,7 @@ Dictionary Town::save() const {
 		entry["task"] = person->task;
 		entry["stats"] = Array::make(person->stats[0], person->stats[1], person->stats[2], person->stats[3]);
 		entry["class_stats"] = Array::make(person->class_stats[0], person->class_stats[1], person->class_stats[2], person->class_stats[3]);
+		entry["health"] = person->health;
 		entry["level"] = person->level;
 		entry["experience"] = person->experience;
 		entry["extra_points"] = person->extra_points;
@@ -130,49 +131,49 @@ Dictionary Town::save() const {
 		nature[String(source->node->get_name())] = Array::make(source->amount, source->days_to_grow);
 	}
 	saved["nature"] = nature;
-	saved["animals"] = save_animals();
+	saved["animals"] = save_creatures();
 	return saved;
 }
 
 /// Each herd: its kind, its home and its animals.
-Array Town::save_animals() const {
+Array Town::save_creatures() const {
 	Array list;
-	for (const std::unique_ptr<Herd> &herd : herds) {
+	for (const std::unique_ptr<CreatureGroup> &group : groups) {
 		Array members;
-		for (const std::unique_ptr<Animal> &animal : animals) {
-			if (animal->herd == herd.get()) {
-				const AnimalModel *node = animal->node;
-				members.push_back(Array::make(node->get_coat(), node->has_antlers(), node->get_position(), node->get_rotation().y, animal->health));
+		for (const std::unique_ptr<Creature> &creature : creatures) {
+			if (creature->group == group.get()) {
+				const CreatureModel *node = creature->node;
+				members.push_back(Array::make(node->get_coat(), node->has_antlers(), node->get_position(), node->get_rotation().y, creature->health));
 			}
 		}
-		list.push_back(Array::make(herd->kind, herd->home, members));
+		list.push_back(Array::make(group->kind, group->home, members));
 	}
 	return list;
 }
 
 /// Their meat is saved with the rest of nature.
-void Town::restore_animals(const Dictionary &saved) {
-	const Dictionary kinds = Rules::get("animals");
+void Town::restore_creatures(const Dictionary &saved) {
+	const Dictionary kinds = Rules::get("creatures");
 	const Array list = saved.get("animals", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Array entry = list[i], members = entry[2];
 		if (!kinds.has(entry[0])) {
 			continue;
 		}
-		herds.push_back(std::make_unique<Herd>());
-		Herd *herd = herds.back().get();
-		herd->kind = entry[0];
-		herd->home = entry[1];
+		groups.push_back(std::make_unique<CreatureGroup>());
+		CreatureGroup *group = groups.back().get();
+		group->kind = entry[0];
+		group->home = entry[1];
 		for (int k = 0; k < members.size(); k++) {
 			const Array member = members[k];
-			Animal *animal = add_animal(herd, member[0], member[1]);
-			animal->node->set_position(member[2]);
-			animal->node->set_rotation(Vector3(0, member[3], 0));
-			animal->health = member[4];
-			if (animal->health <= 0) {
-				animal->stage = Animal::DEAD;
-				animal->node->set_animation("death");
-				animal->node->skip_animation();
+			Creature *creature = add_creature(group, member[0], member[1]);
+			creature->node->set_position(member[2]);
+			creature->node->set_rotation(Vector3(0, member[3], 0));
+			creature->health = member[4];
+			if (creature->health <= 0) {
+				creature->stage = Creature::DEAD;
+				creature->node->set_animation("death");
+				creature->node->skip_animation();
 			}
 		}
 	}
@@ -261,6 +262,7 @@ void Town::restore(const Dictionary &saved) {
 		if (!saved.has("big_stats")) { // from before people had 150 points and more
 			person->enlarge_old_stats();
 		}
+		person->health = MIN((double)entry.get("health", 1e9), person->get_stat(Fighter::HEALTH));
 		person->held = Item::load(entry.get("held", Array()));
 		person->worn = Item::load(entry.get("worn", Array()));
 		person->keeps_item = entry.get("keeps_item", false);

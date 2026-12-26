@@ -21,6 +21,8 @@ bool raise(Array pair, double percent) {
 void Town::pass_time(double seconds) {
 	const double days = seconds / (double)Rules::data()["day_seconds"];
 	eat(days);
+	heal(seconds);
+	clear_bodies(seconds);
 	for (size_t i = 0; i < people.size(); i++) {
 		Person *person = people[i].get();
 		if (person->stage == Person::WORKING) {
@@ -34,8 +36,8 @@ void Town::pass_time(double seconds) {
 			if (source->days_to_grow <= 0) {
 				source->days_to_grow = 0;
 				source->amount = Dictionary(Rules::get("nature")[source->kind])["amount"];
-				if (source->animal) {
-					come_back(source->animal);
+				if (source->creature) {
+					come_back(source->creature);
 				} else {
 					paths_changed = true; // now it is in the way
 				}
@@ -133,6 +135,16 @@ void Town::learn(Person *person, double days) {
 	}
 	const bool at_school = person->school_days > 0;
 	if ((person->task == "idle" && !at_school) || person->stage == Person::WAITING || person->gathering || person->refusing) {
+		return;
+	}
+	if (person->enemy && !stalks(person)) { // a real fight teaches the weapon, and the town
+		const Dictionary weapon = person->get_weapon();
+		String news;
+		changed = person->practise(weapon["activity"], weapon["skill"], days, 1, 1, random, news) || changed;
+		if (!news.is_empty()) {
+			tell(news);
+		}
+		raise_field("military", get_school_percent(person, "military") * (double)Rules::get("fighting")["military_faster"] * days);
 		return;
 	}
 	// School is for the field, not for the person, but those without a field learn to read.
@@ -338,6 +350,8 @@ void Town::begin_day() {
 void Town::die(Person *person, const String &how) {
 	tell(how);
 	person->gone = true;
+	person->health = 0;
+	person->enemy = nullptr;
 	set_inside(person, false);
 	person->way.clear();
 	person->source = nullptr;
