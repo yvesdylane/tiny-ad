@@ -12,7 +12,7 @@
 		{ "level": 3, "kinds": ["house", "wall"], "needs": { "general": 4, "building": 4 } },
 		{ "level": 3, "needs": { "general": 5, "building": 5 } }
 	],
-	"moving": { "cost": 0.25, "needs": { "general": 3, "building": 4 }, "never": ["wall", "gate", "wall_tower", "field", "camp"] },
+	"moving": { "cost": 0.25, "needs": { "general": 3, "building": 4 }, "never": ["wall", "gate", "wall_tower", "field", "camp", "fence", "fence_gate", "pavement", "fruit_bush", "planted_tree", "decorative_tree"] },
 	"border": {
 		"about": "Territory is how far from its middle a building of each level makes the border reach. Small buildings have half the way of 0 A.D. and half their own size, the town centre has less, as the maps are smaller. Resistance and recovery are the capture points of 0 A.D. and those won back in a second: 500 and 5 when a building does not say. Outside the border a building has only a share of them, and only guards win them back. The share rises with the levels of the town centre and the military.",
 		"resistance": 500, "recovery": 5, "per_guard": 1, "per_level": 0.25,
@@ -51,6 +51,14 @@
 			"levels": [["Wooden tower"], ["Stone tower", 20, 60, 10], ["Strong stone tower", 40, 140, 25]] },
 		"gate": { "name": "Gate", "tab": 0, "cost": { "wood": 50 }, "info": "Lets your people through the wall. In a wall that stands already it costs a fifth less.", "territory": [17], "plot": [14.7, 6],
 			"levels": [["Wooden gate"], ["Stone gate", 40, 80, 10], ["Strong stone gate", 80, 180, 25]] },
+		"fence": { "name": "Small fence", "tab": 1, "small": true, "early": true, "cost": { "wood": 4 }, "info": "Separates parts of the town, or makes a pasture when it begins and ends at an animal pen. It stops no enemy. Draw it from one end to the other.", "plot": [14.7, 1.4] },
+		"fence_gate": { "name": "Fence gate", "tab": 1, "small": true, "early": true, "cost": { "wood": 3 }, "info": "Opens by itself for your people. It also goes into a fence that stands already.", "plot": [14.7, 1.8] },
+		"pavement": { "name": "Pavement", "tab": 1, "small": true, "cost": { "stone": 7 }, "info": "A road. When it covers a tenth of your territory, your people walk 15% faster there. Draw it from one end to the other.", "needs": { "building": 2 }, "plot": [14.7, 4.8] },
+		"flag": { "name": "Flag", "tab": 1, "small": true, "cost": { "wood": 5 }, "info": "Five of them give 1 morale. All decorations together give up to 5.", "morale": [1, 5], "plot": [2, 2] },
+		"decorative_tree": { "name": "Decorative tree", "tab": 1, "small": true, "cost": { "wood": 5 }, "info": "Nobody cuts it. Five of them give 1 morale.", "morale": [1, 5], "needs": { "general": 2, "farming": 3, "woodcutting": 3 }, "plot": [3, 3] },
+		"fountain": { "name": "Fountain", "tab": 1, "small": true, "cost": { "stone": 40 }, "info": "People without work like to be there. It gives 2 morale.", "morale": [2, 1], "needs": { "general": 2, "building": 3 }, "plot": [9, 9] },
+		"fruit_bush": { "name": "Fruit bush", "tab": 1, "small": true, "plants": "berry_bush", "cost": { "food": 20, "wood": 10 }, "info": "Grows fruit in 12 days, again and again. Farmers pick it.", "needs": { "general": 2, "farming": 2 }, "plot": [4, 4] },
+		"planted_tree": { "name": "Young tree", "tab": 1, "small": true, "plants": "young_tree", "cost": { "wood": 3 }, "info": "Gives a little wood after 11 days, again and again.", "needs": { "woodcutting": 3 }, "plot": [3, 3] },
 		"camp": { "name": "Camp", "outdoors": true, "about": "A home for the first five people. It keeps 150 of each thing.", "room": [5], "territory": [37], "plot": [16, 14], "levels": [["Where it began"]] }
 	}
 }

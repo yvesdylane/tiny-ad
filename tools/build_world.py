@@ -1559,6 +1559,228 @@ def gate_3(m):
     m.box(0, 0, 0.26, 0.05, 3.1, 0.03, "dark", skip="b")
 
 
+# --- Animal pen: a yard with a shed and a trough. Plot 10 x 9 m -----------
+
+def yard(m, stone=False):
+    """The fence around the yard, with an opening in front."""
+    corners = [(1.1, 4.1), (4.6, 4.1), (4.6, -4.1), (-4.6, -4.1), (-4.6, 4.1), (-1.1, 4.1)]
+    if not stone:
+        fence(m, corners, h=1.0)
+        return
+    for (x0, z0), (x1, z1) in zip(corners, corners[1:]):
+        long = abs(x1 - x0) + abs(z1 - z0)
+        m.box((x0 + x1) / 2, 0, (z0 + z1) / 2, abs(x1 - x0) + 0.36, 0.85, abs(z1 - z0) + 0.36, "rubble")
+        m.box((x0 + x1) / 2, 0.85, (z0 + z1) / 2, abs(x1 - x0) + 0.46, 0.1, abs(z1 - z0) + 0.46, "ashlar", tint=PALE)
+    for s in (-1, 1):
+        m.box(s * 1.1, 0, 4.1, 0.5, 1.3, 0.5, "ashlar", tint=PALE)
+
+
+def pen_leaf(m):
+    """The gate of the yard, which stands open."""
+    with m.at(1.1, 0, 4.1, turn=-70):
+        for y in (0.3, 0.8):
+            m.beam((0, y, 0), (-1.9, y, 0), 0.06, 0.12)
+        m.beam((-0.05, 0.3, 0), (-1.85, 0.8, 0), 0.05, 0.1)
+        for x in (-0.05, -1.85):
+            m.beam((x, 0.15, 0), (x, 1.0, 0), 0.08)
+
+
+@building
+def animal_pen_1(m):
+    w, d = 3.6, 2.2
+    yard(m)
+    pen_leaf(m)
+    with m.at(-2.5, 0, -2.8):
+        for x in (-w / 2, 0, w / 2):
+            m.tube((x, 0, d / 2), (x, 1.75, d / 2), 0.08, sides=6)
+            m.tube((x, 0, -d / 2), (x, 2.1, -d / 2), 0.08, sides=6)
+        m.box(0, 0, -d / 2, w, 1.4, 0.1, "wattle", skip="d")
+        for s in (-1, 1):
+            m.box(s * w / 2, 0, 0, 0.1, 1.1, d, "wattle", skip="d")
+        with m.at(0, 0, -d / 2):
+            lean_to(m, w, d, 2.15, 1.75, "thatch", 0.3, 0.2)
+        m.box(0, 0, 0, w - 0.3, 0.1, d - 0.3, "hay")
+    trough(m, 3.0, -3.4)
+    haystack(m, 3.6, -1.6, 0.6, 1.1)
+
+
+@building
+def animal_pen_2(m):
+    w, d, h = 4.4, 2.6, 1.9
+    yard(m)
+    pen_leaf(m)
+    with m.at(-2.1, 0, -2.6):
+        m.box(0, 0, -d / 2, w, h, 0.12, "planks", skip="d", along=UP, tint=OLD)
+        for s in (-1, 1):
+            m.box(s * w / 2, 0, 0, 0.12, h, d, "planks", skip="d", along=UP, tint=OLD)
+        for x in (-w / 2, -w / 6, w / 6, w / 2):
+            m.beam((x, 0, d / 2), (x, h, d / 2), 0.15)
+        m.beam((-w / 2, h, d / 2), (w / 2, h, d / 2), 0.15)
+        for s in (-1, 1):
+            gable = [(-d / 2, h, 0), (d / 2, h, 0), (0, h + 1.0, 0)]
+            with m.at(s * w / 2, 0, 0, turn=s * 90):
+                m.poly(gable, "planks", along=UP, tint=OLD)
+                m.poly(gable[::-1], "planks", along=UP, tint=OLD)
+        gable_roof(m, w, d, h, 1.0, "shingles", over=0.3, side=0.25, thick=0.12)
+        m.box(0, 0, 0, w - 0.3, 0.1, d - 0.3, "hay")
+    trough(m, 2.4, -3.5)
+    trough(m, 4.0, -1.6, turn=90, hay=False)
+    bale(m, 3.7, -3.5, turn=12)
+
+
+@building
+def animal_pen_3(m):
+    w, d, h = 5.2, 2.8, 2.1
+    yard(m, stone=True)
+    pen_leaf(m)
+    with m.at(-1.7, 0, -2.5):
+        m.box(0, 0, -d / 2, w, h, 0.3, "rubble", skip="d")
+        for s in (-1, 1):
+            m.box(s * w / 2, 0, 0, 0.3, h, d, "rubble", skip="d")
+            gable = [(-d / 2, h, 0.15), (d / 2, h, 0.15), (0, h + 1.2, 0.15)]
+            with m.at(s * w / 2, 0, 0, turn=s * 90):
+                m.poly(gable, "plaster")
+                m.poly([(x, y, 0) for x, y, z in gable[::-1]], "plaster")
+        for x in (-w / 6, w / 6):
+            m.box(x, 0, d / 2, 0.36, h, 0.36, "ashlar", tint=PALE)
+        for s in (-1, 1):
+            m.box(s * w / 2, 0, d / 2, 0.4, h, 0.4, "ashlar", tint=PALE)
+        m.beam((-w / 2, h, d / 2), (w / 2, h, d / 2), 0.2)
+        gable_roof(m, w, d, h, 1.2, "tiles", over=0.3, side=0.3, thick=0.12)
+        m.box(0, 0, 0, w - 0.4, 0.1, d - 0.4, "hay")
+        with m.at(-w / 6 - 0.86, 0, d / 2 + 0.05):
+            shield(m, 0.86, 1.5, 0.15, 0.28)
+    trough(m, 2.4, -3.4)
+    trough(m, 3.9, -1.4, turn=90, hay=False)
+    trough(m, 3.9, 1.0, turn=90)
+    bale(m, 3.7, -3.2, turn=8)
+
+
+# --- Small fences: 6 m, or 3 m, as the walls ------------------------------------------------
+
+def small_fence(m, w):
+    m.repeats = w
+    fence(m, [(-w / 2, 0), (w / 2, 0)], h=0.95, spacing=1.5)
+
+
+@building
+def fence_1(m):
+    small_fence(m, 6)
+
+
+@building
+def fence_short_1(m):
+    small_fence(m, 3)
+
+
+def fence_with_gate(m, turn):
+    """A fence with a gate of two leaves in the middle, turned this far."""
+    fence(m, [(-3, 0), (-1.2, 0)], h=0.95, spacing=1.8)
+    fence(m, [(1.2, 0), (3, 0)], h=0.95, spacing=1.8)
+    for s in (-1, 1):
+        m.tube((s * 1.2, 0, 0), (s * 1.2, 1.35, 0), 0.1, 0.09, 6, "bark", tint=OLD, caps="b")
+        with m.at(s * 1.1, 0, 0, turn=s * turn):
+            for y in (0.3, 0.78):
+                m.beam((0, y, 0), (-s * 1.06, y, 0), 0.05, 0.11)
+            m.beam((0, 0.3, 0), (-s * 1.04, 0.78, 0), 0.04, 0.09)
+            for x in (0.03, 0.55, 1.05):
+                m.beam((-s * x, 0.14, 0), (-s * x, 0.95, 0), 0.07)
+
+
+@building
+def fence_gate_1(m):
+    fence_with_gate(m, 0)
+
+
+@building
+def fence_gate_open_1(m):
+    fence_with_gate(m, 80)
+
+
+# --- Decorations -----------------------------------------------------------------------------
+
+def paving(m, w):
+    """Flat stones in the ground, with round ends so that pieces join at any angle."""
+    m.repeats = w
+    m.box(0, -0.06, 0, w, 0.1, 1.7, "cobble", skip="d")
+    for s in (-1, 1):
+        m.disc((s * w / 2, 0.036, 0), (0, 1, 0), 1.0, 14, "cobble")
+        m.box(0, -0.06, s * 0.92, w, 0.115, 0.17, "ashlar", skip="d", tint=PALE)
+
+
+@building
+def pavement_1(m):
+    paving(m, 6)
+
+
+@building
+def pavement_short_1(m):
+    paving(m, 3)
+
+
+@building
+def flag_1(m):
+    m.tube((0, 0, 0), (0, 0.22, 0), 0.55, 0.52, 8, "ashlar", around=True, caps="b", tint=PALE)
+    m.tube((0, 0.22, 0), (0, 0.5, 0), 0.32, 0.26, 8, "ashlar", around=True, caps="b")
+    flag(m, 0, 0.4, 0, 4.4, 1.35)
+
+
+@building
+def fountain_1(m):
+    water = (0.32, 0.62, 0.8)
+    m.tube((0, 0, 0), (0, 0.14, 0), 2.15, 2.1, 12, "ashlar", around=True, caps="b", tint=PALE)
+    m.tube((0, 0.14, 0), (0, 0.62, 0), 1.75, 1.75, 12, "ashlar", around=True)
+    m.tube((0, 0.62, 0), (0, 0.74, 0), 1.86, 1.86, 12, "ashlar", around=True, tint=PALE)
+    m.tube((0, 0.74, 0), (0, 0.7401, 0), 1.86, 1.5, 12, "ashlar", around=True, tint=PALE)
+    m.tube((0, 0.55, 0), (0, 0.74, 0), 1.5, 1.5, 12, "ashlar", around=True)
+    m.disc((0, 0.66, 0), (0, 1, 0), 1.52, 12, "cloth", tint=water)
+    m.tube((0, 0.3, 0), (0, 0.95, 0), 0.34, 0.26, 8, "ashlar", around=True, tint=PALE)
+    m.tube((0, 0.95, 0), (0, 1.5, 0), 0.2, 0.18, 8, "ashlar", around=True)
+    m.tube((0, 1.5, 0), (0, 1.72, 0), 0.22, 0.86, 12, "ashlar", around=True, tint=PALE)
+    m.tube((0, 1.72, 0), (0, 1.8, 0), 0.86, 0.86, 12, "ashlar", around=True, tint=PALE)
+    m.disc((0, 1.78, 0), (0, 1, 0), 0.84, 12, "cloth", tint=water)
+    m.tube((0, 1.7, 0), (0, 2.15, 0), 0.12, 0.09, 6, "ashlar", tint=PALE)
+    m.tube((0, 2.15, 0), (0, 2.42, 0), 0.05, 0.16, 7, "gold", caps="b")
+    for k in range(6):  # threads of water from the bowl to the basin
+        a = 2 * math.pi * k / 6 + 0.3
+        c, s = math.cos(a), math.sin(a)
+        path = [(0.87, 1.76), (1.0, 1.62), (1.08, 1.25), (1.12, 0.66)]
+        for (r0, y0), (r1, y1) in zip(path, path[1:]):
+            m.tube((c * r0, y0, s * r0), (c * r1, y1, s * r1), 0.035, sides=4, mat="cloth", tint=(0.6, 0.85, 0.98))
+
+
+@building
+def decorative_tree_1(m):
+    for k in range(9):
+        a = 2 * math.pi * k / 9
+        m.box(math.cos(a) * 0.62, -0.04, math.sin(a) * 0.62, 0.34, 0.24, 0.3, "ashlar", taper=0.04, tint=PALE)
+    m.disc((0, 0.06, 0), (0, 1, 0), 0.6, 9, "soil")
+    m.trunk([(0, -0.1, 0), (0, 0.5, 0), (0, 3.6, 0)], [0.13, 0.1, 0.03], 6)
+    for k in range(9):  # a cypress: slim and high
+        t = k / 8
+        crown(m, 0, 0.95 + 3.0 * t, 0, 0.66 * (1 - 0.62 * t ** 1.6), "olive", 8, (0.72, 0.95, 0.7), flat=1.5)
+
+
+# What the builders plant. Once it is planted, a plant from the list below grows in its place.
+
+def planted(m, r):
+    m.disc((0, 0.05, 0), (0, 1, 0), r, 9, "soil")
+    m.tube((0, 0, 0), (0, 0.05, 0), r * 1.15, r, 9, "soil", around=True)
+
+
+@building
+def fruit_bush_1(m):
+    planted(m, 0.9)
+    berry_bush_2(m)
+
+
+@building
+def planted_tree_1(m):
+    planted(m, 0.5)
+    young_tree_1(m)
+    m.tube((0.16, 0, 0), (0.16, 1.2, 0), 0.03, sides=5, mat="timber")
+
+
 # --- Trees and plants ---------------------------------------------------------------------------------
 
 def crown(m, x, y, z, r, cell, cards, tint=WHITE, flat=0.8):

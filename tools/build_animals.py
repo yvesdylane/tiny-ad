@@ -64,6 +64,19 @@ ANIMALS = {
         "coats": ["animal_wolf_grey.png", "animal_wolf.png"],
         "clips": {"idle-loop": ("wolf_idle_03", 9.2), "graze-loop": ("wolf_idle_02", 5.9), "walk-loop": ("wolf_walk", 1.93),
                   "run-loop": ("wolf_run", 0.77), "attack": ("wolf_attack_01", 1.3), "death": ("wolf_death_01", 0.9)}},
+    # Only in the animal pen, with the sheep
+    "goat": {
+        "mesh": "skeletal/goat", "skeleton": "goat", "foot": "foot_front_l",
+        "coats": ["animal_goat_white.png", "animal_goat.png", "animal_goat_grey.png", "animal_goat_black.png"],
+        "clips": {"idle-loop": ("goat_idle_01", 3.2), "graze-loop": ("goat_idle_02", 3.2), "walk-loop": ("goat_walk", 1.33), "death": ("goat_death", 0.9)}},
+    "pig": {
+        "mesh": "skeletal/pig", "skeleton": "boar", "foot": "Boar_Front_Foot_Left",
+        "coats": ["animal_pig_01.png", "animal_pig_02.png", "animal_pig_03.png"],
+        "clips": {"idle-loop": ("animal_pig_idle_01", 6.3), "graze-loop": ("animal_pig_feeding_01", 6.3), "walk-loop": ("animal_pig_walk_01", 1.0), "death": ("animal_pig_death_01", 1.2)}},
+    "cow": {
+        "mesh": "skeletal/cattle_female_a", "skeleton": "bovidae_skeleton", "foot": "Bovidae_FrontFoot_left",
+        "coats": ["animal_cattle_black_and_white.png", "animal_cattle_beige.png", "animal_zebu_white_and_brown.png"],
+        "clips": {"idle-loop": ("bovidae_idle_a", 3.3), "graze-loop": ("bovidae_feeding", 10), "walk-loop": ("bovidae_walk_relax", 2.27), "death": ("bovidae_death_a", 1.6)}},
 }
 
 

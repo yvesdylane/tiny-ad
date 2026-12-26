@@ -24,7 +24,7 @@ void Town::pass_time(double seconds) {
 			source->days_to_grow -= days * (source->is_bush() ? 1 + get_effect("fruit") : 1.0);
 			if (source->days_to_grow <= 0) {
 				source->days_to_grow = 0;
-				source->amount = Dictionary(Rules::get("nature")[source->kind])["amount"];
+				source->amount = source->full;
 				if (source->creature) {
 					come_back(source->creature);
 				} else {
@@ -244,18 +244,69 @@ int Town::get_morale_part(const String &part) const {
 		}
 		return MIN(levels * (int)rules["administrator_per_level"], (int)rules["administrator_most"]);
 	}
+	if (part == "decorations") {
+		Dictionary standing;
+		for (const std::unique_ptr<Place> &place : places) {
+			if (place->built && Rules::get_building(place->node->get_kind()).has("morale")) {
+				standing[place->node->get_kind()] = (int)standing.get(place->node->get_kind(), 0) + 1;
+			}
+		}
+		const Array kinds = standing.keys();
+		int points = 0;
+		for (int i = 0; i < kinds.size(); i++) { // so many points for so many of them
+			const Array gives = Rules::get_building(kinds[i])["morale"];
+			points += (int)standing[kinds[i]] / (int)gives[1] * (int)gives[0];
+		}
+		return MIN(points, (int)rules["decorations_most"]);
+	}
 	return Dictionary(start["morale_parts"]).get(part, 0);
 }
 
 void Town::update_morale() {
 	int total = Rules::get("morale")["start"];
-	for (const char *part : { "food", "battles", "losses", "administrator", "religion" }) {
+	for (const char *part : { "food", "battles", "losses", "administrator", "religion", "decorations" }) {
 		total += get_morale_part(part);
 	}
 	morale = CLAMP(total, 0, 100);
 }
 
+/// With good technology, miners come upon small deposits, and used up ones still give a little.
+void Town::find_deposits() {
+	const Dictionary rules = Rules::get("finding");
+	const int miners = std::count_if(people.begin(), people.end(), [](const std::unique_ptr<Person> &person) { return person->task == "mine"; });
+	const auto is_deposit = [](const Source *source) { return source->kind.ends_with("deposit"); };
+	if (get_effect("deep_mines") > 0) {
+		for (const std::unique_ptr<Source> &source : sources) {
+			if (is_deposit(source.get()) && source->is_gone() && is_free("flag", source->node->get_position(), 0)) {
+				source->days_to_grow = rules["deep_days"];
+				source->full = rules["deep_amount"];
+				show_source(source.get());
+				paths_changed = true;
+			}
+		}
+	}
+	const int found = std::count_if(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return source->added && is_deposit(source.get()) && source->amount > 0; });
+	if (get_effect("find_deposits") <= 0 || miners == 0 || found >= (int)rules["most"] || random->randf() > (double)rules["chance"]) {
+		return;
+	}
+	const String kind = random->randf() < 0.5 ? "stone_deposit" : "iron_deposit";
+	for (int i = 0; i < 40; i++) {
+		const Vector3 spot = territory.get_middle() + Vector3(random->randf_range(30, get_map_size() * 0.4), 0, 0).rotated(Vector3(0, 1, 0), random->randf_range(0, Math::TAU));
+		const float edge = get_map_size() * 0.42;
+		if (MAX(Math::abs(spot.x), Math::abs(spot.z)) > edge || !is_free("storehouse", spot, 0)) {
+			continue;
+		}
+		Source *source = add_nature(kind, 1, spot, random->randf_range(0, Math::TAU));
+		source->amount = source->full = rules["amount"];
+		show_source(source);
+		paths_changed = map_changed = true;
+		tell(kind == "iron_deposit" ? "Miners found a small iron deposit" : "Miners found a small stone deposit");
+		return;
+	}
+}
+
 void Town::begin_day() {
+	find_deposits();
 	const Array names = fields.keys();
 	for (int i = 0; i < names.size(); i++) {
 		if (get_field_percent(names[i]) >= 100) {

@@ -563,6 +563,10 @@ void Session::place_details(Control *panel, Place *place) {
 	} else if (kind == "house") {
 		const Array by_level = rules["room"];
 		ui::paragraph(panel, vformat("Room for %d people", by_level[CLAMP(level, 1, (int)by_level.size()) - 1]), Rect2(105, 76, 115, 24), 14, ui::TEXT);
+	} else if (kind == "pavement") {
+		const auto get_text = [town] { return vformat("%d of %d%%", (int)(town->get_paved_share() * 100), (int)Math::round((double)Rules::get("walking")["paved_share"] * 100)); };
+		value_row(panel, 28, [] { return String("Covered"); }, get_text, LEARNING, [town] { return (float)MIN(town->get_paved_share() / (double)Rules::get("walking")["paved_share"], 1.0); });
+		ui::hint(ui::group(panel, Rect2(105, 28, 115, 22)), [town]() -> ui::Hint { return { "Pavement", KEY_NONE, vformat("When it covers %d%% of your territory, your people walk %d%% faster there.", (int)Math::round((double)Rules::get("walking")["paved_share"] * 100), (int)Math::round((double)Rules::get("walking")["paved_faster"] * 100)) }; });
 	}
 	const String about = rules.get("info", "");
 	names(panel, get_kind_name(place), [this, place, count, about] {
@@ -616,7 +620,7 @@ void Session::source_details(Control *panel, Source *source) {
 		names(panel, get_source_name(source), [] { return String("Dead"); }, "");
 		return;
 	}
-	const int full = rules["amount"], room = rules["workers"];
+	const int full = source->full, room = rules["workers"];
 	Town *town = game->town;
 	const auto count = [town, source] { return (int)std::count_if(town->people.begin(), town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->source == source; }); };
 	value_row(panel, 5, [resource] { return resource; }, [source, full] { return itos(Math::ceil(source->amount)) + "/" + itos(full); }, LOAD, [source, full] { return (float)source->amount / full; });
@@ -808,7 +812,7 @@ void Session::right_panel(Control *panel) {
 
 void Session::building_buttons(Control *panel) {
 	std::vector<String> kinds = advice::get_buildings(game->town);
-	const int PAGES = 1;
+	const int PAGES = 2;
 	kinds.erase(std::remove_if(kinds.begin(), kinds.end(), [this](const String &kind) { return (int)Rules::get_building(kind)["tab"] != build_page; }), kinds.end());
 	for (size_t i = 0; i < kinds.size() && i < 18; i++) {
 		const String kind = kinds[i];

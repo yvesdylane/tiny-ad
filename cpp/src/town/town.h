@@ -48,7 +48,8 @@ struct Source {
 	Creature *creature = nullptr;
 	String kind; // what it is when it is full grown
 	int variant = 1;
-	double amount = 0;
+	double amount = 0, full = 0;
+	bool added = false; // planted or found, so not in the scene
 	double days_to_grow = 0; // more than 0 when it was used up and comes back
 
 	/// Used up for good, or its ground was built on.
@@ -205,9 +206,11 @@ public:
 	double get_food_per_day() const;
 	int get_extra_meal() const;
 	void give_extra_meal();
-	/// The parts that morale is made of: food, battles, losses, administrator, religion.
+	/// The parts that morale is made of: food, battles, losses, administrator, religion, decorations.
 	int get_morale_part(const String &part) const;
 	bool is_in_revolt() const;
+	/// The part of the territory with pavement. With enough of it, people walk faster there.
+	double get_paved_share() const { return paved_share; }
 
 	// Learning
 	/// What is missing for that class, such as "a barracks". Empty when they can take it.
@@ -300,7 +303,7 @@ public:
 	/// Gates and towers cost less on a wall that stands already.
 	Dictionary get_build_cost(const String &kind, float length = Building::WALL_LENGTH, bool on_wall = false, int level = 1) const;
 	/// The least that one can cost, for a short wall or on top of one.
-	Dictionary get_least_cost(const String &kind, int level = 1) const { return get_build_cost(kind, kind == "wall" ? 0 : Building::WALL_LENGTH, true, level); }
+	Dictionary get_least_cost(const String &kind, int level = 1) const { return get_build_cost(kind, Building::get_line(kind) == kind ? 0 : Building::WALL_LENGTH, true, level); }
 	/// The finished wall that a gate or tower would stand on here, or nullptr.
 	Place *find_wall_under(const String &kind, const Vector3 &position) const;
 	/// How much ground a building takes.
@@ -311,13 +314,15 @@ public:
 	/// Pays for a building and marks out its site. Builders do the rest.
 	Place *build(const String &kind, const Vector3 &position, float turn, const std::vector<Person *> &group = {}, float length = Building::WALL_LENGTH, int level = 1);
 	/// As in 0 A.D., a wall goes from one point to another. Its pieces are made to fit, and look away from the town.
+	/// Fences and pavement are drawn the same way.
 	std::vector<WallPiece> plan_wall(const Vector3 &from, const Vector3 &to) const;
-	Dictionary get_wall_cost(const std::vector<WallPiece> &pieces, int level = 1) const;
-	void build_wall(const std::vector<WallPiece> &pieces, const std::vector<Person *> &group, int level = 1);
-	/// The nearest end of a wall or wall tower, where a new wall can go on. Returns false when there is none.
-	bool find_wall_end(const Vector3 &near, float reach, Vector3 &end) const;
+	Dictionary get_wall_cost(const String &kind, const std::vector<WallPiece> &pieces, int level = 1) const;
+	void build_wall(const String &kind, const std::vector<WallPiece> &pieces, const std::vector<Person *> &group, int level = 1);
+	/// The nearest end of a wall, fence or pavement, where a new one can go on. Also wall towers and the
+	/// corners of a pen, for fences. Returns false when there is none.
+	bool find_wall_end(const String &line, const Vector3 &near, float reach, Vector3 &end) const;
 	/// A piece of wall long enough for a gate to take its place.
-	Place *find_wall_for_gate(const Vector3 &near, float reach) const;
+	Place *find_wall_for_gate(const String &gate, const Vector3 &near, float reach) const;
 
 	/// Lets time pass. Returns true when something the screens show has changed.
 	bool advance(double delta);
@@ -337,7 +342,8 @@ private:
 	// town.cpp
 	Person *add_person(Citizen *node, const Dictionary &source);
 	Place *add_place(Building *node);
-	void add_source(NatureObject *node);
+	Source *add_source(NatureObject *node);
+	Source *add_nature(const String &kind, int variant, const Vector3 &position, float turn, const String &name = "");
 	void show_ground();
 	void show_map();
 	void find_paths();
@@ -348,6 +354,7 @@ private:
 	void begin_site(Place *place, const std::vector<Person *> &group);
 	void clear_ground(const Place *place);
 	void show_posts();
+	void open_gates();
 
 	// town_work.cpp
 	void assign(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
@@ -394,6 +401,7 @@ private:
 	static Vector3 get_nearest_wall(const Place *place, const Vector3 &from);
 	static bool is_touching(const Person *person, const Place *place);
 	void finish_building(Place *place);
+	void plant(Place *place, const String &kind);
 	void show_progress(Place *place);
 	void use_up(Source *source);
 	void show_source(Source *source);
@@ -477,6 +485,7 @@ private:
 	double get_help(const char *effect, const String &task) const;
 	void update_ready(Person *person);
 	void begin_day();
+	void find_deposits();
 	void update_morale();
 	void die(Person *person, const String &how);
 
@@ -502,6 +511,7 @@ private:
 	MeshInstance3D *border = nullptr;
 	bool paths_changed = true, changed = false, map_changed = false;
 	double slice = 0; // seconds since pass_time()
+	double paved_share = 0;
 	double looked = 0; // seconds since look_out()
 	double alarm_quiet = 0; // seconds until an attack is told again
 	std::vector<Arrow> arrows; // that fly

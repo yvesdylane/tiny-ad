@@ -107,6 +107,9 @@ Files used:
 - art/textures/ui/session/portraits/gaia/fauna_rabbit.png
 - art/textures/ui/session/portraits/gaia/fauna_deer.png
 - art/textures/ui/session/portraits/gaia/fauna_sheep.png
+- art/textures/ui/session/portraits/gaia/fauna_goat.png
+- art/textures/ui/session/portraits/gaia/fauna_pig.png
+- art/textures/ui/session/portraits/gaia/fauna_cow.png
 - art/textures/ui/session/portraits/gaia/fauna_horse.png
 - art/textures/ui/session/portraits/gaia/fauna_boar.png
 - art/textures/ui/session/portraits/gaia/fauna_auroch.png

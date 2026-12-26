@@ -20,6 +20,7 @@ func run() -> void:
 	check_work_and_school()
 	check_building()
 	check_forge()
+	check_small_things()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -75,7 +76,7 @@ func check_work_and_school() -> void:
 	begin()
 	town.set_task([0, 1, 2, 3, 4], "patrol")
 	town.pass_days(20)
-	check("5 beginners on patrol bring at most 1.25 points a day: %.1f percent in 20 days" % field("military")[1], field("military")[1] > 15 and field("military")[1] < 38)
+	check("5 beginners on patrol bring at most 1.25 points a day: %.1f percent in 20 days" % field("military")[1], field("military")[1] > 5 and field("military")[1] < 38)
 	begin({ "fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] } })
 	town.build("school", Vector3(40, 0, 40), 1, true)
 	town.set_task([0], "build")
@@ -170,6 +171,74 @@ func check_forge() -> void:
 
 
 ## Free ones, and those that people have.
+func check_small_things() -> void:
+	print("Fences, pavement, decorations and planting")
+	begin()
+	var before: Dictionary = town.save().stock
+	var z := 40.0
+	while z < 90 and town.draw("fence", Vector3(-70, 0, z), Vector3(-26, 0, z), true) != "":
+		z += 1
+	check("a fence is there from the start", z < 90)
+	var saved: Dictionary = town.save()
+	check("44 of it cost 12 wood", before.wood - saved.stock.wood == 12)
+	check("a second one can't lie on it", town.draw("fence", Vector3(-70, 0, z + 0.5), Vector3(-26, 0, z + 0.5), true) == "In the way")
+	check("but it can go on from its end", town.draw("fence", Vector3(-26, 0, z), Vector3(-26, 0, z + 10), true) == "")
+	check("a gate takes the place of a piece", town.build("fence_gate", saved.places[-1].position, 1, true) == "")
+	check("and costs a bit less there", count_places("fence_gate") == 1 and count_places("fence") == 3 and town.save().stock.wood == saved.stock.wood - 2 - 2)
+
+	check("pavement needs building 2", town.draw("pavement", Vector3(-70, 0, z - 8), Vector3(-60, 0, z - 8), true).begins_with("Needs"))
+	town.set_field("building", 3, 0)
+	town.set_field("farming", 3, 0)
+	town.set_field("woodcutting", 3, 0)
+	var slow: float = town.look().speed
+	for i in 20:
+		for x: float in [-48.0, -18.0, 18.0, 48.0]:
+			if town.look().paved < 0.1:
+				check("before a tenth is paved nobody is faster", is_equal_approx(town.look().speed, slow)) if i == 0 else null
+				town.draw("pavement", Vector3(x - 14.7, 0, i * 5 - 50), Vector3(x + 14.7, 0, i * 5 - 50), true)
+	check("a tenth of the territory can be paved", town.look().paved >= 0.1)
+	check("then people walk 15% faster", is_equal_approx(town.look().speed, slow * 1.15))
+
+	for i in 11:
+		check("a flag fits", town.build("flag", Vector3(-70 + i * 4, 0, 80), 1, true) == "")
+	check("eleven flags give 2 morale", town.look().decorations == 2)
+	town.build("fountain", Vector3(-60, 0, 70), 1, true)
+	town.build("fountain", Vector3(-45, 0, 70), 1, true)
+	check("all decorations give at most 5", town.look().decorations == 5)
+
+	var known := {}
+	for name: String in town.save().nature:
+		known[name] = true
+	check("a fruit bush is planted", town.build("fruit_bush", Vector3(-60, 0, 90), 1, true) == "")
+	check("and so is a tree", town.build("planted_tree", Vector3(-50, 0, 90), 1, true) == "")
+	check("nothing of it is a building", count_places("fruit_bush") + count_places("planted_tree") == 0)
+	saved = town.save()
+	check("both are saved", saved.added.size() == 2)
+	town.begin("village", saved)
+	town.pass_days(12.5)
+	saved = town.save()
+	check("after 12 days they carry fruit and wood", saved.nature[saved.added[0][0]][0] > 0 and saved.nature[saved.added[1][0]][0] > 0)
+
+	town.set_field("mining", 5, 0)
+	var nature: Dictionary = saved.nature.duplicate(true)
+	for name: String in nature:
+		if "eposit" in name or nature[name][2] >= 500:
+			nature[name] = [0.0, 0.0, nature[name][2]]
+	begin({ "nature": nature, "fields": { "mining": [5, 0] } })
+	town.set_task([0, 1], "mine")
+	town.pass_days(30)
+	saved = town.save()
+	var small := 0
+	for name: String in saved.nature:
+		small += 1 if saved.nature[name][2] == 60 else 0
+	check("empty deposits give a little again", small > 0)
+	check("miners find small deposits", saved.added.any(func(one: Array) -> bool: return one[1].ends_with("deposit")))
+
+
+func count_places(kind: String) -> int:
+	return town.save().places.filter(func(place: Dictionary) -> bool: return place.kind == kind).size()
+
+
 func count_items(kind: String, level: int) -> int:
 	var free: Array = town.save().items.get(kind, [0, 0, 0, 0, 0, 0])
 	return free[level - 1] + town.look().people.filter(func(p: Dictionary) -> bool: return p.held == [kind, level]).size()

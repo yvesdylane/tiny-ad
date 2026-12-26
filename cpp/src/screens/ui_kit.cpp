@@ -24,7 +24,8 @@ namespace {
 const int CELL = 128, COLUMNS = 8; // of icons.png, see tools/build_ui_art.py
 const int BUILDING_CELL = 240, BUILDING_COLUMNS = 8; // of buildings.jpg
 const char *BUILDING_ORDER[] = { "town_centre", "house", "farm", "field", "storehouse", "woodcutter", "blacksmith", "school",
-	"temple", "barracks", "archery_range", "stable", "watchtower", "wall", "wall_tower", "gate" };
+	"temple", "barracks", "archery_range", "stable", "watchtower", "wall", "wall_tower", "gate",
+	"animal_pen", "fence", "fence_gate", "pavement", "flag", "fountain", "decorative_tree", "fruit_bush", "planted_tree" };
 
 const char *ITEM_ORDER[] = { "axe", "hammer", "pickaxe", "farm_tool", "lance", "sword", "bow", "shield", "bag" }; // of items.jpg
 
@@ -202,9 +203,9 @@ Ref<Texture2D> item_picture(const String &kind, int level) {
 }
 
 Ref<Texture2D> picture(const String &name, int level) {
-	for (int i = 0; i < 16; i++) {
+	for (size_t i = 0; i < std::size(BUILDING_ORDER); i++) {
 		if (name == BUILDING_ORDER[i] && !library().icon_numbers.has(name)) {
-			const int number = i * 3 + CLAMP(level, 1, 3) - 1;
+			const int number = (int)i * 3 + CLAMP(level, 1, 3) - 1;
 			return cut(name + itos(level), "res://assets/ui/buildings.jpg",
 					Rect2(number % BUILDING_COLUMNS * BUILDING_CELL, number / BUILDING_COLUMNS * BUILDING_CELL, BUILDING_CELL, BUILDING_CELL));
 		}

@@ -2,7 +2,7 @@
 	"about": "Time, food, morale, religion and work. A day lasts day_seconds real seconds, and what is called days is counted in those.",
 	"day_seconds": 30,
 	"save_every_seconds": 60,
-	"walking": { "speed": 4.5, "per_speed_point": 0.04, "wander": 7, "rest": [8, 24] },
+	"walking": { "speed": 4.5, "per_speed_point": 0.04, "wander": 7, "rest": [8, 24], "paved_share": 0.1, "paved_faster": 0.15 },
 	"carrying": { "amount": 5, "per_strength_point": 0.1 },
 	"working": {
 		"per_skill_level": 0.05, "own_class": 0.25, "per_field_level": 0.1, "unhappy": 0.6, "very_happy": 1.1,
@@ -16,7 +16,7 @@
 	"morale": {
 		"start": 50, "revolt_under": 25, "refuse_in_revolt": 0.5,
 		"good_food": 12, "good_food_step": 1, "bad_food": -20, "bad_food_step": 2, "no_food": -40, "no_food_step": 4, "extra_meal": 2,
-		"religion_share": 0.2, "administrator_per_level": 2, "administrator_most": 20, "death": -5, "forget_deaths": 0.5
+		"religion_share": 0.2, "administrator_per_level": 2, "administrator_most": 20, "death": -5, "forget_deaths": 0.5, "decorations_most": 5
 	},
 	"religion": { "per_priest_day": 3, "lost_per_day": 1 },
 	"nature": {
@@ -26,6 +26,7 @@
 		"horse": { "task": "hunt", "workers": 5, "amount": 100, "days": 60 }, "boar": { "task": "hunt", "workers": 5, "amount": 75, "days": 40 }, "aurochs": { "task": "hunt", "workers": 6, "amount": 150, "days": 60 }, "bear": { "task": "hunt", "workers": 6, "amount": 80, "days": 80 },
 		"wolf": { "task": "fight", "workers": 6, "amount": 1, "days": 40 }
 	},
+	"finding": { "chance": 0.15, "most": 3, "amount": 250, "deep_days": 8, "deep_amount": 60 },
 	"collecting": {
 		"wood": { "resource": "wood", "from": ["oak", "pine", "olive", "young_tree"], "seconds": 1.5, "trouble": "There are no trees left to cut" },
 		"hunt": { "resource": "food", "from": ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear"], "seconds": 1, "trouble": "There are no animals left to hunt" },

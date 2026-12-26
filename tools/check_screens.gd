@@ -135,7 +135,7 @@ func see(kind: String) -> void:
 	var starts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/starts.json")).starts
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED) # the game saves
 	var story: Dictionary = FileAccess.open("user://story.save", FileAccess.READ).get_var()
-	var point: Vector2 = Vector2(228, root.get_visible_rect().size.y - 103) - Vector2(place.x, place.z) * 184 / starts[story.start].map_size
+	var point: Vector2 = Vector2(maxf(root.get_visible_rect().size.x - 1280, 0) / 2 + 228, root.get_visible_rect().size.y - 103) - Vector2(place.x, place.z) * 184 / starts[story.start].map_size
 	await click("%f,%f" % [point.x, point.y])
 	await wait(1)
 

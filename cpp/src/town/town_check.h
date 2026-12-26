@@ -25,6 +25,8 @@ public:
 	void send_to_school(int number, int days);
 	/// Returns what is missing, or nothing when it stands now, finished at once.
 	String build(const String &kind, const Vector3 &position, int level, bool finish);
+	/// The same for a wall, fence or pavement.
+	String draw(const String &kind, const Vector3 &from, const Vector3 &to, bool finish);
 	String upgrade(int place, bool finish);
 	String move(int place, const Vector3 &position, bool finish);
 	void remove(int place, bool lost);

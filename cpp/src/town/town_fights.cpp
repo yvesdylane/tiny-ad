@@ -493,7 +493,8 @@ void Town::heal(double seconds) {
 
 double Town::get_speed(const Person *person) const {
 	const Dictionary rules = Rules::get("walking");
-	return ((double)rules["speed"] + (double)rules["per_speed_point"] * person->get_stat(Fighter::SPEED)) * (1 + person->get_bonus("walk"));
+	const bool on_roads = paved_share >= (double)rules["paved_share"] && territory.has(person->node->get_position());
+	return ((double)rules["speed"] + (double)rules["per_speed_point"] * person->get_stat(Fighter::SPEED)) * (1 + person->get_bonus("walk")) * (on_roads ? 1 + (double)rules["paved_faster"] : 1.0);
 }
 
 double Town::get_speed(const Creature *creature) const {
