@@ -75,7 +75,7 @@ void Session::build() {
 	group_buttons(all);
 	top_bar(all);
 
-	static const char *ASKS[] = { "", "Click how far they patrol", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up" };
+	static const char *ASKS[] = { "", "Click how far they patrol. Hold Shift for more places", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up" };
 	const auto get_ask = [this] { return placement ? placement->get_advice() : String(ASKS[aim]); };
 	const String ask = get_ask();
 	if (!ask.is_empty()) {
@@ -281,7 +281,8 @@ void Session::small_map(Control *parent, const Rect2 &rect) {
 			const Vector3 place = get_map_place(click->get_position());
 			if (click->get_button_index() == MOUSE_BUTTON_RIGHT || (click->get_button_index() == MOUSE_BUTTON_LEFT && aim != NOTHING)) {
 				const Aim what = get_aim();
-				aim = NOTHING;
+				aim_kept = aim == PATROL && click->is_shift_pressed();
+				aim = aim_kept ? PATROL : NOTHING;
 				give_order({ place }, what, click->is_shift_pressed());
 			} else if (click->get_button_index() == MOUSE_BUTTON_LEFT) {
 				followed = nullptr;
@@ -626,7 +627,7 @@ void Session::commands(Control *panel) {
 		list.push_back({ ui::hud_picture("repair"), "Build", KEY_J, "Then click a building site.", [this] { set_aim(REPAIR); }, aim == REPAIR });
 		list.push_back({ ui::icon("back_to_work"), "Back to work", KEY_Y, "They go on with what they did before.", [this] { back_to_work(); } });
 		list.push_back({ ui::icon("guard"), "Guard", KEY_G, "Then click a building or someone. They stay with them.", [this] { set_aim(GUARD); }, aim == GUARD });
-		list.push_back({ ui::icon("patrol"), "Patrol", KEY_P, "Then click a place. They go there and back.", [this] { set_aim(PATROL); }, aim == PATROL });
+		list.push_back({ ui::icon("patrol"), "Patrol", KEY_P, "Then click a place. They go there and back. Hold Shift and click more places for a round.", [this] { set_aim(PATROL); }, aim == PATROL });
 	} else if (!selected.places.empty()) {
 		const std::vector<Place *> places = selected.places;
 		if (std::any_of(places.begin(), places.end(), [this](const Place *place) { return !game->town->get_inside(place).empty(); })) {

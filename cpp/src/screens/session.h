@@ -76,6 +76,7 @@ private:
 	void draw_selection(Control *canvas) const;
 	void draw_people_marks(Control *canvas) const;
 	void draw_building_marks(Control *canvas) const;
+	void draw_patrol(Control *canvas) const;
 	void draw_rally(Control *canvas, const Place *place) const;
 	void send_flare(const Vector3 &where);
 	int64_t get_state() const;
@@ -119,6 +120,7 @@ private:
 	Selection selected, before; // before: the people selected when a first click took them away
 	Selection groups[10];
 	Aim aim = NOTHING;
+	bool aim_kept = false; // for more stops of a patrol, until Shift is let go
 	std::unique_ptr<Placement> placement;
 	bool turning = false; // the building in the hand, with the mouse
 	bool dragging = false;

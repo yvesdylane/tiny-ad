@@ -84,13 +84,16 @@ Dictionary Town::save() const {
 		entry["earlier"] = Array::make(person->earlier_task, get_source_name(person->earlier_source), find_number(places, person->earlier_place));
 		Array steps;
 		for (const Person::Step &step : person->steps) {
-			steps.push_back(Array::make(step.goal, get_source_name(step.source), find_number(places, step.place)));
+			steps.push_back(Array::make(step.goal, get_source_name(step.source), find_number(places, step.place), step.patrol));
 		}
 		entry["steps"] = steps;
 		entry["guarded"] = find_number(people, person->guarded);
-		if (person->has_patrol_ends) {
-			entry["patrol_ends"] = Array::make(person->patrol_ends[0], person->patrol_ends[1]);
+		PackedVector3Array stops;
+		for (const Vector3 &stop : person->patrol_stops) {
+			stops.push_back(stop);
 		}
+		entry["patrol_stops"] = stops;
+		entry["patrol_next"] = (int)person->patrol_next;
 		list.push_back(entry);
 	}
 	saved["people"] = list;
@@ -221,14 +224,13 @@ void Town::restore(const Dictionary &saved) {
 		const Array steps = entry.get("steps", Array());
 		for (int k = 0; k < steps.size(); k++) {
 			const Array step = steps[k];
-			person->steps.push_back({ step[0], find_source(step[1]), get_numbered(places, step[2]) });
+			person->steps.push_back({ step[0], find_source(step[1]), get_numbered(places, step[2]), step.size() > 3 && (bool)step[3] });
 		}
-		const Array ends = entry.get("patrol_ends", Array());
-		if (ends.size() == 2) {
-			person->patrol_ends[0] = ends[0];
-			person->patrol_ends[1] = ends[1];
-			person->has_patrol_ends = true;
+		const Array stops = entry.get("patrol_stops", entry.get("patrol_ends", Array())); // before there were rounds, two ends
+		for (int k = 0; k < stops.size(); k++) {
+			person->patrol_stops.push_back(stops[k]);
 		}
+		person->patrol_next = CLAMP((int)entry.get("patrol_next", 0), 0, MAX((int)stops.size() - 1, 0));
 	}
 
 	for (int i = 0; i < list.size(); i++) { // now that everyone is there

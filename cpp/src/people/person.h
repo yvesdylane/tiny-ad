@@ -42,8 +42,8 @@ struct Person {
 	Source *chosen_source = nullptr; // the player sent them there. They look for work near it.
 	Place *chosen_place = nullptr;
 	Person *guarded = nullptr; // on patrol: whom they stay with
-	Vector3 patrol_ends[2]; // on patrol: they go from one to the other
-	bool has_patrol_ends = false;
+	std::vector<Vector3> patrol_stops; // on patrol: they go round these, the first is where they began
+	size_t patrol_next = 0; // the stop they go to
 	String earlier_task; // they go back to it after a building or an order. Empty when there is none.
 	Source *earlier_source = nullptr;
 	Place *earlier_place = nullptr;
@@ -58,6 +58,7 @@ struct Person {
 		Vector3 goal;
 		Source *source = nullptr;
 		Place *place = nullptr;
+		bool patrol = false; // a stop of a patrol
 	};
 
 	std::vector<Step> steps; // that the player gave them for later

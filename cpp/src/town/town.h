@@ -182,8 +182,9 @@ public:
 	void order(const Item &item, const std::vector<Person *> &group);
 	/// The place that makes the best items, or nothing.
 	Place *find_forge() const;
-	/// They go to and fro between where they stand and this place.
-	void patrol(const std::vector<Person *> &group, const Vector3 &to);
+	/// They go to and fro between where they stand and this place. With later it is one more stop
+	/// of their round, or a patrol after what they do now.
+	void patrol(const std::vector<Person *> &group, const Vector3 &to, bool later = false);
 	/// They walk around a building, or stay with people wherever those go.
 	void guard(const std::vector<Person *> &group, Place *place, const std::vector<Person *> &others = {});
 	/// What someone does, such as "Guards a farmer".
@@ -265,6 +266,10 @@ private:
 	void start_work(const std::vector<Person *> &group);
 	void begin_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place);
 	String find_order_at(const Source *source, const Place *place) const;
+	static bool is_free(const Person *person);
+	void push_step(Person *person, const Person::Step &step);
+	bool add_stop(Person *person, const Vector3 &stop);
+	void begin_patrol(Person *person, const std::vector<Vector3> &stops);
 	static bool is_task_done(const Person *person);
 	bool go_back(Person *person);
 	bool take_step(Person *person);

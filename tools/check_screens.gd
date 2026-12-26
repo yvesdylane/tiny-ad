@@ -174,6 +174,8 @@ func print_story() -> void:
 		print("  %s level %d, %s with %s %s, stats %s, %s, learnt %s, carries %d %s, at %s" % [person.name, person.level, person.task, person.held, person.worn, person.stats, person.skills, person.learnt.keys(), person.load_amount, person.load, person.position.round()])
 		if person.chosen[0]:
 			print("    at %s with %d left" % [person.chosen[0], story.nature[person.chosen[0]][0]])
+		if person.get("patrol_stops"):
+			print("    round %s, now to %d" % [Array(person.patrol_stops).map(func(s): return s.round()), person.patrol_next])
 		for order: Array in person.get("steps", []):
 			print("    then %s at %s" % [order[1] if order[1] else "place %d" % order[2], order[0].round()])
 	for place: Dictionary in story.places:

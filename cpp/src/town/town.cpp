@@ -352,7 +352,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->chosen_source = source;
 		person->chosen_place = place;
 		person->guarded = nullptr;
-		person->has_patrol_ends = false;
+		person->patrol_stops.clear();
 		person->earlier_task = "";
 		person->school_days = 0;
 		person->home = person->node->get_position();
@@ -397,7 +397,7 @@ struct Earlier {
 };
 
 Earlier remember(const Person *person) {
-	if (person->task == "build" || person->task == "forge" || person->guarded || person->has_patrol_ends) {
+	if (person->task == "build" || person->task == "forge" || person->guarded || !person->patrol_stops.empty()) {
 		return { person->earlier_task, person->earlier_source, person->earlier_place };
 	}
 	return { person->task, person->chosen_source, person->chosen_place };
@@ -476,18 +476,64 @@ void Town::go_on_after(Person *person, Place *place) {
 	decide(person);
 }
 
-void Town::patrol(const std::vector<Person *> &group, const Vector3 &to) {
-	assign(group, "patrol");
-	int count = 0;
-	for (Person *person : group) { // side by side
-		const Vector3 beside = Vector3(1.8 * Math::sqrt((float)count), 0, 0).rotated(UP, count * 2.4);
-		person->patrol_ends[0] = to + beside;
-		person->patrol_ends[1] = person->node->get_position();
-		person->has_patrol_ends = true;
-		count++;
+namespace {
+
+/// Where each of a group goes, so that they stand side by side.
+Vector3 get_beside(const Vector3 &to, int number) {
+	return to + Vector3(1.8 * Math::sqrt((float)number), 0, 0).rotated(UP, number * 2.4);
+}
+
+} // namespace
+
+void Town::patrol(const std::vector<Person *> &group, const Vector3 &to, bool later) {
+	std::vector<Person *> starting;
+	for (size_t i = 0; i < group.size(); i++) {
+		const Vector3 stop = get_beside(to, i);
+		if (later && add_stop(group[i], stop)) {
+			continue;
+		}
+		if (later && !is_free(group[i])) {
+			push_step(group[i], { stop, nullptr, nullptr, true });
+			continue;
+		}
+		begin_patrol(group[i], { stop });
+		starting.push_back(group[i]);
 	}
-	start_work(group);
-	tell(group.size() == 1 ? String("One person patrols there and back") : itos(group.size()) + " people patrol there and back");
+	start_work(starting);
+	if (!starting.empty()) {
+		tell(starting.size() == 1 ? String("One person patrols there and back") : itos(starting.size()) + " people patrol there and back");
+	}
+}
+
+/// They come back to where they are now after the last stop, and go round again.
+void Town::begin_patrol(Person *person, const std::vector<Vector3> &stops) {
+	assign({ person }, "patrol");
+	person->patrol_stops = { person->node->get_position() };
+	person->patrol_stops.insert(person->patrol_stops.end(), stops.begin(), stops.end());
+	person->patrol_next = 1;
+}
+
+/// One more stop for someone who patrols, or who will. Returns false for the others.
+bool Town::add_stop(Person *person, const Vector3 &stop) {
+	if (!person->steps.empty()) {
+		if (person->steps.back().patrol) {
+			person->steps.push_back({ stop, nullptr, nullptr, true });
+			return true;
+		}
+		return false;
+	}
+	if (person->task != "patrol" || person->patrol_stops.empty()) {
+		return false;
+	}
+	person->patrol_stops.push_back(stop);
+	if (person->patrol_next == 0) { // on the way back already: the new stop comes first
+		person->patrol_next = person->patrol_stops.size() - 1;
+		if (person->stage == Person::WALKING && !person->gathering && !person->delivering && !person->refusing && person->school_days <= 0) {
+			person->has_begun = false;
+			decide(person);
+		}
+	}
+	return true;
 }
 
 void Town::guard(const std::vector<Person *> &group, Place *place, const std::vector<Person *> &others) {
@@ -559,32 +605,45 @@ void Town::gather(const std::vector<Person *> &group, const Vector3 &goal) {
 	}
 }
 
+/// Whether someone can begin at once with something for later.
+bool Town::is_free(const Person *person) {
+	const bool stands = person->stage == Person::RESTING && person->school_days <= 0 && !person->refusing; // where they were sent
+	return !person->gathering && (person->is_idle() || stands);
+}
+
+void Town::push_step(Person *person, const Person::Step &step) {
+	if (person->steps.empty()) { // what they are at now comes first
+		Source *used = person->last_used;
+		if (used && used->amount > 0 && find_task_at(used, nullptr) == person->task && (!person->chosen_source || person->chosen_source->amount <= 0)) {
+			person->chosen_source = used;
+		}
+		if (person->task == "build" && person->place && person->place->needs_builders()) {
+			person->chosen_place = person->place;
+		}
+	}
+	person->steps.push_back(step);
+	if (person->stage == Person::WORKING && person->school_days <= 0 && find_collecting(person).is_empty() && is_task_done(person)) {
+		take_step(person); // nothing else would tell them to stop
+	}
+}
+
 void Town::add_step(const std::vector<Person *> &group, const Vector3 &goal, Source *source, Place *place) {
+	const bool only_ground = find_order_at(source, place).is_empty();
 	std::vector<Person *> free; // they begin at once
-	for (Person *person : group) {
-		const bool stands = person->stage == Person::RESTING && person->school_days <= 0 && !person->refusing; // where they were sent
-		if (!person->gathering && (person->is_idle() || stands)) {
-			free.push_back(person);
+	for (size_t i = 0; i < group.size(); i++) {
+		if (only_ground && add_stop(group[i], get_beside(goal, i))) {
 			continue;
 		}
-		if (person->steps.empty()) { // what they are at now comes first
-			Source *used = person->last_used;
-			if (used && used->amount > 0 && find_task_at(used, nullptr) == person->task && (!person->chosen_source || person->chosen_source->amount <= 0)) {
-				person->chosen_source = used;
-			}
-			if (person->task == "build" && person->place && person->place->needs_builders()) {
-				person->chosen_place = person->place;
-			}
-		}
-		person->steps.push_back({ goal, source, place });
-		if (person->stage == Person::WORKING && person->school_days <= 0 && find_collecting(person).is_empty() && is_task_done(person)) {
-			take_step(person); // nothing else would tell them to stop
+		if (is_free(group[i])) {
+			free.push_back(group[i]);
+		} else {
+			push_step(group[i], { goal, source, place });
 		}
 	}
 	if (free.empty()) {
 		return;
 	}
-	if (!find_order_at(source, place).is_empty()) {
+	if (!only_ground) {
 		send(free, source, place);
 	} else {
 		gather(free, goal);
@@ -597,6 +656,18 @@ bool Town::take_step(Person *person) {
 		return false;
 	}
 	const Person::Step next = person->steps[0];
+	if (next.patrol) { // all stops in a row make one round
+		const auto end = std::find_if(person->steps.begin(), person->steps.end(), [](const Person::Step &step) { return !step.patrol; });
+		const std::vector<Person::Step> others(end, person->steps.end());
+		std::vector<Vector3> stops;
+		for (auto step = person->steps.begin(); step != end; step++) {
+			stops.push_back(step->goal);
+		}
+		begin_patrol(person, stops);
+		person->steps = others;
+		start_work({ person });
+		return true;
+	}
 	const std::vector<Person::Step> later(person->steps.begin() + 1, person->steps.end());
 	const String task = next.place && next.place->gone ? String() : find_order_at(next.source, next.place);
 	if (task.is_empty()) {

@@ -376,7 +376,7 @@ void Town::decide_work(Person *person) {
 	}
 }
 
-/// Guards stay with someone, walk around a building or between two places. The others go
+/// Guards stay with someone, walk around a building or from stop to stop. The others go
 /// from building to building.
 void Town::decide_patrol(Person *person) {
 	const Vector3 here = person->node->get_position();
@@ -394,10 +394,13 @@ void Town::decide_patrol(Person *person) {
 		}
 		return;
 	}
-	if (person->has_patrol_ends) {
-		std::swap(person->patrol_ends[0], person->patrol_ends[1]);
-		const Vector3 goal = person->patrol_ends[1];
-		person->facing = goal * 2 - person->patrol_ends[0];
+	if (const size_t count = person->patrol_stops.size(); count > 0) {
+		if (person->has_begun) { // they were at the last one, or found no way to it
+			person->patrol_next = (person->patrol_next + 1) % count;
+			person->has_begun = false;
+		}
+		const Vector3 goal = person->patrol_stops[person->patrol_next];
+		person->facing = goal * 2 - person->patrol_stops[(person->patrol_next + count - 1) % count];
 		walk(person, goal);
 		return;
 	}

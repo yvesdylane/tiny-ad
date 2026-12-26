@@ -258,7 +258,8 @@ void Session::tap(const Vector2 &point) {
 	const Goal goal = look(point);
 	if (aim != NOTHING) {
 		const Aim what = aim;
-		aim = NOTHING;
+		aim_kept = what == PATROL && is_held(KEY_SHIFT);
+		aim = aim_kept ? PATROL : NOTHING;
 		give_order(goal, what, is_held(KEY_SHIFT));
 		return;
 	}
@@ -350,10 +351,12 @@ void Session::drop(const Vector2 &point) {
 
 void Session::order(const Vector2 &point) {
 	selected.forget_gone();
-	if (placement || aim != NOTHING) { // a right click lets go
+	const bool one_more = aim == PATROL && is_held(KEY_SHIFT);
+	if (placement || (aim != NOTHING && !one_more)) { // a right click lets go
 		cancel();
 		return;
 	}
+	aim_kept = one_more;
 	give_order(look(point), get_aim(), is_held(KEY_SHIFT));
 }
 
@@ -425,7 +428,7 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 	}
 	const std::vector<Person *> &people = selected.people;
 	if (what == PATROL) {
-		town->patrol(people, goal.ground);
+		town->patrol(people, goal.ground, later);
 		show_goal({ goal.ground });
 	} else if (what == GUARD) {
 		const bool other = goal.person && !contains(people, goal.person);
@@ -685,6 +688,11 @@ void Session::process(double delta) {
 			game->refresh_later();
 		}
 	}
+	if (aim_kept && !is_held(KEY_SHIFT)) {
+		aim_kept = false;
+		aim = NOTHING;
+		game->refresh();
+	}
 	if (followed) {
 		if (followed->gone) {
 			followed = nullptr;
@@ -715,6 +723,29 @@ void Session::draw_goal(Control *canvas) const {
 	const float age = (now() - goal_time) / 700.0;
 	if (goal_radius > 0 && age < 1 && !game->camera->is_position_behind(goal)) {
 		canvas->draw_polyline(get_circle(game->camera, goal, goal_radius * (1.6 - 0.6 * age)), Color(ui::GOOD, 1 - age * age), 3, true);
+	}
+}
+
+/// The round of the first one selected who patrols, with what they do later.
+void Session::draw_patrol(Control *canvas) const {
+	for (const Person *person : selected.people) {
+		std::vector<Vector3> stops = person->patrol_stops;
+		for (const Person::Step &step : person->steps) {
+			if (step.patrol) {
+				stops.push_back(step.goal);
+			}
+		}
+		if (stops.empty() || person->gone) {
+			continue;
+		}
+		for (size_t i = 0; i < stops.size(); i++) {
+			const Vector3 from = stops[i], to = stops[(i + 1) % stops.size()];
+			if (!game->camera->is_position_behind(from) && !game->camera->is_position_behind(to)) {
+				canvas->draw_dashed_line(game->camera->get_screen(from), game->camera->get_screen(to), Color(PLAYER, 0.9), 2, 9);
+				canvas->draw_circle(game->camera->get_screen(from), 4, PLAYER);
+			}
+		}
+		return;
 	}
 }
 
@@ -813,6 +844,7 @@ void Session::draw_building_marks(Control *canvas) const {
 }
 
 void Session::draw_marks(Control *canvas) {
+	draw_patrol(canvas);
 	draw_selection(canvas);
 	draw_building_marks(canvas);
 	draw_people_marks(canvas);
