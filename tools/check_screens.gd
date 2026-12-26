@@ -135,13 +135,17 @@ func see(kind: String) -> void:
 	var starts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/starts.json")).starts
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED) # the game saves
 	var story: Dictionary = FileAccess.open("user://story.save", FileAccess.READ).get_var()
-	var point: Vector2 = Vector2(maxf(root.get_visible_rect().size.x - 1280, 0) / 2 + 228, root.get_visible_rect().size.y - 103) - Vector2(place.x, place.z) * 184 / starts[story.start].map_size
+	var middle := Vector2.ZERO
+	for control: Control in root.find_children("*", "Control", true, false):
+		if control.size == Vector2(184, 184) and control.is_visible_in_tree():
+			middle = control.global_position + control.size / 2
+	var point: Vector2 = middle - Vector2(place.x, place.z) * 184 / starts[story.start].map_size
 	await click("%f,%f" % [point.x, point.y])
 	await wait(1)
 
 
 func get_nodes(kind: String) -> Array[Node3D]:
-	var type := "Citizen" if kind == "citizen" else "CreatureModel" if kind in ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear", "wolf"] else "WorldModel"
+	var type := "Citizen" if kind == "citizen" else "CreatureModel" if kind in ["hare", "deer", "sheep", "horse", "boar", "aurochs", "bear", "wolf", "rat", "spider", "griffin", "goblin", "orc", "centaur", "lizardfolk"] else "WorldModel"
 	var nodes: Array[Node3D] = []
 	for node: Node3D in root.get_camera_3d().get_parent().find_children("*", type, true, false):
 		if node.is_visible_in_tree() and (kind == "citizen" or node.get("kind") == kind) and node.get_viewport() == root:

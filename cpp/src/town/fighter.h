@@ -6,8 +6,17 @@
 
 namespace godot {
 
+struct Ability;
 struct Creature;
 struct Person;
+
+/// What a skill does to someone for a while.
+struct Effect {
+	const Ability *from = nullptr;
+	double seconds = 0; // left
+	int times = 1; // how often it was given, for one that adds up
+	Node3D *node = nullptr; // what one sees of it
+};
 
 /// Anyone who can fight and be hurt. People and creatures follow the same rules.
 struct Fighter {
@@ -22,6 +31,7 @@ struct Fighter {
 	size_t corner = 0;
 	double look_again = 0; // seconds until they look where the enemy is now
 	double stuck = 0; // seconds without a way to the enemy
+	std::vector<Effect> effects;
 
 	virtual ~Fighter() = default;
 	virtual Node3D *get_body() const = 0;
@@ -35,6 +45,12 @@ struct Fighter {
 	virtual Creature *as_creature() { return nullptr; }
 
 	Vector3 get_position() const { return get_body()->get_position(); }
+	/// The share that all effects add to a stat now.
+	double get_added(int stat) const;
+	/// Can't go anywhere.
+	bool is_held() const;
+	/// Can't strike.
+	bool is_blinded() const;
 	double get_health_share() const { return CLAMP(health / MAX(get_stat(HEALTH), 1.0), 0.0, 1.0); }
 };
 

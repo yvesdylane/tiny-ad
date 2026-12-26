@@ -37,11 +37,17 @@ public:
 	/// Lies there as if it had died a while ago.
 	void skip_animation();
 
+	/// How high above the ground it flies.
+	void set_lift(float value);
+
 	/// How far along a line it is hit, or below 0.
 	float find_hit(const Vector3 &from, const Vector3 &way) const;
 
 	/// How high its back or head is.
 	float get_height() const { return body ? body->get_mesh()->get_aabb().size.y : 2; }
+
+	/// The place where a kind lives, or what a skill leaves on someone: assets/animals/NAME.glb with the picture NAME.png.
+	static MeshInstance3D *make_thing(const String &name);
 
 	static void free_library();
 
@@ -51,6 +57,7 @@ protected:
 
 private:
 	static HashMap<String, Ref<PackedScene>> scenes;
+	static HashMap<String, Ref<Mesh>> things;
 	static HashMap<String, Ref<StandardMaterial3D>> materials; // by kind and coat
 	static Ref<StandardMaterial3D> get_material(const String &kind, int coat);
 
@@ -60,6 +67,7 @@ private:
 	String kind = "deer";
 	String animation = "idle";
 	double pace = 1;
+	float lift = 0;
 	int coat = 1;
 	bool antlers = false;
 	Node3D *model = nullptr;

@@ -633,6 +633,9 @@ String Town::describe(const Person *person) const {
 	if (person->refusing) {
 		return "Refuses to work";
 	}
+	if (!person->effects.empty() && person->effects.back().from->rules.has("told")) {
+		return person->effects.back().from->rules["told"];
+	}
 	if (person->enemy && person->enemy->as_creature()) {
 		return (stalks(person) ? "Hunts a " : "Fights a ") + person->enemy->as_creature()->kind->name.to_lower();
 	}

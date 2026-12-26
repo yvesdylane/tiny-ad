@@ -46,6 +46,7 @@ bool Town::advance(double delta) {
 	}
 	for (size_t i = 0; i < people.size(); i++) {
 		Person *person = people[i].get();
+		advance_effects(person, delta);
 		if (person->stage == Person::FIGHTING) {
 			fight(person, delta);
 		} else if (person->stage == Person::WALKING) {

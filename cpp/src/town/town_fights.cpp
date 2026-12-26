@@ -88,6 +88,7 @@ Vector3 Town::find_side(const Fighter *fighter, float reach) const {
 bool Town::close_in(Fighter *fighter, float reach, double speed, double delta) {
 	const Vector3 here = fighter->get_position(), goal = fighter->enemy->get_position();
 	const float away = here.distance_to(goal), wanted = reach + fighter->enemy->get_girth();
+	const bool flies = fighter->as_creature() && fighter->as_creature()->in_air;
 	if (away <= wanted) {
 		fighter->way.clear();
 		fighter->corner = 0;
@@ -97,7 +98,7 @@ bool Town::close_in(Fighter *fighter, float reach, double speed, double delta) {
 	if ((fighter->look_again -= delta) <= 0) {
 		fighter->look_again = LOOK * random->randf_range(0.8, 1.2);
 		const Vector3 stand = find_side(fighter, wanted * 0.8);
-		fighter->way = paths.find(here, stand);
+		fighter->way = flies ? std::vector<Vector3>{ stand } : paths.find(here, stand);
 		fighter->corner = 0;
 		const bool reaches = !fighter->way.empty() && fighter->way.back().distance_to(goal) <= wanted + 1;
 		fighter->stuck = reaches ? 0 : fighter->stuck + LOOK;
@@ -204,7 +205,15 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 	if (creature) {
 		react(creature, by);
 	} else {
-		react(who->as_person(), by);
+		Person *person = who->as_person();
+		Creature *thief = by ? by->as_creature() : nullptr;
+		if (thief && thief->is_alive() && thief->kind->steals && thief->loot_amount == 0 && person->load_amount > 0) {
+			steal(thief, person); // before they drop it to fight
+		}
+		react(person, by);
+	}
+	if (by && by->as_creature() && by->can_be_hurt()) {
+		follow_hit(by->as_creature(), who);
 	}
 }
 
@@ -319,7 +328,7 @@ void Town::fight(Person *person, double delta) {
 	const double hasty = person->get_bonus(weapon.has("shoots") ? "shots" : "strikes");
 	const double seconds = (double)weapon["seconds"] / (1 + hasty);
 	if (person->blow <= 0 && !close_in(person, get_reach(person, weapon), get_speed(person) * (prey ? 1.0 : (double)rules["run"]), delta)) {
-		const String gait = prey ? "walk" : "run";
+		const String gait = person->is_held() ? "idle" : prey ? "walk" : "run";
 		if (person->node->get_animation() != gait) {
 			person->node->set_animation(gait);
 		}
@@ -328,6 +337,13 @@ void Town::fight(Person *person, double delta) {
 	make_room(person, delta);
 	face(person, goal, delta);
 	person->quiet = 0;
+	if (person->is_blinded()) {
+		if (person->node->get_animation() != String("idle")) {
+			person->node->set_animation("idle");
+		}
+		person->blow = 0;
+		return;
+	}
 	switch (swing(person, delta, seconds, weapon["lands"])) {
 		case BEGINS:
 			person->node->set_animation(weapon["animation"]);
@@ -343,7 +359,7 @@ void Town::fight(Person *person, double delta) {
 			}
 			if (weapon.has("shoots")) {
 				shoot(here + Vector3(0, HAND, 0), enemy, hit, person);
-			} else if (here.distance_to(goal) < get_reach(person, weapon) + enemy->get_girth() + SLACK) {
+			} else if (!(creature && creature->is_out_of_reach()) && here.distance_to(goal) < get_reach(person, weapon) + enemy->get_girth() + SLACK) {
 				hurt(enemy, hit, person);
 			}
 			break;
@@ -493,11 +509,17 @@ void Town::heal(double seconds) {
 
 double Town::get_speed(const Person *person) const {
 	const Dictionary rules = Rules::get("walking");
+	if (person->is_held()) {
+		return 0;
+	}
 	const bool on_roads = paved_share >= (double)rules["paved_share"] && territory.has(person->node->get_position());
 	return ((double)rules["speed"] + (double)rules["per_speed_point"] * person->get_stat(Fighter::SPEED)) * (1 + person->get_bonus("walk")) * (on_roads ? 1 + (double)rules["paved_faster"] : 1.0);
 }
 
 double Town::get_speed(const Creature *creature) const {
 	const Dictionary rules = Rules::get("walking");
+	if (creature->is_held()) {
+		return 0;
+	}
 	return ((double)rules["speed"] + (double)rules["per_speed_point"] * creature->get_stat(Fighter::SPEED)) * (double)Rules::get("wild")["run"];
 }
