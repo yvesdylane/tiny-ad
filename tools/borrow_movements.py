@@ -61,6 +61,7 @@ MOVEMENTS = {
     "mine-loop": ("gatherer/gather_mine", None, 1.95, R, L),
     "farm-loop": ("gatherer/farming", None, None, R, L),
     "pick_berries-loop": ("gatherer/gather_fruit_m", "gatherer/gather_fruit_m", None, R, L),
+    "cut_meat-loop": ("gatherer/gather_meat", None, None, R, L),
     "build-loop": ("citizen/build", None, None, R, L),
     "forge-loop": ("citizen/build", None, 1.1, R, L),
     "pray-loop": ("citizen/pray", None, 5.0, R, L),

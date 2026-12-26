@@ -1,5 +1,6 @@
 #include "game/game.h"
 #include "game/town_camera.h"
+#include "models/animal_model.h"
 #include "models/citizen.h"
 #include "models/citizen_crowd.h"
 #include "models/world_model.h"
@@ -25,6 +26,7 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(Building);
 	GDREGISTER_CLASS(NatureObject);
 	GDREGISTER_CLASS(ItemModel);
+	GDREGISTER_CLASS(AnimalModel);
 	GDREGISTER_INTERNAL_CLASS(Town);
 	GDREGISTER_INTERNAL_CLASS(TownCamera);
 	GDREGISTER_CLASS(Game);
@@ -38,6 +40,7 @@ static void uninitialize_tinyad(ModuleInitializationLevel level) {
 		return;
 	}
 	Citizen::free_library();
+	AnimalModel::free_library();
 	WorldModel::free_library();
 	PersonClass::free_library();
 	Rules::free_library();

@@ -244,7 +244,7 @@ void ItemModel::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_level", "value"), &ItemModel::set_level);
 	ClassDB::bind_method(D_METHOD("get_level"), &ItemModel::get_level);
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM,
-						 "axe,hammer,pickaxe,farm_tool,lance,sword,bow,shield,small_spear,bag,load_wood,load_stone,load_iron,load_food,berry_basket"),
+						 "axe,hammer,pickaxe,farm_tool,lance,sword,bow,shield,small_spear,bag,load_wood,load_stone,load_iron,load_food,berry_basket,arrow,knife"),
 			"set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "level", PROPERTY_HINT_RANGE, "1,6,1"), "set_level", "get_level");
 }

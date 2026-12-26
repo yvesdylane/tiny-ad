@@ -196,7 +196,7 @@ Person *TownCamera::find_person(const Town *town, const Vector2 &point, float be
 	return nearest;
 }
 
-/// The nearest building, tree, bush or deposit that is really at this point of the screen, not just near it.
+/// The nearest building, tree, bush, deposit or animal that is really at this point of the screen, not just near it.
 TownCamera::Sight TownCamera::find_model(const Town *town, const Vector2 &point) const {
 	const Vector3 from = project_ray_origin(point), way = project_ray_normal(point);
 	Sight found;
@@ -216,7 +216,7 @@ TownCamera::Sight TownCamera::find_model(const Town *town, const Vector2 &point)
 		}
 	}
 	for (const std::unique_ptr<Source> &source : town->sources) {
-		if (is_nearer(source->node->find_hit(from, way))) {
+		if (is_nearer(source->find_hit(from, way))) {
 			found.source = source.get();
 			found.place = nullptr;
 		}

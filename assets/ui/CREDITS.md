@@ -104,6 +104,9 @@ Files used:
 - art/textures/ui/session/portraits/gaia/flora_bush_berry.png
 - art/textures/ui/session/portraits/gaia/geology_stone.png
 - art/textures/ui/session/portraits/gaia/geology_metal.png
+- art/textures/ui/session/portraits/gaia/fauna_rabbit.png
+- art/textures/ui/session/portraits/gaia/fauna_deer.png
+- art/textures/ui/session/portraits/gaia/fauna_sheep.png
 
 The bows in items.jpg are drawn by the same tool.
 

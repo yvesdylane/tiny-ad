@@ -166,6 +166,11 @@ void Town::show_items(Person *person) {
 		person->node->set_manner(person->load == "iron" ? String("stone") : person->load);
 		return;
 	}
+	if (person->cuts) {
+		person->node->equip("right_hand", make("knife", 1));
+		person->node->set_manner("");
+		return;
+	}
 	if (const Item &held = person->held; !held.is_empty()) {
 		const Dictionary rules = held.get_kind_rules();
 		person->node->equip(rules["hand"], make(held.kind, held.level));

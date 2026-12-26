@@ -36,10 +36,12 @@ public:
 	Color get_clothes_color() const { return clothes_color; }
 	void set_team_color(const Color &value);
 	Color get_team_color() const { return team_color; }
-	/// idle, walk, run, death or a kind of work: chop, mine, farm, pick_berries, build,
+	/// idle, walk, run, death or a kind of work: chop, mine, farm, pick_berries, cut_meat, build,
 	/// forge, pray, stab, strike, swing_axe, bash, shoot, quarrel.
 	void set_animation(const String &value);
 	String get_animation() const { return animation; }
+	/// Begins the animation again from this second on, so that a blow comes when it should.
+	void set_animation_time(double seconds);
 	/// What changes the way someone stands and walks: an item in the hands (axe, pickaxe,
 	/// farm_tool, lance, sword, shield, bow) or a load (wood, food, stone). Empty for nothing.
 	void set_manner(const String &value);

@@ -60,7 +60,7 @@ bool overlap(const Vector2 a[4], const Vector2 b[4]) {
 }
 
 /// A square around a tree or rock.
-void get_corners(const WorldModel *nature, Vector2 corners[4]) {
+void get_corners(const Node3D *nature, Vector2 corners[4]) {
 	for (int corner = 0; corner < 4; corner++) {
 		corners[corner] = flat(nature->get_position()) + Vector2(1.5, 0).rotated(corner * Math::PI / 2);
 	}
@@ -145,9 +145,13 @@ void Town::begin(const String &name, const Dictionary &saved) {
 		}
 	}
 	if (!saved.is_empty()) {
+		restore_animals(saved); // before the people, who may be after them
 		restore(saved);
 	} else if (start.has("item_level")) {
 		hand_out(start["item_level"]);
+	}
+	if (animals.empty()) { // a new story, or one from before there were animals
+		add_herds();
 	}
 	show_posts();
 	update_territory();
@@ -199,7 +203,7 @@ void Town::add_source(NatureObject *node) {
 	}
 	sources.push_back(std::make_unique<Source>());
 	Source *source = sources.back().get();
-	source->node = node;
+	source->node = source->plant = node;
 	source->kind = node->get_kind();
 	source->variant = node->get_variant();
 	source->amount = rules["amount"];
@@ -430,7 +434,7 @@ void Town::send(const std::vector<Person *> &group, Source *source, Place *place
 	if (going == 0) {
 		tell("They refuse to work. Morale is too low");
 	} else {
-		tell((going == 1 ? String("One person goes to ") : itos(going) + " people go to ") + String(Rules::get_task(task)["send"]));
+		tell((going == 1 ? String("One person goes to ") : itos(going) + " people go to ") + (source && source->is_bush() ? String("pick fruit") : String(Rules::get_task(task)["send"])));
 	}
 }
 
@@ -564,7 +568,7 @@ String Town::describe(const Person *person) const {
 	if (is_on_border(person) && !territory.is_empty()) {
 		return person->border_part.is_whole() ? String("Patrols the border") : "Patrols the " + person->border_part.get_side() + " border";
 	}
-	return Rules::get_task(person->task)["list"];
+	return person->task == "farm" && person->source ? String("Picks fruit") : (String)Rules::get_task(person->task)["list"];
 }
 
 std::vector<Person *> Town::get_inside(const Place *place) const {
@@ -920,6 +924,9 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 		}
 	}
 	for (const std::unique_ptr<Source> &source : sources) {
+		if (source->animal) {
+			continue; // they make way
+		}
 		get_corners(source->node, theirs);
 		if (source->amount > 0 && overlap(mine, theirs)) {
 			return false;
@@ -1019,6 +1026,9 @@ void Town::clear_ground(const Place *place) {
 	Vector2 mine[4], theirs[4];
 	get_corners(get_plot(place->node), place->node->get_position(), place->node->get_rotation().y, mine);
 	for (const std::unique_ptr<Source> &source : sources) {
+		if (source->animal) {
+			continue;
+		}
 		get_corners(source->node, theirs);
 		if (source->days_to_grow > 0 && overlap(mine, theirs)) {
 			source->days_to_grow = 0;

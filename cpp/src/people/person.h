@@ -76,6 +76,8 @@ struct Person {
 	size_t corner = 0;
 	Vector3 home, facing; // where they idle, and what they look at while working
 	bool inside = false; // in a building, so nobody sees them
+	bool strikes = false; // hunts an animal that lives, so the end of this stage is a blow or a shot
+	bool cuts = false; // takes meat, with a knife
 	bool delivering = false, gathering = false, refusing = false;
 	String load; // the resource they carry
 	int load_amount = 0;

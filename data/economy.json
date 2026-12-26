@@ -21,14 +21,16 @@
 	"religion": { "per_priest_day": 3, "lost_per_day": 1 },
 	"nature": {
 		"oak": { "task": "wood", "workers": 8, "amount": 60, "days": 24 }, "pine": { "task": "wood", "workers": 8, "amount": 50, "days": 20 }, "olive": { "task": "wood", "workers": 8, "amount": 40, "days": 20 }, "young_tree": { "task": "wood", "workers": 4, "amount": 12, "days": 16 },
-		"berry_bush": { "task": "hunt", "workers": 8, "amount": 80, "days": 12 }, "stone_deposit": { "task": "mine", "workers": 12, "amount": 1500 }, "iron_deposit": { "task": "mine", "workers": 12, "amount": 800 }
+		"berry_bush": { "task": "farm", "workers": 8, "amount": 80, "days": 12 }, "stone_deposit": { "task": "mine", "workers": 12, "amount": 1500 }, "iron_deposit": { "task": "mine", "workers": 12, "amount": 800 },
+		"hare": { "task": "hunt", "workers": 2, "amount": 15, "days": 20 }, "deer": { "task": "hunt", "workers": 4, "amount": 50, "days": 40 }, "sheep": { "task": "hunt", "workers": 4, "amount": 40, "days": 40 }
 	},
 	"collecting": {
 		"wood": { "resource": "wood", "from": ["oak", "pine", "olive", "young_tree"], "seconds": 1.5, "trouble": "There are no trees left to cut" },
-		"hunt": { "resource": "food", "from": ["berry_bush"], "or_near": ["oak", "pine", "olive"], "seconds": 3.2, "trouble": "There is nowhere to hunt" },
+		"hunt": { "resource": "food", "from": ["hare", "deer", "sheep"], "seconds": 1, "trouble": "There are no animals left to hunt" },
 		"mine": { "resource": "stone", "from": ["stone_deposit"], "seconds": 2.2, "trouble": "The deposits are empty" },
 		"mine_iron": { "resource": "iron", "from": ["iron_deposit"], "seconds": 3, "trouble": "The deposits are empty" },
-		"farm": { "resource": "food", "seconds": 2, "trouble": "The farmers need another field" }
+		"farm": { "resource": "food", "seconds": 2, "trouble": "The farmers need another field" },
+		"fruit": { "resource": "food", "from": ["berry_bush"], "seconds": 3.2, "by_hand": 0.7, "trouble": "There is no fruit left to pick" }
 	},
 	"iron_share": 0.4
 }

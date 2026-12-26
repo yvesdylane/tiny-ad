@@ -34,7 +34,11 @@ void Town::pass_time(double seconds) {
 			if (source->days_to_grow <= 0) {
 				source->days_to_grow = 0;
 				source->amount = Dictionary(Rules::get("nature")[source->kind])["amount"];
-				paths_changed = true; // now it is in the way
+				if (source->animal) {
+					come_back(source->animal);
+				} else {
+					paths_changed = true; // now it is in the way
+				}
 			}
 			show_source(source.get());
 		}

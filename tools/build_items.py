@@ -313,9 +313,19 @@ def berry_basket(art, level):
     return Item(art, "berry_basket", "berries").scale(0.8, 0.8, 0.8)
 
 
+def arrow(art, level):
+    """Flies with its point ahead."""
+    return Item(art, "weap_arrow_front", "weapons").turn(-90, 0).scale(1.6, 1.6, 1.2)
+
+
+def knife(art, level):
+    return Item(art, "weapons/dagger_01", "weapons").scale(0.9, 0.9, 0.9)
+
+
 ITEMS = {"axe": (axe, 6), "hammer": (hammer, 6), "pickaxe": (pickaxe, 6), "farm_tool": (farm_tool, 6), "lance": (lance, 6), "sword": (sword, 6), "bow": (bow, 6),
          "shield": (shield, 6), "small_spear": (small_spear, 6), "bag": (bag, 6),
-         "load_wood": (load_wood, 1), "load_stone": (load_stone, 1), "load_iron": (load_iron, 1), "load_food": (load_food, 1), "berry_basket": (berry_basket, 1)}
+         "load_wood": (load_wood, 1), "load_stone": (load_stone, 1), "load_iron": (load_iron, 1), "load_food": (load_food, 1), "berry_basket": (berry_basket, 1),
+         "arrow": (arrow, 1), "knife": (knife, 1)}
 
 
 # --- Output ------------------------------------------------------------------

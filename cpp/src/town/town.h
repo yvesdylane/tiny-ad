@@ -3,6 +3,7 @@
 #include "models/citizen.h"
 #include "models/world_model.h"
 #include "people/person.h"
+#include "town/animal.h"
 #include "town/territory.h"
 #include "world/town_paths.h"
 
@@ -36,9 +37,11 @@ struct Place {
 	float get_progress() const { return work > 0 ? 1 - work_left / work : 1; }
 };
 
-/// A tree, bush or deposit that people take from.
+/// A tree, bush, deposit or animal that people take from.
 struct Source {
-	NatureObject *node = nullptr;
+	Node3D *node = nullptr;
+	NatureObject *plant = nullptr; // the same node, unless it is an animal
+	Animal *animal = nullptr;
 	String kind; // what it is when it is full grown
 	int variant = 1;
 	double amount = 0;
@@ -46,6 +49,9 @@ struct Source {
 
 	/// Used up for good, or its ground was built on.
 	bool is_gone() const { return amount <= 0 && days_to_grow <= 0; }
+	bool is_bush() const { return kind == "berry_bush"; }
+	/// How far along a line it is hit, or below 0.
+	float find_hit(const Vector3 &from, const Vector3 &way) const { return plant ? plant->find_hit(from, way) : animal->node->find_hit(from, way); }
 };
 
 /// A piece of a wall that is being planned.
@@ -95,7 +101,7 @@ struct Notice {
 ///
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_items.cpp
-/// tools, weapons and forging, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_animals.cpp animals and hunting, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -120,6 +126,8 @@ public:
 	std::vector<std::unique_ptr<Person>> people, dead;
 	std::vector<std::unique_ptr<Place>> places, cancelled;
 	std::vector<std::unique_ptr<Source>> sources;
+	std::vector<std::unique_ptr<Herd>> herds;
+	std::vector<std::unique_ptr<Animal>> animals;
 	std::vector<std::unique_ptr<Recruit>> recruits;
 	std::vector<Notice> notices;
 	/// Shows a notice. One with a key comes again only after 8 days.
@@ -317,7 +325,7 @@ private:
 	void move(Person *person, double delta);
 	double get_rate(const Person *person, const String &task) const;
 	Dictionary find_collecting(const Person *person) const;
-	Source *find_source(const Person *person, const Array &kinds, bool with_amount) const;
+	Source *find_source(const Person *person, const Array &kinds) const;
 	Place *find_store(const Vector3 &from, const String &resource) const;
 	Place *find_workplace(const Person *person, const String &task) const;
 	Vector3 get_door(const Place *place) const;
@@ -327,6 +335,24 @@ private:
 	void show_progress(Place *place);
 	void use_up(Source *source);
 	void show_source(Source *source);
+
+	// town_animals.cpp
+	Animal *add_animal(Herd *herd, int coat, bool antlers);
+	void add_herds();
+	float get_distance_to_buildings(const Vector3 &place) const;
+	Vector3 find_home() const;
+	void graze(Animal *animal);
+	void go(Animal *animal, const std::vector<Vector3> &way, bool flees);
+	void flee(Animal *animal, const Vector3 &from);
+	void scare(Herd *herd, const Vector3 &from);
+	void look_out();
+	void advance_animals(double delta);
+	void hit(Animal *animal, double damage, const Vector3 &from);
+	void come_back(Animal *animal);
+	bool stalks(const Person *person) const;
+	double get_reach(const Person *person) const;
+	void stalk(Person *person);
+	void strike(Person *person);
 
 	// town_border.cpp
 	void update_territory();
@@ -362,6 +388,8 @@ private:
 
 	// town_save.cpp
 	void restore(const Dictionary &saved);
+	Array save_animals() const;
+	void restore_animals(const Dictionary &saved);
 
 	Ref<RandomNumberGenerator> random;
 	Node3D *world = nullptr;
@@ -373,6 +401,8 @@ private:
 	MeshInstance3D *border = nullptr;
 	bool paths_changed = true, changed = false, map_changed = false;
 	double slice = 0; // seconds since pass_time()
+	double looked = 0; // seconds since look_out()
+	std::vector<Arrow> arrows; // that fly
 	double eaten = 0; // part of a food not yet taken from the stock
 	double food_part = 0, losses = 0; // of morale
 	Dictionary told; // the day something was last told

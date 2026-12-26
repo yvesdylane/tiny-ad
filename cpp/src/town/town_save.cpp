@@ -130,7 +130,52 @@ Dictionary Town::save() const {
 		nature[String(source->node->get_name())] = Array::make(source->amount, source->days_to_grow);
 	}
 	saved["nature"] = nature;
+	saved["animals"] = save_animals();
 	return saved;
+}
+
+/// Each herd: its kind, its home and its animals.
+Array Town::save_animals() const {
+	Array list;
+	for (const std::unique_ptr<Herd> &herd : herds) {
+		Array members;
+		for (const std::unique_ptr<Animal> &animal : animals) {
+			if (animal->herd == herd.get()) {
+				const AnimalModel *node = animal->node;
+				members.push_back(Array::make(node->get_coat(), node->has_antlers(), node->get_position(), node->get_rotation().y, animal->health));
+			}
+		}
+		list.push_back(Array::make(herd->kind, herd->home, members));
+	}
+	return list;
+}
+
+/// Their meat is saved with the rest of nature.
+void Town::restore_animals(const Dictionary &saved) {
+	const Dictionary kinds = Rules::get("animals");
+	const Array list = saved.get("animals", Array());
+	for (int i = 0; i < list.size(); i++) {
+		const Array entry = list[i], members = entry[2];
+		if (!kinds.has(entry[0])) {
+			continue;
+		}
+		herds.push_back(std::make_unique<Herd>());
+		Herd *herd = herds.back().get();
+		herd->kind = entry[0];
+		herd->home = entry[1];
+		for (int k = 0; k < members.size(); k++) {
+			const Array member = members[k];
+			Animal *animal = add_animal(herd, member[0], member[1]);
+			animal->node->set_position(member[2]);
+			animal->node->set_rotation(Vector3(0, member[3], 0));
+			animal->health = member[4];
+			if (animal->health <= 0) {
+				animal->stage = Animal::DEAD;
+				animal->node->set_animation("death");
+				animal->node->skip_animation();
+			}
+		}
+	}
 }
 
 void Town::restore(const Dictionary &saved) {
@@ -223,6 +268,9 @@ void Town::restore(const Dictionary &saved) {
 		const Array chosen = entry.get("chosen", Array::make("", -1)), earlier = entry.get("earlier", Array::make("", "", -1));
 		person->chosen_source = find_source(chosen[0]);
 		person->chosen_place = get_numbered(places, chosen[1]);
+		if (person->task == "hunt" && person->chosen_source && person->chosen_source->is_bush()) { // from when fruit was for hunters
+			person->task = "farm";
+		}
 		person->earlier_task = tasks.has(earlier[0]) ? (String)earlier[0] : String();
 		person->earlier_source = find_source(earlier[1]);
 		person->earlier_place = get_numbered(places, earlier[2]);

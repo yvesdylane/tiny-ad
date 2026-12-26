@@ -30,12 +30,15 @@ String get_kind_name(const Place *place) {
 
 /// "Berry bush"
 String get_source_name(const Source *source) {
+	if (source->animal) {
+		return source->animal->get_rules()["name"];
+	}
 	const String name = source->kind.replace("_", " ");
 	return name.left(1).to_upper() + name.substr(1);
 }
 
 Ref<Texture2D> get_source_picture(const Source *source) {
-	return ui::hud_picture(source->kind == "berry_bush" ? String("bush") : source->kind.ends_with("deposit") ? source->kind : String("tree"));
+	return ui::hud_picture(source->is_bush() ? String("bush") : source->animal || source->kind.ends_with("deposit") ? source->kind : String("tree"));
 }
 
 String get_people_text(int count) {
@@ -330,6 +333,11 @@ void Session::draw_map_marks(Control *canvas) const {
 		points.push_back(points[0]);
 		canvas->draw_polyline(points, Color::hex(0x6F9BFFFF), 1.5, true);
 	}
+	for (const std::unique_ptr<Animal> &animal : game->town->animals) { // in the colour that they have in 0 A.D.
+		if (animal->source->amount > 0) {
+			canvas->draw_circle(spot(animal->node->get_position()), 1.3, Color::hex(0xE3828DFF));
+		}
+	}
 	const float dot = game->town->count_people() > 60 ? 1.1 : 1.8;
 	for (const std::unique_ptr<Person> &person : game->town->people) {
 		if (!person->inside) {
@@ -569,8 +577,15 @@ void Session::source_details(Control *panel, Source *source) {
 	const auto count = [town, source] { return (int)std::count_if(town->people.begin(), town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->source == source; }); };
 	value_row(panel, 5, [resource] { return resource; }, [source, full] { return itos(Math::ceil(source->amount)) + "/" + itos(full); }, LOAD, [source, full] { return (float)source->amount / full; });
 	value_row(panel, 28, [] { return String("People"); }, [count, room] { return itos(count()) + "/" + itos(room); }, LEARNING, [count, room] { return (float)count() / room; });
-	const String about = rules.has("days") ? String("Grows back when it is used up") : String("Does not come back");
-	names(panel, get_source_name(source), [about] { return about; }, "Nature");
+	String about = rules.has("days") ? "Grows back when it is used up" : "Does not come back";
+	if (const Animal *animal = source->animal) {
+		about = animal->is_alive() ? (String)animal->get_rules()["about"] : String("Dead. Hunters bring its meat home");
+		const float health = animal->get_stat(0);
+		if (animal->is_alive()) {
+			value_row(panel, 51, [] { return String("Health"); }, [animal, health] { return itos(Math::ceil(animal->health)) + "/" + itos(health); }, HEALTH, [animal, health] { return (float)animal->health / health; });
+		}
+	}
+	names(panel, get_source_name(source), [about] { return about; }, source->animal ? "Wild animal" : "Nature");
 }
 
 /// A field for each class or kind of building, with how many there are.

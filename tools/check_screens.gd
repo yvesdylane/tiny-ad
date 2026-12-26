@@ -8,10 +8,12 @@ extends SceneTree
 #   k:KEY             presses a key, such as k:Escape or k:Ctrl+1
 #   hold:KEY, release:KEY
 #   wait:SECONDS, speed:TIMES
+#   town              waits until the town is there
+#   see:KIND          moves the view to the nearest thing of that kind to the middle of the town, see:KIND:-1 to the farthest
 #   story             prints the saved story
 #   anything else     saves a picture under this name
 # A POINT is "x,y" in the units of the interface, from the right or lower edge when it is below 0,
-# or "@KIND" for the nearest thing of that kind to the middle: @town_centre, @oak, @citizen.
+# or "@KIND" for the nearest thing of that kind to the middle: @town_centre, @oak, @citizen, @deer.
 # "@citizen:3" is the fourth nearest.
 
 const TOUR := "wait:1.5 home 180,197 adventure k:Escape 180,317 controls k:Escape 180,197"
@@ -51,6 +53,12 @@ func run() -> void:
 			for i in parts.size():
 				press(OS.find_keycode_from_string(parts[-1 - i]), false)
 			await wait(0.2)
+		elif step == "town":
+			while not root.get_camera_3d():
+				await process_frame
+			await wait(1)
+		elif step.begins_with("see:"):
+			await see(step.trim_prefix("see:"))
 		elif step == "story":
 			print_story()
 		elif "," in step or step.begins_with("@") or step.begins_with("r:"):
@@ -62,8 +70,11 @@ func run() -> void:
 	quit()
 
 
+## Nothing is drawn meanwhile, so with --fixed-fps 60 a long wait is over much sooner.
 func wait(seconds: float) -> void:
+	RenderingServer.render_loop_enabled = false
 	await create_timer(seconds, true, false, true).timeout
+	RenderingServer.render_loop_enabled = true
 	await process_frame
 	await process_frame
 
@@ -106,15 +117,39 @@ func to_point(text: String) -> Vector2:
 	return root.get_screen_transform() * point
 
 
+## A click on the small map, at the nearest one to the middle of the town.
+func see(kind: String) -> void:
+	var nodes := get_nodes(kind.get_slice(":", 0))
+	if not nodes:
+		printerr("There is no ", kind)
+		return
+	nodes.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.length() < b.global_position.length())
+	var place := nodes[kind.get_slice(":", 1).to_int() if ":" in kind else 0].global_position
+	var starts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/starts.json")).starts
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED) # the game saves
+	var story: Dictionary = FileAccess.open("user://story.save", FileAccess.READ).get_var()
+	var point: Vector2 = Vector2(228, root.get_visible_rect().size.y - 103) - Vector2(place.x, place.z) * 184 / starts[story.start].map_size
+	await click("%f,%f" % [point.x, point.y])
+	await wait(1)
+
+
+func get_nodes(kind: String) -> Array[Node3D]:
+	var type := "Citizen" if kind == "citizen" else "AnimalModel" if kind in ["hare", "deer", "sheep"] else "WorldModel"
+	var nodes: Array[Node3D] = []
+	for node: Node3D in root.get_camera_3d().get_parent().find_children("*", type, true, false):
+		if node.is_visible_in_tree() and (kind == "citizen" or node.get("kind") == kind) and node.get_viewport() == root:
+			nodes.append(node)
+	return nodes
+
+
 func find(kind: String) -> Array[Vector2]:
 	var camera := root.get_camera_3d()
 	var middle := root.get_visible_rect().size / 2
 	var points: Array[Vector2] = []
-	for node: Node3D in camera.get_parent().find_children("*", "Citizen" if kind == "citizen" else "WorldModel", true, false):
-		if node.is_visible_in_tree() and (kind == "citizen" or node.get("kind") == kind) and node.get_viewport() == root:
-			var point := camera.unproject_position(node.global_position + Vector3(0, 2, 0))
-			if Rect2(0, 40, middle.x * 2, middle.y * 2 - 250).has_point(point):
-				points.append(point)
+	for node in get_nodes(kind):
+		var point := camera.unproject_position(node.global_position + Vector3(0, 2, 0))
+		if Rect2(0, 40, middle.x * 2, middle.y * 2 - 250).has_point(point):
+			points.append(point)
 	points.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(middle) < b.distance_to(middle))
 	return points
 
@@ -183,3 +218,5 @@ func print_story() -> void:
 	for place: Dictionary in story.places:
 		if not place.built or place.work_left > 0 or place.level > 1:
 			print("  %s level %d, built %s, %.0f of %.0f seconds left" % [place.kind, place.level, place.built, place.work_left, place.work])
+	for herd: Array in story.get("animals", []):
+		print("  herd of %s at %s: %s" % [herd[0], herd[1].round(), ", ".join(herd[2].map(func(a): return "%s health %.0f" % [a[2].round(), a[4]]))])

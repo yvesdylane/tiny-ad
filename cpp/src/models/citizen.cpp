@@ -137,6 +137,12 @@ void Citizen::set_animation(const String &value) {
 	show_animation(0.2);
 }
 
+void Citizen::set_animation_time(double seconds) {
+	if (player) {
+		player->seek(seconds);
+	}
+}
+
 void Citizen::set_manner(const String &value) {
 	if (manner != value) {
 		manner = value;
@@ -361,7 +367,7 @@ void Citizen::_bind_methods() {
 	BIND_CITIZEN_PROPERTY(Variant::COLOR, clothes_color, PROPERTY_HINT_NONE, "");
 	BIND_CITIZEN_PROPERTY(Variant::COLOR, team_color, PROPERTY_HINT_NONE, "");
 	BIND_CITIZEN_PROPERTY(Variant::STRING, animation, PROPERTY_HINT_ENUM,
-			"idle,walk,run,chop,mine,farm,pick_berries,build,forge,pray,stab,strike,swing_axe,bash,shoot,quarrel,death");
+			"idle,walk,run,chop,mine,farm,pick_berries,cut_meat,build,forge,pray,stab,strike,swing_axe,bash,shoot,quarrel,death");
 	BIND_CITIZEN_PROPERTY(Variant::STRING, manner, PROPERTY_HINT_ENUM_SUGGESTION, "axe,pickaxe,farm_tool,lance,sword,shield,bow,wood,food,stone");
 	BIND_CITIZEN_PROPERTY(Variant::FLOAT, far_distance, PROPERTY_HINT_RANGE, "0,200,0.5,or_greater,suffix:m");
 #undef BIND_CITIZEN_PROPERTY

@@ -27,11 +27,10 @@ Node3D *Town::make_load(const String &resource) {
 /// How someone's work looks. It depends on what they work on and with.
 String Town::find_work_animation(const Person *person) const {
 	if (person->task == "hunt") {
-		const bool game = person->source && person->source->kind != "berry_bush";
-		return game && person->held.kind == "bow" ? "shoot" : game && person->held.kind == "lance" ? "stab" : "pick_berries";
+		return !person->strikes ? "cut_meat" : person->held.kind == "bow" ? "shoot" : person->held.kind == "lance" ? "stab" : "quarrel";
 	}
-	if (person->task == "wood" && person->held.is_empty()) {
-		return "pick_berries"; // fallen branches
+	if ((person->task == "farm" && person->source) || (person->task == "wood" && person->held.is_empty())) {
+		return "pick_berries"; // or fallen branches
 	}
 	return Rules::get_task(person->task).get("animation", "idle");
 }
@@ -49,10 +48,14 @@ bool Town::advance(double delta) {
 		Person *person = people[i].get();
 		if (person->stage == Person::WALKING) {
 			move(person, delta);
-		} else if ((person->seconds -= person->stage == Person::WORKING ? delta * person->rate : delta) <= 0) {
+			if (person->stage == Person::WALKING && stalks(person) && (person->seconds -= delta) <= 0) {
+				stalk(person);
+			}
+		} else if ((person->seconds -= person->stage == Person::WORKING && !person->strikes ? delta * person->rate : delta) <= 0) {
 			finish(person);
 		}
 	}
+	advance_animals(delta);
 	advance_recruits(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
@@ -247,6 +250,11 @@ void Town::decide(Person *person) {
 	person->place = nullptr;
 	person->store = nullptr;
 	person->delivering = false;
+	person->strikes = false;
+	if (person->cuts) {
+		person->cuts = false;
+		show_items(person);
+	}
 	person->trouble = "";
 	leave_order(person);
 	if (person->school_days > 0) {
@@ -298,19 +306,22 @@ void Town::decide_work(Person *person) {
 		}
 	}
 	if (collecting.has("from")) { // something in nature
-		person->source = find_source(person, collecting["from"], true);
-		if (!person->source && collecting.has("or_near")) {
-			person->source = find_source(person, collecting["or_near"], false);
-		}
+		person->source = find_source(person, collecting["from"]);
 		if (!person->source) {
 			wait(person, collecting["trouble"]);
 			return;
 		}
 		person->last_used = person->source;
+		if (stalks(person)) {
+			stalk(person);
+			return;
+		}
 		const Vector3 place = person->source->node->get_position();
-		const AABB box = person->source->node->get_bounds();
-		const bool thick = person->source->kind.ends_with("deposit") || person->source->kind == "berry_bush";
-		const float distance = thick ? MAX(box.size.x, box.size.z) / 2 + 1.2 : 2.6;
+		float distance = person->source->animal ? 1.7 : 2.6;
+		if (person->source->kind.ends_with("deposit") || person->source->is_bush()) {
+			const AABB box = person->source->plant->get_bounds();
+			distance = MAX(box.size.x, box.size.z) / 2 + 1.2;
+		}
 		Vector3 side = here - place;
 		side = side.length() < 0.1 ? Vector3(1, 0, 0) : side.normalized();
 		person->facing = place;
@@ -427,18 +438,25 @@ void Town::decide_patrol(Person *person) {
 	walk(person, stop->node->get_position() + corner.rotated(UP, stop->node->get_rotation().y));
 }
 
-/// The rules of a task that brings something in. Miners take what the player chose. Without
-/// a choice they look at what there is less of, but a camp has no use for iron.
+/// The rules of a task that brings something in. Farmers pick fruit where the player chose it,
+/// or when no field has room. Miners take what the player chose. Without a choice they look at
+/// what there is less of, but a camp has no use for iron.
 Dictionary Town::find_collecting(const Person *person) const {
 	const Dictionary all = Rules::get("collecting");
-	if (person->task != "mine") {
-		return all.get(person->task, Dictionary());
-	}
-	const Dictionary stone = all["mine"], iron = all["mine_iron"];
 	const auto is_left = [&](const Dictionary &rules) {
 		const Array kinds = rules["from"];
 		return std::any_of(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return source->amount > 0 && kinds.has(source->kind); });
 	};
+	if (person->task == "farm") {
+		const Dictionary fruit = all["fruit"];
+		const bool chosen = person->source || (person->chosen_source && person->chosen_source->is_bush()); // now, or by the player
+		const bool picks = chosen || (!person->place && !person->chosen_place && !find_workplace(person, "farm"));
+		return picks && is_left(fruit) ? fruit : (Dictionary)all["farm"];
+	}
+	if (person->task != "mine") {
+		return all.get(person->task, Dictionary());
+	}
+	const Dictionary stone = all["mine"], iron = all["mine_iron"];
 	if (person->chosen_source) {
 		const Dictionary chosen = Array(iron["from"]).has(person->chosen_source->kind) ? iron : stone;
 		if (is_left(chosen)) {
@@ -455,21 +473,26 @@ Dictionary Town::find_collecting(const Person *person) const {
 
 /// The best place to take from: what the player chose or something near it, else near
 /// and near to where it must be brought.
-Source *Town::find_source(const Person *person, const Array &kinds, bool with_amount) const {
+Source *Town::find_source(const Person *person, const Array &kinds) const {
 	const Source *chosen = person->chosen_source;
 	const Vector3 here = chosen ? chosen->node->get_position() : person->node->get_position();
 	const float reach = get_map_size() * 0.62;
 	Source *best = nullptr;
 	float least = 1e9;
 	for (const std::unique_ptr<Source> &source : sources) {
-		if (source->is_gone() || source->days_to_grow > 0 || (with_amount && source->amount <= 0) || !kinds.has(source->kind)) {
+		if (source->amount <= 0 || !kinds.has(source->kind)) {
 			continue;
 		}
 		const Vector3 place = source->node->get_position();
 		if (MAX(Math::abs(place.x), Math::abs(place.z)) > reach) {
 			continue;
 		}
-		const float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.length())) * random->randf_range(1, 1.12);
+		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.length())) * random->randf_range(1, 1.12);
+		if (source->animal && away > 0) { // they stay after the same one, and leave no meat
+			away *= source.get() == person->last_used ? 0.15 : source->animal->is_alive() ? 1.0 : 0.5;
+			const bool runs = source->animal->is_alive() && (double)source->animal->get_rules()["sight"] > get_reach(person);
+			away *= runs ? (double)Dictionary(Rules::get("wild"))["avoid"] : 1.0;
+		}
 		if (away >= least) {
 			continue;
 		}
@@ -579,6 +602,18 @@ void Town::arrive(Person *person) {
 			decide(person);
 			return;
 		}
+		if (stalks(person)) { // it has moved on, or is near enough
+			stalk(person);
+			return;
+		}
+		if (person->source && person->source->animal) {
+			if (person->source->node->get_position().distance_to(person->node->get_position()) > 5) { // somebody else killed it
+				decide(person);
+				return;
+			}
+			person->cuts = true;
+			show_items(person);
+		}
 		person->has_begun = true;
 		if (collecting.is_empty() && is_task_done(person) && take_step(person)) {
 			return;
@@ -614,18 +649,22 @@ void Town::finish(Person *person) {
 		}
 		return;
 	}
+	if (person->strikes) {
+		if (stalks(person)) {
+			strike(person);
+		}
+		decide(person);
+		return;
+	}
 	if (person->source || person->task == "farm") {
 		int amount = get_load(person);
 		String resource = "food";
 		if (Source *source = person->source) {
 			resource = source->kind == "stone_deposit" ? "stone" : source->kind == "iron_deposit" ? "iron" : person->task == "wood" ? "wood" : "food";
-			const bool hunted = resource == "food" && source->kind != "berry_bush"; // a wood never runs out of game
-			if (!hunted) {
-				amount = MIN(amount, (int)source->amount);
-				source->amount -= amount / (1 + person->get_bonus("spares"));
-				if (source->amount < 1) {
-					use_up(source);
-				}
+			amount = MIN(amount, (int)source->amount);
+			source->amount -= amount / (1 + person->get_bonus("spares"));
+			if (source->amount < 1) {
+				use_up(source);
 			}
 		}
 		const double more = person->get_bonus("yield") + (resource == "iron" ? person->get_bonus("iron") : 0);
@@ -700,7 +739,8 @@ double Town::get_rate(const Person *person, const String &task) const {
 		const double crowding = Rules::data()["field_crowding"];
 		rate *= farmers > 1 ? (1 - Math::pow(crowding, farmers)) / (1 - crowding) / farmers : 1.0;
 	}
-	rate *= get_pace(person, task);
+	const bool picks = task == "farm" && person->source; // fruit is easy to pick without a tool
+	rate *= picks ? MAX(get_pace(person, task), (double)Dictionary(Rules::get("collecting")["fruit"])["by_hand"]) : get_pace(person, task);
 
 	const Dictionary food = Rules::get("ration");
 	const double too_long = food["too_long_days"];
@@ -749,14 +789,14 @@ void Town::finish_building(Place *place) {
 	paths_changed = changed = map_changed = true;
 }
 
-/// A felled tree leaves a stump and grows again, a bush carries berries again, a deposit is gone.
+/// A felled tree leaves a stump and grows again, a bush carries berries again, another animal comes, a deposit is gone.
 void Town::use_up(Source *source) {
 	const Dictionary rules = Rules::get("nature")[source->kind];
 	source->amount = 0;
 	source->days_to_grow = rules.get("days", 0);
 	show_source(source);
 	map_changed = true;
-	for (const std::unique_ptr<Person> &person : people) { // the others there look for something else. Hunters only pass by the trees.
+	for (const std::unique_ptr<Person> &person : people) { // the others there look for something else
 		if (person->source == source && person->stage == Person::WORKING && find_task_at(source, nullptr) == person->task) {
 			person->seconds = 0;
 		}
@@ -768,10 +808,14 @@ void Town::use_up(Source *source) {
 
 /// First a stump that sinks into the ground, then the same tree again, from small to big.
 void Town::show_source(Source *source) {
+	if (source->animal) {
+		source->node->set_visible(source->amount > 0);
+		return;
+	}
 	const double days = Dictionary(Rules::get("nature")[source->kind]).get("days", 0);
 	const float grown = days > 0 ? CLAMP(1 - source->days_to_grow / days, 0.0, 1.0) : 1;
-	NatureObject *node = source->node;
-	const bool bush = source->kind == "berry_bush", stump = source->amount <= 0 && !bush && grown < STUMP_TIME;
+	NatureObject *node = source->plant;
+	const bool bush = source->is_bush(), stump = source->amount <= 0 && !bush && grown < STUMP_TIME;
 	node->set_visible(!source->is_gone());
 	const String kind = stump ? String("tree_stump") : source->kind;
 	if (node->get_kind() != kind) {

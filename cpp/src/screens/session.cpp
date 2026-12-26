@@ -78,7 +78,7 @@ void draw_ring(Control *canvas, const PackedVector2Array &ring, const Color &col
 }
 
 float get_ring_size(const Source *source) {
-	return source->kind.ends_with("deposit") ? 4 : source->kind == "berry_bush" ? 3 : 2.4;
+	return source->animal ? (double)source->animal->get_rules()["ring"] : source->kind.ends_with("deposit") ? 4 : source->is_bush() ? 3 : 2.4;
 }
 
 } // namespace
@@ -696,6 +696,7 @@ int64_t Session::get_state() const {
 	}
 	if (selected.source) {
 		state.append(selected.source->amount > 0);
+		state.append(selected.source->animal && selected.source->animal->is_alive());
 	}
 	return state.hash();
 }
@@ -842,6 +843,9 @@ void Session::draw_people_marks(Control *canvas) const {
 		// An arrow up for a new class, else one that points at the person.
 		const float size = ready ? 9 : -9;
 		const Vector2 tip = game->camera->get_screen(head) - Vector2(0, ready ? 9 : 0);
+		if (!canvas->get_rect().has_point(tip)) {
+			continue;
+		}
 		const PackedVector2Array shape = { tip, tip + Vector2(-6, size), tip + Vector2(6, size) };
 		PackedVector2Array line = shape;
 		line.push_back(tip);
