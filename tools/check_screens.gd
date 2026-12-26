@@ -172,6 +172,10 @@ func print_story() -> void:
 		print("  recruit: %s" % [recruit])
 	for person: Dictionary in story.people:
 		print("  %s level %d, %s with %s %s, stats %s, %s, learnt %s, carries %d %s, at %s" % [person.name, person.level, person.task, person.held, person.worn, person.stats, person.skills, person.learnt.keys(), person.load_amount, person.load, person.position.round()])
+		if person.chosen[0]:
+			print("    at %s with %d left" % [person.chosen[0], story.nature[person.chosen[0]][0]])
+		for order: Array in person.get("steps", []):
+			print("    then %s at %s" % [order[1] if order[1] else "place %d" % order[2], order[0].round()])
 	for place: Dictionary in story.places:
 		if not place.built or place.work_left > 0 or place.level > 1:
 			print("  %s level %d, built %s, %.0f of %.0f seconds left" % [place.kind, place.level, place.built, place.work_left, place.work])

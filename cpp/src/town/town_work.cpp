@@ -213,6 +213,7 @@ void Town::begin_walk(Person *person) {
 void Town::wait(Person *person, const String &trouble) {
 	set_inside(person, false);
 	person->stage = Person::WAITING;
+	person->has_begun = true;
 	person->seconds = 4;
 	person->trouble = trouble;
 	person->node->set_animation("idle");
@@ -275,6 +276,8 @@ void Town::decide(Person *person) {
 		} else {
 			walk(person, get_door(store));
 		}
+	} else if (!person->steps.empty() && is_task_done(person)) { // after their load is in a store
+		take_step(person);
 	} else if (person->task == "idle") {
 		const Array seconds = Rules::get("walking")["rest"];
 		rest(person, random->randf_range(seconds[0], seconds[1]));
@@ -303,6 +306,7 @@ void Town::decide_work(Person *person) {
 			wait(person, collecting["trouble"]);
 			return;
 		}
+		person->last_used = person->source;
 		const Vector3 place = person->source->node->get_position();
 		const AABB box = person->source->node->get_bounds();
 		const bool thick = person->source->kind.ends_with("deposit") || person->source->kind == "berry_bush";
@@ -561,8 +565,16 @@ void Town::arrive(Person *person) {
 			decide(person);
 			return;
 		}
+		if (person->source && person->source->amount <= 0 && find_task_at(person->source, nullptr) == task) { // others used it up
+			decide(person);
+			return;
+		}
 		if (lacks_weapon(person)) { // someone took it while they were on the way
 			decide(person);
+			return;
+		}
+		person->has_begun = true;
+		if (collecting.is_empty() && is_task_done(person) && take_step(person)) {
 			return;
 		}
 		if (!collecting.is_empty()) {
@@ -586,7 +598,7 @@ void Town::arrive(Person *person) {
 /// The time of this stage is over.
 void Town::finish(Person *person) {
 	if (person->stage != Person::WORKING) {
-		if (person->stage == Person::RESTING && person->is_idle() && !person->refusing && person->load_amount == 0) {
+		if (person->stage == Person::RESTING && person->is_idle() && !person->refusing && person->load_amount == 0 && person->steps.empty()) {
 			const float reach = Rules::get("walking")["wander"];
 			std::vector<Vector3> taken = get_taken_places({ person });
 			walk(person, find_room(person->home + Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach)), taken));
@@ -736,6 +748,11 @@ void Town::use_up(Source *source) {
 	source->days_to_grow = rules.get("days", 0);
 	show_source(source);
 	map_changed = true;
+	for (const std::unique_ptr<Person> &person : people) { // the others there look for something else. Hunters only pass by the trees.
+		if (person->source == source && person->stage == Person::WORKING && find_task_at(source, nullptr) == person->task) {
+			person->seconds = 0;
+		}
+	}
 	if (source->days_to_grow <= 0) {
 		paths_changed = true;
 	}

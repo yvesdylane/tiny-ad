@@ -60,8 +60,11 @@ struct Person {
 		Place *place = nullptr;
 	};
 
-	// What they are doing at this moment. Not saved: people decide again.
 	std::vector<Step> steps; // that the player gave them for later
+
+	// What they are doing at this moment. Not saved: people decide again.
+	bool has_begun = false; // got to work at their task, or found that they can't
+	Source *last_used = nullptr; // where they worked last at their task
 	Stage stage = RESTING;
 	double seconds = 0; // left of this stage
 	double rate = 1; // how fast they work

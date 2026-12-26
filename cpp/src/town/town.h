@@ -196,7 +196,8 @@ public:
 	void gather(Person *person, const Vector3 &goal);
 	/// They go there and stand close together. Workers go back to their task after a while.
 	void gather(const std::vector<Person *> &group, const Vector3 &goal);
-	/// Something to do after what they do now.
+	/// Something to do after what they do now: when their tree or deposit is used up, or the
+	/// building stands. Work without an end, such as farming, stops for it.
 	void add_step(const std::vector<Person *> &group, const Vector3 &goal, Source *source, Place *place);
 	/// Those who were called away or stopped take up their work again.
 	void back_to_work(const std::vector<Person *> &group);
@@ -262,6 +263,9 @@ private:
 	// town_work.cpp
 	void assign(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
 	void start_work(const std::vector<Person *> &group);
+	void begin_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place);
+	String find_order_at(const Source *source, const Place *place) const;
+	static bool is_task_done(const Person *person);
 	bool go_back(Person *person);
 	bool take_step(Person *person);
 	void come_in(const Recruit *recruit);

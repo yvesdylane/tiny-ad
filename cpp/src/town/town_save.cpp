@@ -82,6 +82,11 @@ Dictionary Town::save() const {
 		entry["load_amount"] = person->load_amount;
 		entry["chosen"] = Array::make(get_source_name(person->chosen_source), find_number(places, person->chosen_place));
 		entry["earlier"] = Array::make(person->earlier_task, get_source_name(person->earlier_source), find_number(places, person->earlier_place));
+		Array steps;
+		for (const Person::Step &step : person->steps) {
+			steps.push_back(Array::make(step.goal, get_source_name(step.source), find_number(places, step.place)));
+		}
+		entry["steps"] = steps;
 		entry["guarded"] = find_number(people, person->guarded);
 		if (person->has_patrol_ends) {
 			entry["patrol_ends"] = Array::make(person->patrol_ends[0], person->patrol_ends[1]);
@@ -213,6 +218,11 @@ void Town::restore(const Dictionary &saved) {
 		person->earlier_task = tasks.has(earlier[0]) ? (String)earlier[0] : String();
 		person->earlier_source = find_source(earlier[1]);
 		person->earlier_place = get_numbered(places, earlier[2]);
+		const Array steps = entry.get("steps", Array());
+		for (int k = 0; k < steps.size(); k++) {
+			const Array step = steps[k];
+			person->steps.push_back({ step[0], find_source(step[1]), get_numbered(places, step[2]) });
+		}
 		const Array ends = entry.get("patrol_ends", Array());
 		if (ends.size() == 2) {
 			person->patrol_ends[0] = ends[0];

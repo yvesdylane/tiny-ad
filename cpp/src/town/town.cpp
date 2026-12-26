@@ -357,6 +357,8 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->school_days = 0;
 		person->home = person->node->get_position();
 		person->gathering = false;
+		person->has_begun = false;
+		person->last_used = nullptr;
 	}
 }
 
@@ -403,9 +405,14 @@ Earlier remember(const Person *person) {
 
 } // namespace
 
-void Town::send(const std::vector<Person *> &group, Source *source, Place *place) {
-	const bool forge = !source && place && place->built && !place->needs_builders() && !get_forge(place).is_empty(); // also the camp and the town centre
-	const String task = forge ? String("forge") : find_task_at(source, place);
+/// What people do who are sent there. Also the camp and the town centre are forges.
+String Town::find_order_at(const Source *source, const Place *place) const {
+	const bool forge = !source && place && place->built && !place->needs_builders() && !get_forge(place).is_empty();
+	return forge ? String("forge") : find_task_at(source, place);
+}
+
+/// Changes the task on the player's order. Builders and smiths remember what they did before.
+void Town::begin_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place) {
 	std::vector<Earlier> earlier;
 	for (const Person *person : group) {
 		earlier.push_back(remember(person));
@@ -416,6 +423,11 @@ void Town::send(const std::vector<Person *> &group, Source *source, Place *place
 		group[i]->earlier_source = earlier[i].source;
 		group[i]->earlier_place = earlier[i].place;
 	}
+}
+
+void Town::send(const std::vector<Person *> &group, Source *source, Place *place) {
+	const String task = find_order_at(source, place);
+	begin_task(group, task, source, place);
 	start_work(group);
 	const int going = std::count_if(group.begin(), group.end(), [](const Person *person) { return !person->gone && !person->refusing; });
 	if (going == 0) {
@@ -550,13 +562,29 @@ void Town::gather(const std::vector<Person *> &group, const Vector3 &goal) {
 void Town::add_step(const std::vector<Person *> &group, const Vector3 &goal, Source *source, Place *place) {
 	std::vector<Person *> free; // they begin at once
 	for (Person *person : group) {
-		if (person->gathering || !person->is_idle()) {
-			person->steps.push_back({ goal, source, place });
-		} else {
+		const bool stands = person->stage == Person::RESTING && person->school_days <= 0 && !person->refusing; // where they were sent
+		if (!person->gathering && (person->is_idle() || stands)) {
 			free.push_back(person);
+			continue;
+		}
+		if (person->steps.empty()) { // what they are at now comes first
+			Source *used = person->last_used;
+			if (used && used->amount > 0 && find_task_at(used, nullptr) == person->task && (!person->chosen_source || person->chosen_source->amount <= 0)) {
+				person->chosen_source = used;
+			}
+			if (person->task == "build" && person->place && person->place->needs_builders()) {
+				person->chosen_place = person->place;
+			}
+		}
+		person->steps.push_back({ goal, source, place });
+		if (person->stage == Person::WORKING && person->school_days <= 0 && find_collecting(person).is_empty() && is_task_done(person)) {
+			take_step(person); // nothing else would tell them to stop
 		}
 	}
-	if (!free.empty() && !find_task_at(source, place).is_empty()) {
+	if (free.empty()) {
+		return;
+	}
+	if (!find_order_at(source, place).is_empty()) {
 		send(free, source, place);
 	} else {
 		gather(free, goal);
@@ -568,17 +596,34 @@ bool Town::take_step(Person *person) {
 	if (person->steps.empty()) {
 		return false;
 	}
-	const std::vector<Person::Step> steps = person->steps;
-	const Person::Step next = steps[0];
-	const String task = next.place && next.place->gone ? String() : find_task_at(next.source, next.place);
+	const Person::Step next = person->steps[0];
+	const std::vector<Person::Step> later(person->steps.begin() + 1, person->steps.end());
+	const String task = next.place && next.place->gone ? String() : find_order_at(next.source, next.place);
 	if (task.is_empty()) {
 		std::vector<Vector3> taken = get_taken_places({ person });
+		person->steps = later;
 		gather(person, find_room(next.goal, taken));
 	} else {
-		set_task({ person }, task, next.source, next.place);
+		begin_task({ person }, task, next.source, next.place);
+		person->steps = later; // before they start, as this one may be over already
+		start_work({ person });
 	}
-	person->steps.assign(steps.begin() + 1, steps.end());
 	return true;
+}
+
+/// Whether someone can go on with the next thing the player told them. As in 0 A.D., a tree or
+/// deposit is used up first. Work without an end is over once they have been at it.
+bool Town::is_task_done(const Person *person) {
+	if (person->task == "idle") {
+		return true;
+	}
+	if (person->task == "build") {
+		return !person->chosen_place || !person->chosen_place->needs_builders();
+	}
+	if (person->chosen_source && find_task_at(person->chosen_source, nullptr) == person->task) {
+		return person->chosen_source->amount <= 0;
+	}
+	return person->task == "forge" ? person->has_begun && !person->order : person->has_begun;
 }
 
 void Town::back_to_work(const std::vector<Person *> &group) {
