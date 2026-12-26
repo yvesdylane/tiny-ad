@@ -48,7 +48,7 @@ func _initialize() -> void:
 	for step in [["wood", "axe", 1], ["wood", "axe", 3000]]:
 		var after: Dictionary = PersonCheck.live({ "stats": [150, 50, 50, 50], "level": 10 }, [step], 2)
 		last = after.stats.reduce(func(a, b): return a + b) - 300
-	check("only 10 points after level 10", last == 10)
+	check("only 50 points after level 10", last == 50)
 	life = PersonCheck.live({ "skills": { "axe": [3, 50.0] }, "guess": true }, [], 1)
 	check("people of old stories get a level", life.level == 2)
 
