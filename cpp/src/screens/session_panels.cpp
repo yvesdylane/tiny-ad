@@ -63,7 +63,7 @@ void Session::build() {
 	for (Selection &group : groups) {
 		group.forget_gone();
 	}
-	if (selected.people.empty() && (aim == PATROL || aim == GUARD || aim == REPAIR)) {
+	if (selected.people.empty() && (aim == PATROL || aim == GUARD || aim == REPAIR || aim == ATTACK)) {
 		aim = NOTHING;
 	}
 	map_marks = nullptr;
@@ -84,7 +84,7 @@ void Session::build() {
 	group_buttons(all);
 	top_bar(all);
 
-	static const char *ASKS[] = { "", "Click a place or your border, or draw a box over a part of the border", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up" };
+	static const char *ASKS[] = { "", "Click a place or your border, or draw a box over a part of the border", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up", "Click an animal or monster to attack, or draw a box over a group" };
 	const auto get_ask = [this] { return placement ? placement->get_advice() : String(ASKS[aim]); };
 	const String ask = get_ask();
 	if (!ask.is_empty()) {
@@ -341,6 +341,12 @@ void Session::draw_map_marks(Control *canvas) const {
 	}
 	const bool sees_all = game->town->get_effect("see_animals") > 0;
 	const auto is_seen = [&](const Vector3 &place) { return sees_all || std::any_of(game->town->people.begin(), game->town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->node->get_position().distance_to(place) < 30; }); };
+	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // where it is better not to go
+		if (creature->is_alive() && creature->kind->is_boss()) {
+			const Vector2 middle = spot(creature->group->home);
+			canvas->draw_arc(middle, middle.distance_to(spot(creature->group->home + Vector3(creature->kind->area, 0, 0))), 0, Math::TAU, 32, Color::hex(0xE02A20C0), 1.2, true);
+		}
+	}
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // in the colour that they have in 0 A.D.
 		if (creature->source->amount > 0 && is_seen(creature->node->get_position())) {
 			const bool dangerous = creature->is_alive() && (creature->kind->is_dangerous() || creature->stage == Creature::FIGHTING);
@@ -645,7 +651,7 @@ void Session::creature_details(Control *panel, Creature *creature) {
 		}
 		return { kind.name, KEY_NONE, all.is_empty() ? kind.about : all.strip_edges() };
 	});
-	static const char *MODES[] = { "Runs", "Fights back", "Warns, then attacks", "Attacks on sight" };
+	static const char *MODES[] = { "Runs", "Fights back", "Warns, then attacks", "Attacks on sight", "Sleeps until you wake it" };
 	names(panel, kind.name, [&kind] { return kind.about; }, MODES[kind.mode]);
 }
 
@@ -756,6 +762,7 @@ void Session::commands(Control *panel) {
 	};
 	std::vector<Command> list;
 	if (!selected.people.empty()) {
+		list.push_back({ ui::icon("attack"), "Attack", KEY_T, "Then click an animal or monster, or draw a box over a group. Everyone who is selected attacks. A right click on it does the same.", [this] { set_aim(ATTACK); }, aim == ATTACK });
 		list.push_back({ ui::icon("stop"), "Stop", KEY_H, "They stop and wait where they are.", [this] { stop(); } });
 		list.push_back({ ui::hud_picture("repair"), "Build", KEY_J, "Then click a building site or a damaged building.", [this] { set_aim(REPAIR); }, aim == REPAIR });
 		list.push_back({ ui::icon("back_to_work"), "Back to work", KEY_Y, "They go on with what they did before.", [this] { back_to_work(); } });

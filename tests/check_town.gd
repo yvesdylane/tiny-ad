@@ -304,7 +304,9 @@ func check_pen() -> void:
 func check_books() -> void:
 	print("Books")
 	town.begin("village", {})
-	var lying: Array = town.look().lying_books
+	var bosses: int = town.look().lying_books.size() - 5 # they guard one each
+	check("three bosses have an ancient one", bosses == 3)
+	var lying: Array = town.look().lying_books.filter(func(book: Array) -> bool: return not book[0].ends_with("3"))
 	check("old ruins with a book each: %s" % [lying], lying.size() == 5 and town.save().ruins.size() == 5)
 	check("all outside the border", lying.all(func(book: Array) -> bool: return not book[2]))
 	check("three of them secret", lying.filter(func(book: Array) -> bool: return book[0] in ["herbs", "books", "bolts"]).size() == 3)
@@ -316,9 +318,9 @@ func check_books() -> void:
 	var saved: Dictionary = town.save()
 	remove_animals(saved)
 	town.begin("village", saved)
-	check("a saved book is still there", town.look().lying_books.size() == 5 and town.save().ruins.size() == 5)
+	check("a saved book is still there", town.look().lying_books.size() == 5 + bosses and town.save().ruins.size() == 5)
 	town.pass_days(6)
-	check("they bring it home", town.save().books == [lying[0][0]] and town.look().lying_books.size() == 4)
+	check("they bring it home", town.save().books == [lying[0][0]] and town.look().lying_books.size() == 4 + bosses)
 	check("and go back to their work", town.save().people[0].task == "wood")
 
 	town.add_book("farming 1", Vector3(12, 0, -30))

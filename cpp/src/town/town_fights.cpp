@@ -161,8 +161,9 @@ Town::Moment Town::swing(Fighter *fighter, double delta, double seconds, double 
 
 void Town::shoot(const Vector3 &from, Fighter *target, const Hit &hit, Fighter *archer) {
 	Arrow arrow;
-	arrow.node = memnew(ItemModel);
-	arrow.node->set_kind("arrow");
+	ItemModel *model = memnew(ItemModel);
+	model->set_kind("arrow");
+	arrow.node = model;
 	arrow.target = target;
 	arrow.archer = archer;
 	arrow.from = from;
@@ -185,7 +186,11 @@ void Town::advance_arrows(double delta) {
 			if (landed.goes_through > 0) {
 				go_through(landed, goal);
 			}
-			hurt(landed.target, landed.hit, landed.archer);
+			if (landed.ability) {
+				land_rock(landed);
+			} else {
+				hurt(landed.target, landed.hit, landed.archer);
+			}
 			continue;
 		}
 		const auto get_place = [&](float share) { return arrow.from.lerp(goal, share) + Vector3(0, arrow.from.distance_to(goal) * 0.3 * share * (1 - share), 0); };
@@ -198,7 +203,15 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 	if (!who->can_be_hurt()) {
 		return;
 	}
-	who->health -= hit.points * (hit.plain ? 1.0 : 100 / (100 + who->get_stat(Fighter::DEFENCE)));
+	double part = hit.plain ? 1.0 : 100 / (100 + who->get_stat(Fighter::DEFENCE));
+	if (const Creature *creature = who->as_creature()) {
+		for (const Ability *ability : creature->kind->abilities) { // hard scales, or a firm stand
+			if (!ability->less.is_empty() && (ability->when != Ability::FIGHTING || creature->stage == Creature::FIGHTING)) {
+				part *= 1 - (double)ability->less.get(hit.weapon, 0);
+			}
+		}
+	}
+	who->health -= hit.points * part;
 	who->quiet = 0;
 	if (by) {
 		by->quiet = 0;
@@ -235,7 +248,9 @@ std::vector<Creature *> Town::find_enemies(const Vector3 &near, float reach) con
 
 // What people do
 
-void Town::attack(const std::vector<Person *> &group, Creature *creature) {
+void Town::attack(const std::vector<Person *> &group, const std::vector<Creature *> &enemies) {
+	const int most = (group.size() + enemies.size() - 1) / enemies.size(); // for each of them
+	std::vector<int> chosen(enemies.size(), 0);
 	int going = 0;
 	for (Person *person : group) {
 		if (person->gone || person->refusing) {
@@ -246,11 +261,21 @@ void Town::attack(const std::vector<Person *> &group, Creature *creature) {
 		}
 		person->steps.clear();
 		person->gathering = false;
-		begin_fight(person, creature, true);
+		size_t best = 0;
+		float least = 1e9;
+		for (size_t i = 0; i < enemies.size(); i++) {
+			const float away = enemies[i]->get_position().distance_to(person->get_position()) + (chosen[i] >= most ? 1000 : 0);
+			if (away < least) {
+				least = away;
+				best = i;
+			}
+		}
+		chosen[best]++;
+		begin_fight(person, enemies[best], true);
 		going++;
 	}
-	const String name = creature->kind->name.to_lower();
-	tell(going == 0 ? String("They refuse to fight. Morale is too low") : going == 1 ? "One person attacks a " + name : vformat("%d people attack a %s", going, name));
+	const String name = enemies.size() == 1 ? Person::with_article(enemies[0]->kind->name.to_lower()) : vformat("%d enemies", (int)enemies.size());
+	tell(going == 0 ? String("They refuse to fight. Morale is too low") : going == 1 ? "One person attacks " + name : vformat("%d people attack %s", going, name));
 }
 
 void Town::begin_fight(Person *person, Fighter *enemy, bool told) {
@@ -354,7 +379,7 @@ void Town::fight(Person *person, double delta) {
 			break;
 		case LANDS: {
 			Hit hit;
-			hit.weapon = weapon["animation"] == String("quarrel") ? String() : person->held.kind;
+			hit.weapon = weapon["animation"] == String("quarrel") ? String() : weapon.has("shoots") || person->held.kind != String("bow") ? person->held.kind : String("knife");
 			if (prey) { // hunters know where to hit those that only run
 				hit.points = (double)Rules::get("hunting")["hit"] * person->get_stat(Fighter::STRENGTH) / 10 * get_rate(person, "hunt");
 			} else {
@@ -432,20 +457,22 @@ void Town::run_home(Person *person, const Vector3 &from) {
 /// Those who guard, train or have nothing to do come, the nearest first, until they are enough.
 void Town::call_help(const Vector3 &place, Creature *creature) {
 	const Dictionary rules = get_rules();
+	const bool dares = creature->kind->is_boss() && !territory.has(place); // only those who are there help someone in the area of a boss
+	const double reach = rules[dares ? "guard_sight" : "help_reach"];
 	double danger = 0, help = 0;
 	for (const std::unique_ptr<Creature> &other : creatures) {
 		if (other->group == creature->group && other->is_alive()) {
 			danger += get_power(other.get());
 		}
 	}
-	const double wanted = danger * (double)rules["help_power"];
+	const double wanted = dares ? 1e9 : danger * (double)rules["help_power"]; // against a boss all of them are needed
 	std::vector<Person *> free;
 	for (const std::unique_ptr<Person> &person : people) {
 		const float away = person->get_position().distance_to(place);
 		const bool is_there = person->enemy && away < (double)rules["guard_sight"];
 		if (is_there) {
 			help += get_power(person.get());
-		} else if (can_help(person.get()) && away < (double)rules["help_reach"]) {
+		} else if (can_help(person.get()) && away < reach) {
 			free.push_back(person.get());
 		}
 	}
@@ -478,6 +505,9 @@ void Town::look_for_enemies() {
 		for (Creature *creature : find_enemies(here, rules["guard_sight"])) {
 			if (creature->stage != Creature::FIGHTING && (person->task != "patrol" || !territory.has(creature->get_position()))) {
 				continue; // nobody goes out to look for them
+			}
+			if (creature->kind->is_boss() && !territory.has(creature->get_position())) {
+				continue;
 			}
 			call_help(here, creature);
 			if (person->enemy) {

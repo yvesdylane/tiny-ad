@@ -2,13 +2,13 @@
 	"enabled_classes": [
 		"AStarGrid2D", "Animation", "AnimationPlayer", "ArrayMesh", "AtlasTexture", "AudioServer", "BaseMaterial3D", "BoneAttachment3D",
 		"BoxMesh", "Button",
-		"Camera3D", "CanvasLayer", "ConfigFile", "Control", "CylinderMesh", "DirAccess", "DirectionalLight3D", "DisplayServer", "Engine",
-		"Environment", "FileAccess", "Font", "FontVariation", "Image", "ImageTexture", "Input", "InputEvent",
+		"Camera3D", "CanvasLayer", "ConfigFile", "Control", "CPUParticles3D", "Curve", "CylinderMesh", "DirAccess", "DirectionalLight3D", "DisplayServer", "Engine",
+		"Environment", "FileAccess", "Font", "FontVariation", "Gradient", "GradientTexture2D", "Image", "ImageTexture", "Input", "InputEvent",
 		"InputEventKey", "InputEventMagnifyGesture", "InputEventMouse", "InputEventMouseButton", "InputEventMouseMotion",
 		"InputEventScreenDrag", "InputEventScreenTouch", "InputEventWithModifiers", "JSON", "Label", "Material", "Mesh", "MeshInstance3D", "Node3D",
-		"OS", "PackedScene", "PlaneMesh", "RandomNumberGenerator", "RenderingServer", "ResourceLoader", "SceneTree",
+		"OS", "PackedScene", "PlaneMesh", "PropertyTweener", "QuadMesh", "RandomNumberGenerator", "RenderingServer", "ResourceLoader", "SceneTree",
 		"Shader", "ShaderMaterial", "Skeleton3D", "SphereMesh", "StandardMaterial3D", "StyleBoxEmpty", "StyleBoxTexture",
-		"SubViewport", "TextServer", "TextServerManager", "Texture2D", "Time", "VBoxContainer", "Viewport", "ViewportTexture",
+		"SubViewport", "TextServer", "TextServerManager", "Texture2D", "Time", "Tween", "VBoxContainer", "Viewport", "ViewportTexture",
 		"Window", "WorldEnvironment"
 	]
 }

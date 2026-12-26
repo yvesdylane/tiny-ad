@@ -177,10 +177,14 @@ Array Town::save_creatures() const {
 		for (const std::unique_ptr<Creature> &creature : creatures) {
 			if (creature->group == group.get()) {
 				const CreatureModel *node = creature->node;
-				members.push_back(Array::make(node->get_coat(), node->has_antlers(), node->get_position(), node->get_rotation().y, creature->health, creature->loot, creature->loot_amount));
+				PackedFloat64Array waits; // some take many minutes
+				for (const double wait : creature->waits) {
+					waits.push_back(wait);
+				}
+				members.push_back(Array::make(node->get_coat(), node->has_antlers(), node->get_position(), node->get_rotation().y, creature->health, creature->loot, creature->loot_amount, waits));
 			}
 		}
-		list.push_back(Array::make(group->kind, group->home, members, group->hoard, group->next_raid));
+		list.push_back(Array::make(group->kind, group->home, members, group->hoard, group->next_raid, group->cut, group->revenge));
 	}
 	return list;
 }
@@ -202,7 +206,10 @@ void Town::restore_creatures(const Dictionary &saved) {
 			group->hoard = entry[3];
 			group->next_raid = entry[4];
 		}
-		show_lair(group);
+		if (entry.size() > 6) {
+			group->cut = entry[5];
+			group->revenge = entry[6];
+		}
 		for (int k = 0; k < members.size(); k++) {
 			const Array member = members[k];
 			Creature *creature = add_creature(group, member[0], member[1]);
@@ -214,12 +221,19 @@ void Town::restore_creatures(const Dictionary &saved) {
 				creature->loot_amount = member[6];
 				show_loot(creature);
 			}
+			if (member.size() > 7) {
+				const PackedFloat64Array waits = member[7];
+				for (size_t number = 0; number < creature->waits.size() && (int)number < waits.size(); number++) {
+					creature->waits[number] = waits[number];
+				}
+			}
 			if (creature->health <= 0) {
 				creature->stage = Creature::DEAD;
 				creature->node->set_animation("death");
 				creature->node->skip_animation();
 			}
 		}
+		show_lair(group);
 	}
 }
 

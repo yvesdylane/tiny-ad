@@ -9,6 +9,7 @@
 
 namespace godot {
 
+struct Place;
 struct Source;
 
 /// Creatures of one kind that live together.
@@ -16,10 +17,13 @@ struct CreatureGroup {
 	String kind;
 	Vector3 home; // the middle of where they live. Those that run move it when they are chased away.
 	int size = 0; // with the dead ones
-	Node3D *lair = nullptr;
+	Node3D *lair = nullptr, *treasure = nullptr;
 	Dictionary hoard; // what they stole. Whoever kills the last of them gets it.
 	int next_raid = 0; // the day
 	bool raids = false; // now
+	bool noticed = false; // the town was told what lives there
+	int cut = 0; // trees in the area of a boss that sleeps
+	int revenge = 0; // the day on which a dragon comes to the town. -1 after that
 	Vector3 raided; // where, while they do
 
 	/// The middle of what they defend now.
@@ -50,6 +54,10 @@ struct Creature : Fighter {
 	String loot; // the resource it stole
 	int loot_amount = 0;
 	Node3D *load = nullptr; // what one sees of the loot
+	const Ability *casts = nullptr; // the skill that it is using
+	double casts_in = 0; // seconds until that works
+	double aloft = 0; // seconds that it stays in the air
+	Place *target = nullptr; // the building that it breaks
 	std::vector<double> waits; // seconds until it can use each of its abilities again
 
 	/// Too high for anything but arrows.
@@ -65,12 +73,29 @@ struct Creature : Fighter {
 
 /// On its way to someone.
 struct Arrow {
-	ItemModel *node = nullptr;
+	Node3D *node = nullptr;
+	const Ability *ability = nullptr; // of a rock that a giant threw
+	String ore; // what that is
 	Fighter *target = nullptr, *archer = nullptr;
 	Vector3 from; // where it was shot
 	Hit hit;
 	int goes_through = 0; // how many behind the first one it can hit
 	double age = 0, seconds = 1; // of its flight
+};
+
+/// Ground that burns, and everyone on it.
+struct Blaze {
+	const Ability *ability = nullptr;
+	Creature *by = nullptr;
+	Vector3 place;
+	double seconds = 0, next = 0; // left, and until it hurts again
+	Node3D *node = nullptr;
+};
+
+/// Something that is only seen for a moment, such as the fire from a dragon's mouth.
+struct Flash {
+	Node3D *node = nullptr;
+	double seconds = 0;
 };
 
 } // namespace godot

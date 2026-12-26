@@ -75,7 +75,7 @@ void Town::add_ruins(int simple) {
 		for (int side = 0; side < 8; side++) {
 			inside = inside || territory.has(spot + Vector3(12, 0, 0).rotated(UP, side * Math::TAU / 8));
 		}
-		if (!near_other && !inside && !territory.has(spot) && is_free("town_centre", spot, 0) && paths.get_open_place(spot) == spot) {
+		if (!near_other && !inside && !territory.has(spot) && !find_ruler(spot, 10) && is_free("town_centre", spot, 0) && paths.get_open_place(spot) == spot) {
 			spots.push_back(spot);
 		}
 	}

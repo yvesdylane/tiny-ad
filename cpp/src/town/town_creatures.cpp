@@ -59,20 +59,23 @@ Creature *Town::add_creature(CreatureGroup *group, int coat, bool antlers) {
 }
 
 /// The groups that a start has around it. In an older story only those of kinds that it does not know yet.
-void Town::add_groups() {
+void Town::add_groups(bool bosses) {
 	const Dictionary wanted = start.get("creatures", Dictionary());
 	const Array kinds = wanted.keys();
 	for (int i = 0; i < kinds.size(); i++) {
 		if (std::any_of(groups.begin(), groups.end(), [&](const std::unique_ptr<CreatureGroup> &group) { return group->kind == String(kinds[i]); })) {
 			continue;
 		}
+		const CreatureKind &kind = CreatureKind::find(kinds[i]);
+		if (kind.is_boss() != bosses) {
+			continue;
+		}
 		if (paths_changed) {
 			find_paths();
 		}
-		const CreatureKind &kind = CreatureKind::find(kinds[i]);
 		const int coats = CreatureModel::count_coats(kinds[i]);
 		for (int k = 0; k < (int)wanted[kinds[i]]; k++) {
-			const Vector3 home = find_home(kind);
+			const Vector3 home = bosses ? find_area(kind) : find_home(kind);
 			groups.push_back(std::make_unique<CreatureGroup>());
 			CreatureGroup *group = groups.back().get();
 			group->kind = kinds[i];
@@ -85,6 +88,9 @@ void Town::add_groups() {
 				creature->node->set_rotation(Vector3(0, random->randf_range(0, Math::TAU), 0));
 			}
 			show_lair(group);
+			if (bosses) {
+				fill_area(group);
+			}
 		}
 	}
 }
@@ -117,6 +123,7 @@ Vector3 Town::find_home(const CreatureKind &kind) const {
 			wrong += territory.has(spot + Vector3(kind.sight + 3, 0, 0).rotated(UP, k * Math::TAU / 8)) ? 2 : 0;
 		}
 		wrong += std::any_of(groups.begin(), groups.end(), [&](const std::unique_ptr<CreatureGroup> &other) { return other->home.distance_to(spot) < get_wild("between_herds"); }) ? 4 : 0;
+		wrong += find_ruler(spot, kind.roam + 12) ? 8 : 0;
 		wrong += std::count_if(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return !source->creature && source->node->get_position().distance_to(spot) < 7; });
 		if (wrong >= least) {
 			continue;
@@ -133,6 +140,11 @@ Vector3 Town::find_home(const CreatureKind &kind) const {
 void Town::graze(Creature *creature) {
 	const Array rest = Rules::get("wild")["rest"];
 	creature->stage = Creature::GRAZING;
+	if (creature->kind->mode == CreatureKind::SLEEP) {
+		creature->seconds = 1e9; // until someone wakes it
+		creature->node->set_animation("sleep");
+		return;
+	}
 	creature->seconds = random->randf_range(rest[0], rest[1]);
 	creature->node->set_animation(random->randf() < 0.6 ? "graze" : "idle");
 }
@@ -190,6 +202,12 @@ void Town::look_out() {
 		update_traits(creature);
 		const CreatureKind &kind = *creature->kind;
 		if (creature->calm > 0 || creature->stage == Creature::FIGHTING || creature->stage == Creature::RAIDING || (kind.is_dangerous() && creature->stage == Creature::FLEEING)) {
+			continue;
+		}
+		if (kind.is_boss()) {
+			look_around(creature);
+		}
+		if (kind.mode == CreatureKind::SLEEP) {
 			continue;
 		}
 		const Vector3 here = creature->get_position();
@@ -264,7 +282,12 @@ void Town::enrage(Creature *creature, Fighter *enemy) {
 		other->look_again = other->stuck = 0;
 		other->blow = 0;
 		other->landed = true;
-		std::fill(other->waits.begin(), other->waits.end(), 0.0);
+		other->casts = nullptr;
+		other->target = nullptr;
+		other->aloft = 0;
+		for (size_t i = 0; i < other->waits.size(); i++) { // those that work once in a fight
+			other->waits[i] = other->kind->abilities[i]->again > 0 ? other->waits[i] : 0;
+		}
 		update_traits(other);
 	}
 	changed = true;
@@ -273,6 +296,12 @@ void Town::enrage(Creature *creature, Fighter *enemy) {
 /// Goes back to where it lives, and leaves everyone alone until it is there.
 void Town::go_home(Creature *creature) {
 	creature->enemy = nullptr;
+	creature->target = nullptr;
+	creature->casts = nullptr;
+	creature->aloft = 0;
+	if (creature->kind->is_boss()) {
+		plan_revenge(creature);
+	}
 	creature->calm = 10;
 	go(creature, paths.find(creature->get_position(), creature->group->home), false);
 }
@@ -286,7 +315,7 @@ Fighter *Town::find_victim(const Creature *creature) const {
 		const Creature *enemy = person->enemy ? person->enemy->as_creature() : nullptr;
 		const bool fights = enemy && enemy->group == creature->group;
 		const float away = person->get_position().distance_to(here) * (fights ? 0.5 : 1.0) * (creature->kind->steals && person->load_amount > 0 ? THIEF : 1);
-		if (away < least && person->can_be_hurt() && (fights || creature->kind->is_dangerous())) {
+		if (away < least && person->can_be_hurt() && (fights || creature->kind->is_dangerous() || creature->kind->is_boss())) {
 			least = away;
 			best = person.get();
 		}
@@ -298,21 +327,33 @@ void Town::fight(Creature *creature, double delta) {
 	const CreatureKind &kind = *creature->kind;
 	const Vector3 here = creature->get_position(), ground = creature->group->get_ground();
 	Fighter *enemy = creature->enemy;
+	if (creature->target) {
+		break_down(creature, delta);
+		return;
+	}
 	if (enemy && enemy->can_be_hurt() && enemy->get_position().distance_to(ground) > kind.chase * 1.15) {
 		enemy = nullptr; // it got away
 	}
 	if (!enemy || !enemy->can_be_hurt() || creature->stuck > (double)Rules::get("fighting")["stuck_seconds"]) {
 		creature->enemy = creature->stuck > 0 ? nullptr : find_victim(creature);
 		creature->look_again = 0;
+		if (kind.breaks > 0 && !creature->enemy && (creature->target = find_target(creature, kind.area))) { // walls and houses are in its way
+			creature->stuck = 0;
+			return;
+		}
 		if (!creature->enemy || creature->enemy->get_position().distance_to(ground) > kind.chase) {
 			go_home(creature);
 		}
 		return;
 	}
 	creature->quiet = 0;
+	creature->aloft = MAX(creature->aloft - delta, 0.0);
 	if (creature->acts > 0) { // busy with a skill
 		creature->acts -= delta;
 		face(creature, enemy->get_position(), delta);
+		if (creature->casts && (creature->casts_in -= delta) <= 0) {
+			finish_cast(creature);
+		}
 		return;
 	}
 	const float away = here.distance_to(enemy->get_position()) - enemy->get_girth();
@@ -332,6 +373,13 @@ void Town::fight(Creature *creature, double delta) {
 	}
 	use_skills(creature);
 	if (creature->acts > 0 || creature->soars > 0) {
+		return;
+	}
+	if (creature->aloft > 0) { // stays above them, where only arrows come
+		face(creature, enemy->get_position(), delta);
+		if (away > 9) {
+			creature->node->set_position(here.move_toward(enemy->get_position(), speed * delta));
+		}
 		return;
 	}
 	if (creature->backs <= 0 && creature->back_again <= 0 && away < kind.keeps) { // shoots while it runs from them
@@ -354,7 +402,8 @@ void Town::fight(Creature *creature, double delta) {
 	}
 	if (creature->blow <= 0 && !close_in(creature, kind.reach, speed, delta)) {
 		if (!creature->in_air) {
-			creature->node->set_animation(creature->is_held() ? "idle" : "run", creature->node->get_pace_for("run", speed, kind.steps[1]));
+			const bool charges = std::any_of(creature->effects.begin(), creature->effects.end(), [](const Effect &effect) { return effect.from->skill == "charge"; });
+			creature->node->set_animation(creature->is_held() ? "idle" : charges ? "charge" : "run", creature->node->get_pace_for("run", speed, kind.steps[1]));
 		}
 		return;
 	}
@@ -392,8 +441,23 @@ void Town::strike(Creature *creature, double delta) {
 					arrows.back().age = -0.08 * i; // one behind the other
 				}
 				creature->arrows = 1;
+			} else if (kind.heads > 1) { // each head bites someone else
+				std::vector<Person *> bitten = find_people(here, kind.reach + SLACK);
+				bitten.resize(MIN(bitten.size(), (size_t)kind.heads));
+				for (Person *person : bitten) {
+					hurt(person, hit, creature);
+				}
 			} else if (here.distance_to(enemy->get_position()) < kind.reach + enemy->get_girth() + SLACK) {
+				for (Effect &effect : creature->effects) {
+					if (effect.from->skill == "charge") { // runs them over
+						enemy->thrown = (enemy->get_position() - here).normalized() * (double)effect.from->rules["throws"];
+						effect.seconds = 0;
+					}
+				}
 				hurt(enemy, hit, creature);
+			}
+			for (Effect &effect : creature->effects) {
+				effect.seconds = effect.from->skill == "converge" ? 0 : effect.seconds;
 			}
 			break;
 		}
@@ -410,8 +474,8 @@ void Town::set_lift(Creature *creature, double delta) {
 	}
 	const bool fights = creature->stage == Creature::FIGHTING && creature->enemy;
 	const float away = fights ? creature->get_position().distance_to(creature->enemy->get_position()) : 0;
-	const bool travels = (creature->stage == Creature::WALKING || creature->stage == Creature::FLEEING) && !creature->way.empty() && creature->way.back().distance_to(creature->get_position()) > (creature->in_air ? 5 : 20);
-	const bool flies = travels || creature->soars > 0 || (fights && creature->acts <= 0 && creature->blow <= 0 && away > (creature->in_air ? 5 : 11));
+	const bool travels = (creature->stage == Creature::WALKING || creature->stage == Creature::RAIDING || creature->stage == Creature::FLEEING) && !creature->way.empty() && creature->way.back().distance_to(creature->get_position()) > (creature->in_air ? 5 : 20);
+	const bool flies = travels || creature->soars > 0 || (fights && creature->aloft > 0) || (fights && creature->acts <= 0 && creature->blow <= 0 && away > (creature->in_air ? 5 : 11));
 	if (flies != creature->in_air) {
 		creature->in_air = flies;
 		update_traits(creature);
@@ -419,7 +483,7 @@ void Town::set_lift(Creature *creature, double delta) {
 	const float height = Rules::get("wild")["flight_height"];
 	creature->lift = Math::move_toward(creature->lift, flies ? height : 0.0f, (float)delta * height * (flies ? 1.2f : 2.6f));
 	creature->node->set_lift(creature->lift);
-	if (flies) {
+	if (flies && creature->acts <= 0) {
 		creature->node->set_animation("fly");
 	}
 }
@@ -428,6 +492,7 @@ void Town::advance_creatures(double delta) {
 	if ((looked += delta) >= get_wild("look_every")) {
 		looked = 0;
 		begin_raids();
+		begin_revenge();
 		look_out();
 		end_raids();
 		look_for_enemies();
@@ -439,6 +504,7 @@ void Town::advance_creatures(double delta) {
 		}
 		const CreatureKind &kind = *creature->kind;
 		advance_effects(creature, delta);
+		regenerate(creature, delta);
 		creature->calm = MAX(creature->calm - delta, 0.0);
 		creature->back_again = MAX(creature->back_again - delta, 0.0);
 		set_lift(creature, delta);
@@ -455,7 +521,11 @@ void Town::advance_creatures(double delta) {
 			continue;
 		}
 		if (creature->stage == Creature::RAIDING) {
-			raid(creature, delta);
+			if (kind.is_boss()) {
+				burn_town(creature, delta);
+			} else {
+				raid(creature, delta);
+			}
 			continue;
 		}
 		if (creature->stage == Creature::WARNING) {
@@ -488,6 +558,8 @@ void Town::advance_creatures(double delta) {
 		}
 	}
 	advance_arrows(delta);
+	advance_blazes(delta);
+	advance_thrown(delta);
 }
 
 /// What a creature does that was hurt.
@@ -502,6 +574,9 @@ void Town::react(Creature *creature, Fighter *by) {
 		creature->node->set_animation("death");
 		clear_effects(creature);
 		take_back(creature);
+		if (kind.is_boss()) {
+			beat(creature);
+		}
 		if (kind.mode != CreatureKind::RUN) { // the town learns from every enemy that it beats
 			raise_field_by_making("military", kind.id);
 		} else if (!made.has("hunting " + kind.id + " 1")) { // later ones bring no more than the work itself

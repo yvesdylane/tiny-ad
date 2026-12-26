@@ -207,6 +207,35 @@ void Town::use_skills(Creature *creature) {
 				creature->look_again = 0;
 			}
 			creature->waits[i] = again;
+		} else if (ability->skill == "charge") {
+			if (away < (double)ability->rules["least"] || creature->is_held()) {
+				continue;
+			}
+			creature->waits[i] = again;
+			give_effect(creature, ability);
+		} else if (ability->skill == "converge") { // the next blow
+			if (away > creature->kind->reach || creature->blow > 0) {
+				continue;
+			}
+			creature->waits[i] = again;
+			give_effect(creature, ability);
+		} else if (ability->skill == "slow") { // everyone around it, all the time
+			for (Person *person : find_people(here, ability->rules["reach"])) {
+				give_effect(person, ability);
+			}
+			creature->waits[i] = again;
+			continue;
+		} else if (ability->skill == "fly") {
+			creature->waits[i] = again;
+			creature->aloft = ability->rules["flies"];
+		} else if (!ability->rules.has("works")) {
+			continue;
+		} else { // those of the bosses, see finish_cast()
+			if (away > (double)ability->rules["reach"] || away < (double)ability->rules.get("least", -100)) {
+				continue;
+			}
+			creature->waits[i] = again;
+			cast(creature, ability);
 		}
 		return;
 	}
@@ -357,10 +386,19 @@ void Town::show_lair(CreatureGroup *group) {
 	if (!group->lair) {
 		group->lair = CreatureModel::make_thing(name);
 		group->lair->set_rotation(Vector3(0, group->home.x * 3 + group->home.z, 0)); // any, but always the same
+		if (CreatureKind::find(group->kind).is_boss()) {
+			group->lair->add_child(CreatureModel::make_thing(name + String("_ground")));
+		}
 		if (name == "camp") {
 			group->lair->add_child(fire::make(Transform3D(Basis().scaled(Vector3(1, 1, 1) * 0.9), Vector3(0, 0.25, 0))));
 		}
 		world->add_child(group->lair);
 	}
 	group->lair->set_position(group->home);
+	const String guarded = CreatureKind::find(group->kind).brings.get("model", "");
+	if (!group->treasure && !guarded.is_empty() && count_alive(group) > 0) {
+		group->treasure = CreatureModel::make_thing(guarded);
+		group->treasure->set_position(group->home + Vector3(0, 0, 9).rotated(Vector3(0, 1, 0), group->home.x));
+		world->add_child(group->treasure);
+	}
 }

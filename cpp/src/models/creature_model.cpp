@@ -2,6 +2,7 @@
 
 #include <godot_cpp/classes/animation.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -118,13 +119,21 @@ MeshInstance3D *CreatureModel::make_thing(const String &name) {
 		material->set_specular(0);
 		material->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA_DEPTH_PRE_PASS);
 		material->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
+		material->set_render_priority(name.ends_with("_ground") ? -2 : -1); // or it would be drawn over the fires on it
 		mesh->surface_set_material(0, material);
 	}
 	MeshInstance3D *node = memnew(MeshInstance3D);
 	node->set_mesh(mesh);
-	const bool thin = name == "web" || name == "cobweb" || name == "dust" || name == "marsh";
+	const bool thin = name == "web" || name == "cobweb" || name == "dust" || name == "marsh" || name.ends_with("_ground");
 	node->set_cast_shadows_setting(thin ? GeometryInstance3D::SHADOW_CASTING_SETTING_OFF : GeometryInstance3D::SHADOW_CASTING_SETTING_ON);
 	return node;
+}
+
+Vector3 CreatureModel::get_head() const {
+	const TypedArray<Node> found = find_children("*", "Skeleton3D", true, false);
+	const Skeleton3D *bones = found.is_empty() ? nullptr : Object::cast_to<Skeleton3D>(found[0]);
+	const int head = bones ? bones->find_bone("head") : -1;
+	return head < 0 ? get_global_position() + Vector3(0, get_height(), 0) : (bones->get_global_transform() * bones->get_bone_global_pose(head)).origin;
 }
 
 void CreatureModel::skip_animation() {
@@ -212,7 +221,7 @@ void CreatureModel::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("has_antlers"), &CreatureModel::has_antlers);
 	ClassDB::bind_method(D_METHOD("set_animation", "value", "speed"), &CreatureModel::set_animation, DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("get_animation"), &CreatureModel::get_animation);
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM, "hare,deer,sheep,horse,boar,aurochs,bear,wolf,rat,spider,griffin,goblin,orc,centaur,lizardfolk"), "set_kind", "get_kind");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind", PROPERTY_HINT_ENUM, "hare,deer,sheep,horse,boar,aurochs,bear,wolf,rat,spider,griffin,goblin,orc,centaur,lizardfolk,minotaur,forest_guardian,stone_giant,hydra,dragon"), "set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "coat", PROPERTY_HINT_RANGE, "1,4"), "set_coat", "get_coat");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "antlers"), "set_antlers", "has_antlers");
 }

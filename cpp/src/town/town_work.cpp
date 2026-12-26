@@ -535,6 +535,9 @@ Source *Town::find_source(const Person *person, const Array &kinds) const {
 			continue;
 		}
 		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.length())) * random->randf_range(1, 1.12);
+		if (away > 0 && !(chosen && find_ruler(here)) && find_ruler(place)) {
+			continue; // nobody goes there without being told
+		}
 		if (source->creature && away > 0) { // they stay after the same one, and leave no meat
 			const Creature *creature = source->creature;
 			if (creature->is_alive() && creature->kind->mode != CreatureKind::RUN && source.get() != person->last_used) {
@@ -731,6 +734,9 @@ void Town::finish(Person *person) {
 			const double richer = get_effect(source->creature ? "animals" : person->task == "wood" ? "wood" : person->task == "mine" ? "deposits" : "");
 			source->amount -= amount / (1 + person->get_bonus("spares")) / (1 + richer);
 			if (source->amount < 1) {
+				if (Creature *ruler = person->task == "wood" ? find_ruler(source->node->get_position()) : nullptr) {
+					ruler->group->cut++;
+				}
 				use_up(source);
 			}
 		}
@@ -806,6 +812,7 @@ double Town::get_rate(const Person *person, const String &task) const {
 	if (task == "farm" && person->place) { // each one more is a bit less use, as in 0 A.D.
 		const int farmers = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other->place == person->place && other->task == "farm"; });
 		const double crowding = 1 - (1 - (double)Rules::data()["field_crowding"]) * (1 - get_effect("less_crowding"));
+		rate *= 1 + get_blessing(person->place->node->get_position());
 		rate *= farmers > 1 ? (1 - Math::pow(crowding, farmers)) / (1 - crowding) / farmers : 1.0;
 	}
 	const bool picks = task == "farm" && person->source; // fruit is easy to pick without a tool
@@ -914,6 +921,7 @@ void Town::show_source(Source *source) {
 	const double days = Dictionary(Rules::get("nature")[source->kind]).get("days", 0);
 	const float grown = days > 0 ? CLAMP(1 - source->days_to_grow / days, 0.0, 1.0) : 1;
 	NatureObject *node = source->plant;
+	const Vector3 whole = Vector3(1, 1, 1) * (double)Dictionary(Rules::get("nature")[source->kind]).get("size", 1);
 	const bool bush = source->is_bush(), stump = source->amount <= 0 && !bush && grown < STUMP_TIME;
 	node->set_visible(!source->is_gone());
 	const String kind = stump ? String("tree_stump") : source->kind;
@@ -922,12 +930,12 @@ void Town::show_source(Source *source) {
 		node->set_variant(stump ? 1 : source->variant);
 	}
 	if (source->amount > 0) {
-		node->set_scale(Vector3(1, 1, 1));
+		node->set_scale(whole);
 	} else if (stump) {
 		const float left = CLAMP((STUMP_TIME - grown) / 0.1f, 0.05f, 1.0f);
 		node->set_scale(Vector3(0.6 + 0.4 * left, left, 0.6 + 0.4 * left));
 	} else {
 		const float size = bush ? Math::lerp(0.5f, 1.0f, grown) : Math::lerp(0.1f, 1.0f, (grown - STUMP_TIME) / (1 - STUMP_TIME));
-		node->set_scale(Vector3(size, size, size));
+		node->set_scale(whole * size);
 	}
 }

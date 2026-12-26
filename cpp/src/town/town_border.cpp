@@ -157,6 +157,9 @@ bool Town::walk_border(Person *person) {
 		person->border_next = (person->border_next + 1) % route.size();
 	}
 	person->has_begun = false;
+	for (size_t i = 0; i < route.size() && find_ruler(route[person->border_next], 4); i++) { // around the area of a boss
+		person->border_next = (person->border_next + 1) % route.size();
+	}
 	const Vector3 goal = route[person->border_next];
 	person->facing = goal * 2 - territory.get_middle(); // looks out
 	walk(person, goal);

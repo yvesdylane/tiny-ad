@@ -8,7 +8,7 @@ To rebuild them (needs Python with Pillow and the art folder of 0 A.D.):
 python3 tools/build_animals.py PATH/TO/public/art assets/animals
 ```
 
-The rat, the spider, the griffin, the goblin, the orc, the centaur and the lizardfolk are our own, and so are the places where they live and what their skills leave behind: burrow, web, nest, camp, marsh, cobweb and dust. tools/build_monsters.py makes them, from the shapes and movements in tools/monsters/, and tools/draw_monster_portraits.gd draws their pictures for the panels:
+The rat, the spider, the griffin, the goblin, the orc, the centaur, the lizardfolk, the minotaur, the forest guardian, the stone giant, the hydra and the dragon are our own, and so are the places where they live, their treasures, and what their skills leave behind. tools/build_monsters.py makes them, from the shapes and movements in tools/monsters/, and tools/draw_monster_portraits.gd draws their pictures for the panels:
 
 ```bash
 python3 tools/build_monsters.py assets/animals

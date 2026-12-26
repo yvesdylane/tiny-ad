@@ -148,7 +148,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -314,7 +314,8 @@ public:
 	/// They walk around a building, or stay with people wherever those go.
 	void guard(const std::vector<Person *> &group, Place *place, const std::vector<Person *> &others = {});
 	/// They fight a creature until it is dead or gone, then go on with what they did.
-	void attack(const std::vector<Person *> &group, Creature *creature);
+	/// Everyone goes for the nearest of them, but not all for the same one.
+	void attack(const std::vector<Person *> &group, const std::vector<Creature *> &enemies);
 
 	// The rules of a fight, the same for people and creatures
 	/// Wounds someone. Their defence takes its part. by may be nullptr.
@@ -517,7 +518,7 @@ private:
 
 	// town_creatures.cpp
 	Creature *add_creature(CreatureGroup *group, int coat, bool antlers);
-	void add_groups();
+	void add_groups(bool bosses);
 	float get_distance_to_buildings(const Vector3 &place) const;
 	Vector3 find_home(const CreatureKind &kind) const;
 	void graze(Creature *creature);
@@ -555,6 +556,31 @@ private:
 	void raid(Creature *creature, double delta);
 	void end_raids();
 	void show_lair(CreatureGroup *group);
+
+	// town_bosses.cpp
+	Vector3 find_area(const CreatureKind &kind) const;
+	void fill_area(CreatureGroup *group);
+	/// The living boss that rules this ground, or nullptr.
+	Creature *find_ruler(const Vector3 &place, float beyond = 0) const;
+	double get_blessing(const Vector3 &place) const;
+	void look_around(Creature *creature);
+	void beat(Creature *creature);
+	void plan_revenge(Creature *creature);
+	void begin_revenge();
+	void burn_town(Creature *creature, double delta);
+	Place *find_target(const Creature *creature, float reach) const;
+	void break_down(Creature *creature, double delta);
+	void cast(Creature *creature, const Ability *ability);
+	void finish_cast(Creature *creature);
+	std::vector<Person *> find_people(const Vector3 &place, float reach) const;
+	void show_breath(Creature *creature, const Vector3 &goal);
+	void burn_buildings(const Vector3 &around, float reach, double points);
+	void grow_trees(Creature *creature, const Ability *ability);
+	void throw_rock(Creature *creature, const Ability *ability);
+	void land_rock(const Arrow &rock);
+	void regenerate(Creature *creature, double delta);
+	void advance_blazes(double delta);
+	void advance_thrown(double delta);
 
 	// town_herds.cpp
 	void find_pasture(Place *pen);
@@ -667,6 +693,8 @@ private:
 	double looked = 0; // seconds since look_out()
 	double alarm_quiet = 0; // seconds until an attack is told again
 	std::vector<Arrow> arrows; // that fly
+	std::vector<Blaze> blazes;
+	std::vector<Flash> flashes;
 	double eaten = 0; // part of a food not yet taken from the stock
 	double food_part = 0, losses = 0; // of morale
 	double fame = 0; // morale for the great monsters that the town beat

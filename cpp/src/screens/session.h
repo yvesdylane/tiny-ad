@@ -51,7 +51,7 @@ private:
 		Place *place = nullptr;
 	};
 
-	enum Aim { NOTHING, PATROL, GUARD, REPAIR, FLARE }; // what the next click on the town is for
+	enum Aim { NOTHING, PATROL, GUARD, REPAIR, FLARE, ATTACK }; // what the next click on the town is for
 
 	// session.cpp
 	void select(const Selection &value);
@@ -67,6 +67,7 @@ private:
 	String find_task(const Goal &goal) const;
 	String find_training(const Person *person, const Place *place) const;
 	void give_order(const Goal &goal, Aim what, bool later);
+	void attack(const std::vector<Creature *> &enemies);
 	void train(Place *place);
 	void set_aim(Aim value);
 	void place_building(bool again);

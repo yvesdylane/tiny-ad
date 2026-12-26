@@ -12,6 +12,11 @@ const VIEWS := {
 	"orc": ["idle", 0.0, Vector3(0, 3.9, 0.3), 6.0, 28.0],
 	"centaur": ["idle", 0.0, Vector3(0, 4.6, 1.0), 7.5, 32.0],
 	"lizardfolk": ["idle", 0.0, Vector3(0, 3.4, 0.5), 5.4, 36.0],
+	"minotaur": ["idle", 0.0, Vector3(0, 7.2, 0.8), 9.0, 30.0],
+	"forest_guardian": ["warn", 0.4, Vector3(0, 11, 0.8), 14.0, 28.0],
+	"stone_giant": ["idle", 0.0, Vector3(0, 12.2, 1.0), 17.0, 30.0],
+	"hydra": ["idle", 0.0, Vector3(0, 9.5, 4.5), 25.0, 34.0],
+	"dragon": ["idle", 0.0, Vector3(0, 11.5, 9.0), 17.0, 38.0],
 }
 const SIZE := 256
 

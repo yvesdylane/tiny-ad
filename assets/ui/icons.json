@@ -44,5 +44,6 @@
 	"patrol": 42,
 	"guard": 43,
 	"stop": 44,
-	"back_to_work": 45
+	"back_to_work": 45,
+	"attack": 46
 }
