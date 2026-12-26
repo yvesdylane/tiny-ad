@@ -21,6 +21,7 @@ struct CreatureGroup {
 	Dictionary hoard; // what they stole. Whoever kills the last of them gets it.
 	int next_raid = 0; // the day
 	bool raids = false; // now
+	bool noticed = false; // the town was told what lives there
 	int cut = 0; // trees in the area of a boss that sleeps
 	int revenge = 0; // the day on which a dragon comes to the town. -1 after that
 	Vector3 raided; // where, while they do

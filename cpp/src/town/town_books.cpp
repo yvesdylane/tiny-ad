@@ -48,18 +48,25 @@ Source *Town::add_book(const String &book, const Vector3 &place) {
 	return source;
 }
 
-/// Old walls around the town, each with a book. The farther away, the better.
-void Town::add_ruins() {
-	if (all_known) {
+/// Old walls around the town, each with a book. The farther away, the better. simple is how many have a
+/// book of a field, or -1 for what the rules say. Secret books that the map does not have yet come too.
+void Town::add_ruins(int simple) {
+	Array secret = Dictionary(get_rules()["secret"]).keys();
+	for (int i = secret.size() - 1; i >= 0; i--) {
+		if (placed_secrets.has(secret[i])) {
+			secret.remove_at(i);
+		}
+	}
+	if (all_known || (secret.is_empty() && simple == 0)) {
 		return;
 	}
+	placed_secrets.append_array(secret);
 	if (paths_changed) {
 		find_paths();
 	}
 	std::vector<Vector3> spots;
 	const float reach = get_map_size() * 0.44;
-	const Array secret = Dictionary(get_rules()["secret"]).keys();
-	const int count = (int)get_rules()["simple_in_ruins"] + secret.size();
+	const int count = (simple < 0 ? (int)get_rules()["simple_in_ruins"] : simple) + secret.size();
 	for (int i = 0; i < 800 && (int)spots.size() < count; i++) {
 		const Vector3 spot = Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach));
 		const float apart = get_map_size() * (0.25 - i * 0.00025); // closer when there is little room

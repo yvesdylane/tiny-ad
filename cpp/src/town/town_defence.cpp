@@ -1,0 +1,232 @@
+// Gates that close in an attack, and the people in towers who shoot from there.
+#include "town/town.h"
+#include "rules/rules.h"
+
+#include <algorithm>
+
+using namespace godot;
+
+namespace {
+
+Dictionary get_rules() {
+	return Rules::get("defence");
+}
+
+double get_farther(const Place *place, const Array &by_level) {
+	return by_level[CLAMP(place->node->get_level(), 1, (int)by_level.size()) - 1];
+}
+
+/// How far the walls of a big building are from its middle, more than those of a tower.
+double get_thickness(const Place *place) {
+	const Vector2 plot = Town::get_plot(place->node);
+	return MAX(MIN(plot.x, plot.y) / 2 - 6.5, 0.0);
+}
+
+bool is_gate(const Place *place) {
+	return place->built && !place->gone && place->node->get_kind() == "gate";
+}
+
+} // namespace
+
+/// Creatures that fight or raid in the territory, or close to a gate.
+std::vector<Creature *> Town::find_attackers() const {
+	const Dictionary rules = get_rules();
+	std::vector<Creature *> found;
+	for (const std::unique_ptr<Creature> &creature : creatures) {
+		if (!creature->is_alive() || creature->kind->mode == CreatureKind::RUN || (creature->stage != Creature::FIGHTING && creature->stage != Creature::RAIDING)) {
+			continue;
+		}
+		const Vector3 here = creature->get_position();
+		if (territory.has(here) || std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return is_gate(place.get()) && place->node->get_position().distance_to(here) < (double)rules["gate_watch"]; })) {
+			found.push_back(creature.get());
+		}
+	}
+	return found;
+}
+
+bool Town::is_outside_walls(const Vector3 &place) const {
+	return walls.is_outside(walls.get_open_place(place));
+}
+
+/// Whether walls go all around the middle of the town.
+bool Town::has_ring() const {
+	return !territory.is_empty() && !is_outside_walls(territory.get_middle());
+}
+
+void Town::set_gate_order(Place *gate, GateOrder order) {
+	gate->order = order;
+	update_gates(find_attackers());
+	changed = true;
+}
+
+/// Those who don't fight come inside, and the gates close behind them.
+void Town::begin_attack() {
+	under_attack = true;
+	const bool ring = has_ring();
+	const bool gates = std::any_of(places.begin(), places.end(), [](const std::unique_ptr<Place> &place) { return is_gate(place.get()) && place->order == GateOrder::BY_ITSELF; });
+	if (!ring) {
+		return;
+	}
+	if (gates) {
+		tell("An attack! The gates close once everyone is inside");
+	}
+	for (const std::unique_ptr<Person> &one : people) {
+		Person *person = one.get();
+		if (!person->inside && !person->enemy && !person->runs && !person->refusing && !is_guarding(person) && is_outside_walls(person->get_position())) {
+			run_home(person, person->get_position() + (person->get_position() - territory.get_middle()));
+		}
+	}
+}
+
+/// Whether someone stays outside in an attack, because they are there to fight.
+bool Town::is_guarding(const Person *person) {
+	return person->is_soldier() || person->task == "patrol" || person->was_told;
+}
+
+void Town::update_gates(const std::vector<Creature *> &attackers) {
+	const Dictionary rules = get_rules();
+	const bool ring = has_ring();
+	const bool waits = ring && std::any_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) {
+		return !person->inside && !person->enemy && !is_guarding(person.get()) && person->stage == Person::WALKING && is_outside_walls(person->get_position());
+	});
+	for (const std::unique_ptr<Place> &place : places) {
+		if (!is_gate(place.get())) {
+			continue;
+		}
+		const Vector3 here = place->node->get_position();
+		const auto is_near = [&](const Fighter *fighter, double reach) { return fighter->get_position().distance_to(here) < reach; };
+		bool shut = place->order == GateOrder::CLOSED;
+		if (place->order == GateOrder::BY_ITSELF && under_attack) {
+			const bool enemy_comes = std::any_of(attackers.begin(), attackers.end(), [&](const Creature *creature) { return is_near(creature, rules["gate_closes"]); });
+			const bool in_the_way = std::any_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return !person->inside && is_near(person.get(), 3); });
+			shut = place->shut || enemy_comes || (!waits && !in_the_way);
+		}
+		place->node->set_open(!shut);
+		if (shut != place->shut) {
+			place->shut = shut;
+			paths_changed = changed = true;
+		}
+	}
+}
+
+/// Whether nobody without a weapon should go there now.
+bool Town::is_too_dangerous(const Person *person, const Vector3 &goal) const {
+	return under_attack && (!person->gathering || person->runs) && !is_guarding(person) && has_ring() && is_outside_walls(goal) && !is_outside_walls(person->get_position());
+}
+
+double Town::get_tower_reach(const Place *place) const {
+	const Dictionary shoots = Rules::get_building(place->node->get_kind()).get("shoots", Dictionary());
+	if (shoots.has("reach")) {
+		return shoots["reach"];
+	}
+	const double bow = Dictionary(Dictionary(Rules::get("fighting")["weapons"])["bow"])["reach"];
+	return shoots.is_empty() ? 0.0 : bow * (1 + get_effect("arrows")) * (1 + get_farther(place, shoots["farther"])) + get_thickness(place);
+}
+
+/// How many of those inside can shoot.
+int Town::count_archers(const Place *place) const {
+	const std::vector<Person *> inside = get_inside(place);
+	return std::count_if(inside.begin(), inside.end(), [](const Person *person) { return person->held.kind == "bow"; });
+}
+
+/// The one to shoot at, or nullptr. Nobody can be hit right at the foot of a tower.
+Creature *Town::find_target(const Place *place, double least, double most, bool strongest) const {
+	Creature *best = nullptr;
+	double worth = 0;
+	const Vector3 here = place->node->get_position();
+	for (Creature *creature : find_enemies(here, most)) {
+		const bool fights = creature->stage == Creature::FIGHTING || creature->stage == Creature::RAIDING;
+		if ((!fights && !territory.has(creature->get_position())) || creature->get_position().distance_to(here) < least) {
+			continue; // those who only live near it are left alone
+		}
+		if (!best || (strongest && creature->health > worth)) {
+			best = creature;
+			worth = creature->health;
+		}
+	}
+	return best;
+}
+
+void Town::advance_towers(double delta) {
+	const Dictionary rules = get_rules();
+	for (const std::unique_ptr<Place> &one : places) {
+		Place *place = one.get();
+		const Dictionary shoots = place->built && !place->gone ? (Dictionary)Rules::get_building(place->node->get_kind()).get("shoots", Dictionary()) : Dictionary();
+		if (shoots.is_empty()) {
+			continue;
+		}
+		const std::vector<Person *> inside = get_inside(place);
+		if (inside.empty()) {
+			continue;
+		}
+		if (get_health_share(place) <= (double)rules["leave_at"]) {
+			tell("Everyone leaves the " + String(Rules::get_building(place->node->get_kind())["name"]).to_lower() + " before it falls");
+			set_task(inside, "idle");
+			continue;
+		}
+		const AABB box = place->node->get_bounds();
+		const Vector3 top = place->node->get_position() + Vector3(0, box.get_end().y * (double)shoots.get("height", 0.75), 0);
+		if (shoots.has("hit")) { // one great weapon
+			place->reload = MAX(place->reload - delta, 0.0);
+			if (place->reload > 0 || (int)inside.size() < (int)shoots["people"]) {
+				continue;
+			}
+			place->reload = 0.3; // until they look again
+			if (Creature *target = find_target(place, shoots["least"], shoots["reach"], true)) {
+				Hit hit;
+				hit.points = shoots["hit"];
+				hit.weapon = "bolt";
+				shoot(top, target, hit, nullptr);
+				arrows.back().node->set_scale(Vector3(1, 1, 1) * 2.4);
+				place->reload = shoots["seconds"];
+				raise_field("military", rules["per_shot"]);
+			}
+			continue;
+		}
+		const double foot = get_effect("foot") > 0 ? 0.0 : (double)rules["foot"] + get_thickness(place);
+		for (Person *person : inside) {
+			if (person->held.kind != "bow") {
+				continue;
+			}
+			person->blow = MAX(person->blow - delta, 0.0);
+			if (person->blow > 0) {
+				continue;
+			}
+			person->blow = random->randf_range(0.3, 0.6); // so that they don't all shoot at once
+			const Dictionary weapon = person->get_weapon();
+			if (Creature *target = find_target(place, foot, get_tower_reach(place) * (1 + person->get_bonus("range")), false)) {
+				Hit hit;
+				hit.points = person->get_might(weapon) * (double)weapon["seconds"];
+				hit.weapon = "bow";
+				shoot(top + Vector3(random->randf_range(-1, 1), 0, random->randf_range(-1, 1)), target, hit, person);
+				person->blow = (double)weapon["seconds"] / (1 + person->get_bonus("shots")) * random->randf_range(0.95, 1.05);
+				String news;
+				person->practise(weapon["activity"], weapon["skill"], person->blow / (double)Rules::data()["day_seconds"], 1, 1, random, news);
+				if (!news.is_empty()) {
+					tell(news);
+				}
+			}
+		}
+	}
+}
+
+void Town::advance_defence(double delta) {
+	advance_towers(delta);
+	if ((defence_looked += delta) < 0.5) {
+		return;
+	}
+	const std::vector<Creature *> attackers = find_attackers();
+	quiet = attackers.empty() ? quiet + defence_looked : 0;
+	defence_looked = 0;
+	if (!attackers.empty() && !under_attack) {
+		begin_attack();
+	} else if (under_attack && quiet >= (double)get_rules()["opens_after"]) {
+		under_attack = false;
+		for (const std::unique_ptr<Person> &person : people) { // those who waited can go
+			if (person->stage == Person::WAITING) {
+				person->seconds = 0;
+			}
+		}
+	}
+	update_gates(attackers);
+}

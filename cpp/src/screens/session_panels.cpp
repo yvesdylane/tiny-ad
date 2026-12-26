@@ -587,6 +587,20 @@ void Session::place_details(Control *panel, Place *place) {
 			return { "Animals", KEY_NONE, vformat("They grow only while someone looks after them. One person can care for %d, someone skilled for more.", Rules::get("herding")["per_herder"]) + String(place->pasture.empty() ? " A closed fence that begins and ends at the pen makes a pasture, with room for more." : vformat(" Its pasture is %d squares big.", (int)place->pasture.size())), {},
 				place->count_animals() > 0 && care < 0.05 ? "Nobody is here, so they don't grow. Select people and right click the pen" : "", place->count_animals() > 0 ? vformat("%d%% of them are cared for now.", (int)Math::round(care * 100)) : String() };
 		});
+	} else if (rules.has("shoots") && place->built) {
+		const bool bolts = Dictionary(rules["shoots"]).has("hit");
+		const auto get_text = [town, place, bolts]() -> String {
+			const int archers = town->count_archers(place), inside = town->get_inside(place).size();
+			const int needed = Dictionary(Rules::get_building(place->node->get_kind())["shoots"]).get("people", 1);
+			return bolts ? (inside >= needed ? String("Ready to shoot") : vformat("Needs %d people", needed)) : archers == 1 ? String("1 archer") : itos(archers) + " archers";
+		};
+		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
+		ui::hint(ui::group(panel, Rect2(105, 74, 115, 20)), [town, place, bolts]() -> ui::Hint {
+			return { "Shooting", KEY_NONE, bolts ? String("Its great bow shoots at the strongest enemy it sees, but not at one who is close.") : String("Everyone inside who has a bow shoots, with their own strength and skill. Nobody can hit them there."), {}, "", vformat("It reaches %d far, which the circle on the ground shows. Select people and right click it to send them in.", (int)town->get_tower_reach(place)) };
+		});
+	} else if (kind == "gate" && place->built) {
+		const auto get_text = [place] { return String(place->shut ? "Closed" : "Open"); };
+		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
 	} else if (kind == "pavement") {
 		const auto get_text = [town] { return vformat("%d of %d%%", (int)(town->get_paved_share() * 100), (int)Math::round((double)Rules::get("walking")["paved_share"] * 100)); };
 		value_row(panel, 28, [] { return String("Covered"); }, get_text, LEARNING, [town] { return (float)MIN(town->get_paved_share() / (double)Rules::get("walking")["paved_share"], 1.0); });
@@ -749,6 +763,22 @@ void Session::commands(Control *panel) {
 		const std::vector<Place *> places = selected.places;
 		if (std::any_of(places.begin(), places.end(), [this](const Place *place) { return !game->town->get_inside(place).empty(); })) {
 			list.push_back({ ui::hud_picture("garrison_out"), "Let them out", KEY_U, "Those who work inside stop and come out.", [this] { unload(); } });
+		}
+		std::vector<Place *> gates;
+		std::copy_if(places.begin(), places.end(), std::back_inserter(gates), [](const Place *place) { return place->built && place->node->get_kind() == "gate"; });
+		if (!gates.empty()) {
+			const auto add = [&](const Ref<Texture2D> &picture, const String &name, const String &about, GateOrder order) {
+				const bool chosen = std::all_of(gates.begin(), gates.end(), [order](const Place *gate) { return gate->order == order; });
+				list.push_back({ picture, name, KEY_NONE, about, [this, gates, order] {
+									for (Place *gate : gates) {
+										game->town->set_gate_order(gate, order);
+									}
+									game->refresh();
+								}, chosen });
+			};
+			add(ui::icon("lock"), "Close the gate", "Nobody gets through until you open it, not even your own people.", GateOrder::CLOSED);
+			add(ui::hud_picture("garrison_out"), "Hold the gate open", "It stays open, also in an attack.", GateOrder::OPEN);
+			add(ui::icon("shield"), "Let it close by itself", "Open, but in an attack it closes once everyone is inside, or when enemies come close. It opens again when they are gone.", GateOrder::BY_ITSELF);
 		}
 		if (std::any_of(places.begin(), places.end(), [](const Place *place) { return place->has_rally; })) {
 			list.push_back({ ui::hud_picture("focus"), "Look at the meeting point", KEY_NONE, "Where new people go. Right click the building to remove it.", [this] {

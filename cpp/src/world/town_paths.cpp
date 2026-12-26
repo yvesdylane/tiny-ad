@@ -101,3 +101,30 @@ std::vector<Vector3> TownPaths::find(const Vector3 &from, const Vector3 &to) con
 	}
 	return way;
 }
+
+void TownPaths::find_outside() {
+	const int width = 2 * half;
+	outside.assign(width * width, 0);
+	std::vector<Vector2i> next = { Vector2i(-half, -half) };
+	outside[0] = 1;
+	while (!next.empty()) {
+		const Vector2i square = next.back();
+		next.pop_back();
+		for (const Vector2i &step : { Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1) }) {
+			const Vector2i other = square + step;
+			if (!grid->is_in_boundsv(other)) {
+				continue;
+			}
+			uint8_t &seen = outside[(other.y + half) * width + other.x + half];
+			if (!seen && !grid->is_point_solid(other)) {
+				seen = 1;
+				next.push_back(other);
+			}
+		}
+	}
+}
+
+bool TownPaths::is_outside(const Vector3 &place) const {
+	const Vector2i square = get_square(place);
+	return outside.empty() || outside[(square.y + half) * 2 * half + square.x + half];
+}

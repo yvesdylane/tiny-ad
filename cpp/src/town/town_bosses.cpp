@@ -28,14 +28,16 @@ Vector3 get_front(const Creature *creature, const Vector3 &goal) {
 
 /// A wide open place far from the town, best at the edge of the round map.
 Vector3 Town::find_area(const CreatureKind &kind) const {
-	const float reach = get_map_size() * (double)Rules::get("wild")["map_part"] - kind.area * 0.6f;
+	const float reach = get_map_size() * (double)Rules::get("wild")["map_part"] - kind.area * 0.4f;
 	Vector3 best = Vector3(0, 0, reach);
 	double least = 1e9;
 	for (int i = 0; i < 400; i++) {
 		const Vector3 spot = Vector3(reach * Math::sqrt(random->randf_range(0.2, 1)), 0, 0).rotated(UP, random->randf_range(0, Math::TAU));
 		double wrong = MAX(kind.area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + (reach - spot.length()) * 0.1;
 		for (int k = 0; k < 12; k++) {
-			wrong += territory.has(spot + Vector3(kind.area + 3, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
+			for (const float beyond : { 2.0f, 6.0f, 10.0f }) { // guards walk along the border
+				wrong += territory.has(spot + Vector3(kind.area + beyond, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
+			}
 		}
 		for (const std::unique_ptr<CreatureGroup> &other : groups) {
 			const CreatureKind &one = CreatureKind::find(other->kind);
@@ -120,8 +122,9 @@ void Town::look_around(Creature *creature) {
 	bool works = false;
 	for (const std::unique_ptr<Person> &person : people) {
 		const float away = person->get_position().distance_to(group->home);
-		if (away < kind.area + NOTICE && person->can_be_hurt()) {
-			tell(kind.brings.get("notice", ""), "area " + kind.id);
+		if (!group->noticed && away < kind.area + NOTICE && person->can_be_hurt()) {
+			group->noticed = true;
+			tell(kind.brings.get("notice", ""));
 		}
 		works = works || (away < kind.area && person->stage == Person::WORKING && person->task == String(kind.wakes.get("task", "-")));
 	}

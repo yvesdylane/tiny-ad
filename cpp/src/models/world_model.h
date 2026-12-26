@@ -34,8 +34,10 @@ protected:
 	static void _bind_methods();
 
 	virtual String get_folder() const { return ""; }
+	/// What one clicks on and walks against. An open gate counts as closed.
+	virtual Ref<Mesh> get_solid_mesh() const;
 	virtual String get_file() const { return kind; }
-	const LocalVector<Ref<Mesh>> &get_meshes() const;
+	const LocalVector<Ref<Mesh>> &get_meshes(const String &file) const;
 	void set_number(int value);
 	void show_model();
 	void show_team();
@@ -63,7 +65,7 @@ public:
 	void set_level(int value) { set_number(value); }
 	int get_level() const { return number; }
 	/// How many levels this kind of building has.
-	int get_level_count() const { return get_meshes().size(); }
+	int get_level_count() const { return get_meshes(get_file()).size(); }
 
 	/// What is drawn from one point to another: "wall", "fence" or "pavement". Gates belong to the
 	/// line that they stand in. Empty for the other buildings.
@@ -78,7 +80,7 @@ public:
 	void set_length(float value);
 	float get_length() const { return length; }
 	bool is_short() const { return is_line() && !is_gate(kind) && length < WALL_LENGTH * 0.75; }
-	/// Fence gates open for people.
+	/// A gate with its doors open.
 	void set_open(bool value);
 	/// How much of it stands above the ground, from 0 to 1.
 	void set_rise(float value);
@@ -86,6 +88,7 @@ public:
 protected:
 	static void _bind_methods();
 	String get_folder() const override { return "buildings"; }
+	Ref<Mesh> get_solid_mesh() const override;
 	String get_file() const override { return is_short() ? String(kind + String("_short")) : open ? String(kind + String("_open")) : kind; }
 
 private:
@@ -101,7 +104,7 @@ public:
 	NatureObject() { kind = "oak"; }
 	void set_variant(int value) { set_number(value); }
 	int get_variant() const { return number; }
-	int get_variant_count() const { return get_meshes().size(); }
+	int get_variant_count() const { return get_meshes(get_file()).size(); }
 
 protected:
 	static void _bind_methods();

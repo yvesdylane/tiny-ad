@@ -29,6 +29,9 @@ struct PenAnimal {
 	double seconds = 0; // until it walks on, or is taken away
 };
 
+/// What the player told a gate to do.
+enum class GateOrder { BY_ITSELF, OPEN, CLOSED };
+
 struct Place {
 	Building *node = nullptr;
 	bool built = true; // false while it is a building site
@@ -47,6 +50,10 @@ struct Place {
 	Dictionary paid; // for all its levels. Empty when it was there from the beginning.
 	Dictionary spending; // on the work that is not finished
 	bool moving = false; // a building that stood elsewhere, and is closed until it stands again
+
+	GateOrder order = GateOrder::BY_ITSELF; // of a gate
+	bool shut = false; // a gate that nobody gets through now
+	double reload = 0; // seconds until its great bow can shoot again
 
 	double harm = 0; // points of health that it lost
 	double hit = 1000; // seconds since it was damaged
@@ -135,7 +142,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -166,6 +173,7 @@ public:
 	std::vector<std::unique_ptr<Creature>> creatures;
 	std::vector<std::unique_ptr<Recruit>> recruits;
 	Array books; // that wait to be read
+	Array placed_secrets; // the secret books that the map got
 	Dictionary known; // the secret books that were read
 	bool all_known = false; // in single battles there is no time to look for books. Set before begin().
 	std::vector<Notice> notices;
@@ -310,6 +318,12 @@ public:
 	void shoot(const Vector3 &from, Fighter *target, const Hit &hit, Fighter *archer);
 	/// Creatures near a place that fight, or would attack people. The nearest first.
 	std::vector<Creature *> find_enemies(const Vector3 &near, float reach) const;
+	/// Opens or closes a gate, or lets it close by itself in an attack.
+	void set_gate_order(Place *gate, GateOrder order);
+	bool is_under_attack() const { return under_attack; }
+	/// How far a tower shoots, and how many inside have a bow.
+	double get_tower_reach(const Place *place) const;
+	int count_archers(const Place *place) const;
 	Vector3 alarm; // where someone was hurt last
 	double alarm_left = 0; // seconds that this is shown
 
@@ -561,12 +575,24 @@ private:
 	void restore_herd(Place *pen, const Array &list);
 	static bool has_nothing_to_do(const Person *person);
 
+	// town_defence.cpp
+	std::vector<Creature *> find_attackers() const;
+	bool is_outside_walls(const Vector3 &place) const;
+	bool has_ring() const;
+	void begin_attack();
+	static bool is_guarding(const Person *person);
+	void update_gates(const std::vector<Creature *> &attackers);
+	bool is_too_dangerous(const Person *person, const Vector3 &goal) const;
+	Creature *find_target(const Place *place, double least, double most, bool strongest) const;
+	void advance_towers(double delta);
+	void advance_defence(double delta);
+
 	// town_damage.cpp
 	void repair(Place *place, double seconds);
 	void show_damage(Place *place);
 
 	// town_books.cpp
-	void add_ruins();
+	void add_ruins(int simple);
 	NatureObject *add_ruin(int variant, const Vector3 &position, float turn);
 	void take_book(Person *person);
 	Place *find_book_place(const Vector3 &from) const;
@@ -631,6 +657,9 @@ private:
 	SubViewport *map = nullptr;
 	int portraits_to_draw = 0;
 	TownPaths paths;
+	TownPaths walls; // where only buildings are in the way, and gates are closed
+	bool under_attack = false;
+	double quiet = 0, defence_looked = 0; // seconds without attackers, and since find_attackers()
 	Territory territory;
 	MeshInstance3D *border = nullptr;
 	bool paths_changed = true, changed = false, map_changed = false;

@@ -17,6 +17,10 @@
 		"about": "How much health a building of level 1 has: 600 when it does not say, 0 when nothing can damage it. per_level: more with each level. Builders win back so much in a second, each of them. They wait so many seconds after the last blow, unless the player sends them. burns: at these shares of its health one more fire is seen.",
 		"health": 600, "per_level": 0.6, "repair": 7, "wait": 10, "burns": [0.7, 0.4, 0.2], "morale": -2
 	},
+	"defence": {
+		"about": "An attack begins when a creature fights in the territory, or so close to a gate: gate_watch. gate_closes: an enemy so close closes a gate even when someone is still outside. opens_after: seconds without enemies. leave_at: at this share of its health everyone leaves a tower. foot: enemies closer than this are safe from its arrows until technology changes that. In a building, shoots says who shoots: with farther everyone inside with a bow, by so much farther at each level; with hit one great bow, from least to reach. apart: towers can't stand closer to each other.",
+		"gate_watch": 30, "gate_closes": 14, "opens_after": 10, "leave_at": 0.1, "foot": 5, "per_shot": 0.05
+	},
 	"border": {
 		"about": "Territory is how far from its middle a building of each level makes the border reach. Small buildings have half the way of 0 A.D. and half their own size, the town centre has less, as the maps are smaller. Resistance and recovery are the capture points of 0 A.D. and those won back in a second: 500 and 5 when a building does not say. Outside the border a building has only a share of them, and only guards win them back. The share rises with the levels of the town centre and the military.",
 		"resistance": 500, "recovery": 5, "per_guard": 1, "per_level": 0.25,
@@ -49,13 +53,13 @@
 			"levels": [["Trains archers"], ["Trains archers faster", 140, 60, 15], ["Trains archers the fastest", 300, 220, 35]] },
 		"stable": { "name": "Stable", "health": 900, "tab": 0, "task": "train_ride", "cost": { "wood": 90 }, "info": "Riders train here.", "needs": { "building": 2, "farming": 2 }, "territory": [36], "recovery": 10, "plot": [22, 22],
 			"levels": [["Trains riders"], ["Trains riders faster", 150, 60, 15], ["Trains riders the fastest", 320, 220, 35]] },
-		"watchtower": { "name": "Watchtower", "health": 800, "tab": 0, "cost": { "wood": 70 }, "info": "Guards see enemies from far away.", "territory": [13, 21, 21], "recovery": 10, "plot": [10, 10],
-			"levels": [["Sees far"], ["Sees farther", 60, 90, 10], ["Sees the farthest", 120, 260, 25]] },
+		"watchtower": { "name": "Watchtower", "health": [400, 1000, 1400], "tab": 0, "task": "man", "places": [3, 5, 7], "shoots": { "farther": [0.1, 0.2, 0.3] }, "apart": 20, "cost": { "wood": 70 }, "info": "Archers inside shoot at enemies, and nobody can hit them there. An empty tower does not shoot. Two of them can't stand close together.", "territory": [13, 21, 21], "recovery": 10, "plot": [10, 10],
+			"levels": [["Room for 3 archers"], ["Room for 5, arrows fly farther", 60, 90, 10], ["Room for 7, arrows fly the farthest", 120, 260, 25]] },
 		"wall": { "name": "Wall", "health": 1200, "tab": 0, "cost": { "wood": 20 }, "info": "Keeps enemies out. Draw it from one end to the other: the longer it is, the more it costs.", "territory": [17], "plot": [14.7, 5],
 			"levels": [["Wooden wall"], ["Stone wall", 0, 40, 10], ["Strong stone wall", 0, 90, 25]] },
-		"wall_tower": { "name": "Wall tower", "health": 1500, "tab": 0, "cost": { "wood": 40 }, "info": "Makes a wall stronger. On a wall that stands already it costs a fifth less.", "needs": { "building": 2 }, "territory": [17], "plot": [7, 7],
-			"levels": [["Wooden tower"], ["Stone tower", 20, 60, 10], ["Strong stone tower", 40, 140, 25]] },
-		"gate": { "name": "Gate", "health": 1200, "tab": 0, "cost": { "wood": 50 }, "info": "Lets your people through the wall. In a wall that stands already it costs a fifth less.", "territory": [17], "plot": [14.7, 6],
+		"wall_tower": { "name": "Wall tower", "health": [1000, 2500, 4000], "tab": 0, "task": "man", "places": [2, 4, 6], "shoots": { "farther": [0.1, 0.2, 0.3] }, "cost": { "wood": 40 }, "info": "Part of a wall. Archers inside shoot at enemies, and nobody can hit them there. On a wall that stands already it costs a fifth less.", "needs": { "building": 2 }, "territory": [17], "plot": [7, 7],
+			"levels": [["Room for 2 archers"], ["Room for 4, arrows fly farther", 20, 60, 10], ["Room for 6, arrows fly the farthest", 40, 140, 25]] },
+		"gate": { "name": "Gate", "health": 1200, "tab": 0, "cost": { "wood": 50 }, "info": "Lets your people through the wall, and closes by itself in an attack. You can also close it. In a wall that stands already it costs a fifth less.", "territory": [17], "plot": [14.7, 6],
 			"levels": [["Wooden gate"], ["Stone gate", 40, 80, 10], ["Strong stone gate", 80, 180, 25]] },
 		"fence": { "name": "Small fence", "health": 80, "tab": 1, "small": true, "early": true, "cost": { "wood": 4 }, "info": "Separates parts of the town, or makes a pasture when it begins and ends at an animal pen. It stops no enemy. Draw it from one end to the other.", "plot": [14.7, 1.4] },
 		"fence_gate": { "name": "Fence gate", "health": 80, "tab": 1, "small": true, "early": true, "cost": { "wood": 3 }, "info": "Opens by itself for your people. It also goes into a fence that stands already.", "plot": [14.7, 1.8] },
@@ -67,6 +71,8 @@
 		"planted_tree": { "name": "Young tree", "health": 0, "tab": 1, "small": true, "plants": "young_tree", "cost": { "wood": 3 }, "info": "Gives a little wood after 11 days, again and again.", "needs": { "woodcutting": 3 }, "plot": [3, 3] },
 		"house_of_healing": { "name": "House of healing", "health": 700, "tab": 1, "book": "herbs", "cost": { "wood": 100, "stone": 60 }, "info": "All wounds in the town heal three times as fast.", "needs": { "general": 2, "building": 2 }, "heals": 3, "territory": [20], "plot": [22, 20], "levels": [["Heals the wounded"]] },
 		"library": { "name": "Library", "health": 900, "tab": 1, "book": "books", "cost": { "wood": 150, "stone": 200 }, "info": "Your scholars count double.", "needs": { "general": 3, "building": 3 }, "scholars": 2, "territory": [34], "plot": [22, 20], "levels": [["Scholars count double"]] },
+		"bolt_tower": { "name": "Bolt tower", "health": 1400, "tab": 1, "book": "bolts", "task": "man", "places": [2], "shoots": { "hit": 100, "seconds": 4, "least": 15, "reach": 45, "people": 2, "height": 0.8 }, "apart": 20, "cost": { "stone": 100, "iron": 50 }, "info": "Two people inside shoot one very strong bolt at the strongest enemy, but not at one who is close.", "needs": { "general": 3, "building": 4 }, "territory": [13], "recovery": 10, "plot": [13, 13], "levels": [["Shoots great bolts"]] },
+		"fortress": { "name": "Fortress", "health": 5200, "tab": 1, "task": "man", "places": [20], "shoots": { "farther": [0.3] }, "cost": { "wood": 150, "stone": 300 }, "info": "The strongest building. It has room for 20 people, whose archers shoot, and pushes your border far out.", "needs": { "general": 3, "building": 4, "military": 3 }, "territory": [57], "resistance": 4000, "recovery": 40, "plot": [35, 33], "levels": [["Room for 20 people"]] },
 		"camp": { "name": "Camp", "health": 300, "outdoors": true, "about": "A home for the first five people. It keeps 150 of each thing.", "room": [5], "territory": [37], "plot": [16, 14], "levels": [["Where it began"]] }
 	}
 }

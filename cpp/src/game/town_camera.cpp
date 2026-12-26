@@ -231,6 +231,7 @@ TownCamera::Sight TownCamera::see(const Town *town, const Vector2 &point) const 
 	for (int i = 0; i < 8 && !found.place && !found.source; i++) { // just beside something thin or small
 		const Sight beside = find_model(town, point + Vector2(reach, 0).rotated(i * Math::TAU / 8));
 		found.source = beside.source;
+		found.place = beside.place && Building::is_gate(beside.place->node->get_kind()) ? beside.place : nullptr; // between its doors
 	}
 	return found;
 }

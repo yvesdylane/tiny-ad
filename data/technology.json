@@ -20,6 +20,7 @@
 		],
 		"secret": {
 			"herbs": { "name": "Book of herbs", "building": "house_of_healing", "school": 2, "general": 2 },
+			"bolts": { "name": "Book of bolts", "building": "bolt_tower", "school": 2, "general": 3 },
 			"books": { "name": "Book of books", "building": "library", "school": 3, "general": 3 }
 		}
 	},
@@ -60,7 +61,7 @@
 		"building": { "name": "Building", "icon": "calipers", "work": 1, "school": 4, "from": "Building and upgrading", "classes": ["Builder"], "who": "a builder", "skills": ["building"], "opens": [
 			[{ "icon": "calipers", "text": "Call builders directly" }, { "icon": "house", "text": "Houses and walls at level 2 directly", "needs": { "general": 2 } }, { "icon": "temple", "text": "Temple, wall tower, pavement" }],
 			[{ "icon": "build", "text": "Half of the material back from what you destroy", "does": { "back": 0.5 } }, { "icon": "advance", "text": "Upgrades to level 3" }, { "icon": "barracks", "text": "Anything at level 2 directly", "needs": { "general": 3 } }],
-			[{ "icon": "wheelbarrow", "text": "Move buildings", "needs": { "general": 3 }, "does": { "move": 1 } }, { "icon": "house", "text": "Houses and walls at level 3 directly", "needs": { "general": 4 } }, { "icon": "watchtower", "text": "Towers shoot at their own foot", "later": true }],
+			[{ "icon": "wheelbarrow", "text": "Move buildings", "needs": { "general": 3 }, "does": { "move": 1 } }, { "icon": "house", "text": "Houses and walls at level 3 directly", "needs": { "general": 4 } }, { "icon": "watchtower", "text": "Towers shoot at their own foot", "does": { "foot": 1 } }, { "icon": "watchtower", "text": "Fortress, and the bolt tower with its book", "needs": { "general": 3 } }],
 			[{ "icon": "build", "text": "Three quarters of the material back", "does": { "back": 0.25 } }, { "icon": "town_centre", "text": "Anything at level 3 directly", "needs": { "general": 5 } }]
 		] },
 		"hunting": { "name": "Hunting", "icon": "arrow", "work": 1, "school": 2, "from": "Hunting animals", "classes": ["Hunter", "Archer"], "who": "a hunter", "skills": ["archery"], "opens": [

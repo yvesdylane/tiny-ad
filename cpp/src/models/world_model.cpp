@@ -61,8 +61,8 @@ void WorldModel::free_library() {
 	}
 }
 
-const LocalVector<Ref<Mesh>> &WorldModel::get_meshes() const {
-	const String path = "res://assets/world/" + get_folder() + "/" + get_file() + ".glb";
+const LocalVector<Ref<Mesh>> &WorldModel::get_meshes(const String &file) const {
+	const String path = "res://assets/world/" + get_folder() + "/" + file + ".glb";
 	if (const LocalVector<Ref<Mesh>> *existing = library.getptr(path)) {
 		return *existing;
 	}
@@ -136,7 +136,7 @@ void WorldModel::show_model() {
 		model = memnew(MeshInstance3D);
 		add_child(model, false, INTERNAL_MODE_FRONT);
 	}
-	const LocalVector<Ref<Mesh>> &meshes = get_meshes();
+	const LocalVector<Ref<Mesh>> &meshes = get_meshes(get_file());
 	model->set_mesh(meshes.is_empty() ? Ref<Mesh>() : meshes[MIN(number, (int)meshes.size()) - 1]);
 	show_team();
 	for (MeshInstance3D *fire : fires) {
@@ -159,8 +159,21 @@ void WorldModel::set_lit(bool value) {
 	}
 }
 
+Ref<Mesh> WorldModel::get_solid_mesh() const {
+	return model ? model->get_mesh() : Ref<Mesh>();
+}
+
+Ref<Mesh> Building::get_solid_mesh() const {
+	if (!open || !is_gate(kind)) {
+		return WorldModel::get_solid_mesh();
+	}
+	const LocalVector<Ref<Mesh>> &meshes = get_meshes(kind);
+	return meshes.is_empty() ? Ref<Mesh>() : meshes[MIN(number, (int)meshes.size()) - 1];
+}
+
 AABB WorldModel::get_bounds() const {
-	return model && model->get_mesh().is_valid() ? model->get_mesh()->get_aabb() : AABB();
+	const Ref<Mesh> mesh = get_solid_mesh();
+	return mesh.is_valid() ? mesh->get_aabb() : AABB();
 }
 
 float WorldModel::find_hit(const Vector3 &from, const Vector3 &way) const {
@@ -169,7 +182,7 @@ float WorldModel::find_hit(const Vector3 &from, const Vector3 &way) const {
 	if (!is_visible() || !get_bounds().intersects_ray(start, line)) {
 		return -1;
 	}
-	const Ref<Mesh> mesh = model->get_mesh();
+	const Ref<Mesh> mesh = get_solid_mesh();
 	if (!faces.has(mesh)) {
 		faces.insert(mesh, mesh->get_faces());
 	}

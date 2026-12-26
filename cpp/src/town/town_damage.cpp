@@ -9,8 +9,9 @@ using namespace godot;
 
 double Town::get_health(const Place *place) const {
 	const Dictionary rules = Rules::get("damage");
-	const double full = Rules::get_building(place->node->get_kind()).get("health", rules["health"]);
-	return full * (1 + (double)rules["per_level"] * (place->node->get_level() - 1)) * (place->built ? 1.0 : MAX(place->get_progress(), 0.1));
+	const Variant health = Rules::get_building(place->node->get_kind()).get("health", rules["health"]);
+	const double full = health.get_type() == Variant::ARRAY ? (double)get_by_level(place, health) : (double)health;
+	return full * (health.get_type() == Variant::ARRAY ? 1.0 : 1 + (double)rules["per_level"] * (place->node->get_level() - 1)) * (place->built ? 1.0 : MAX(place->get_progress(), 0.1));
 }
 
 double Town::get_health_share(const Place *place) const {

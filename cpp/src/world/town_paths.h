@@ -18,6 +18,9 @@ public:
 
 	/// The corners of the way, without the start. Ends on the open square nearest to the goal.
 	std::vector<Vector3> find(const Vector3 &from, const Vector3 &to) const;
+	/// Finds what can be reached from the edge of the map. The rest is inside walls.
+	void find_outside();
+	bool is_outside(const Vector3 &place) const;
 	Vector3 get_open_place(const Vector3 &near) const;
 
 private:
@@ -28,6 +31,7 @@ private:
 
 	Ref<AStarGrid2D> grid;
 	int half = 0;
+	std::vector<uint8_t> outside; // by square
 };
 
 } // namespace godot
