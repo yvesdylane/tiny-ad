@@ -563,6 +563,17 @@ void Session::place_details(Control *panel, Place *place) {
 	} else if (kind == "house") {
 		const Array by_level = rules["room"];
 		ui::paragraph(panel, vformat("Room for %d people", by_level[CLAMP(level, 1, (int)by_level.size()) - 1]), Rect2(105, 76, 115, 24), 14, ui::TEXT);
+	} else if (kind == "animal_pen" && place->built) {
+		const auto get_text = [town, place] {
+			const int grown = place->count_animals("", true);
+			return vformat(grown > 0 ? "%d of %d" : "%d of %d animals", place->count_animals(), town->get_pen_room(place)) + (grown > 0 ? vformat(", %d grown", grown) : String());
+		};
+		keep(ui::text(panel, get_text(), Rect2(101, 78, 122, 16), 13), get_text);
+		ui::hint(ui::group(panel, Rect2(101, 76, 122, 20)), [town, place]() -> ui::Hint {
+			const double care = town->get_care(place);
+			return { "Animals", KEY_NONE, vformat("They grow only while someone looks after them. One person can care for %d, someone skilled for more.", Rules::get("herding")["per_herder"]) + String(place->pasture.empty() ? " A closed fence that begins and ends at the pen makes a pasture, with room for more." : vformat(" Its pasture is %d squares big.", (int)place->pasture.size())), {},
+				place->count_animals() > 0 && care < 0.05 ? "Nobody is here, so they don't grow. Select people and right click the pen" : "", place->count_animals() > 0 ? vformat("%d%% of them are cared for now.", (int)Math::round(care * 100)) : String() };
+		});
 	} else if (kind == "pavement") {
 		const auto get_text = [town] { return vformat("%d of %d%%", (int)(town->get_paved_share() * 100), (int)Math::round((double)Rules::get("walking")["paved_share"] * 100)); };
 		value_row(panel, 28, [] { return String("Covered"); }, get_text, LEARNING, [town] { return (float)MIN(town->get_paved_share() / (double)Rules::get("walking")["paved_share"], 1.0); });
@@ -787,6 +798,9 @@ void Session::right_panel(Control *panel) {
 		melt_buttons(panel, recruits ? 2 : 1, forge);
 	}
 	const bool alike = std::all_of(selected.places.begin(), selected.places.end(), [this](const Place *place) { return place->node->get_kind() == selected.places[0]->node->get_kind(); });
+	if (alike && selected.places[0]->node->get_kind() == "animal_pen" && selected.places[0]->built) {
+		herd_buttons(panel, selected.places[0]);
+	}
 	if (alike && selected.places[0]->node->get_kind() == "school" && selected.places[0]->built) {
 		const Array order = Rules::data()["field_order"];
 		for (int i = 0; i < order.size() && i < 10; i++) {
@@ -808,6 +822,62 @@ void Session::right_panel(Control *panel) {
 	if (alike) {
 		upgrade_button(panel, 3);
 	}
+}
+
+/// Young animals to buy, and what happens to the grown ones.
+void Session::herd_buttons(Control *panel, Place *pen) {
+	const Dictionary rules = Rules::get("herding"), all = rules["animals"];
+	const Array kinds = all.keys();
+	for (int i = 0; i < kinds.size() && i < 10; i++) {
+		const String kind = kinds[i];
+		const Dictionary animal = all[kind];
+		Dictionary cost;
+		cost["food"] = animal["food"];
+		const String missing = game->town->find_missing_to_raise(pen, kind);
+		const int count = pen->count_animals(kind), grown = pen->count_animals(kind, true);
+		ui::IconButton button;
+		button.picture = ui::hud_picture(kind);
+		button.count = count > 0 ? itos(count) : String();
+		button.state = missing.is_empty() ? ui::IconButton::READY : missing == game->town->find_missing(cost) ? ui::IconButton::TOO_EXPENSIVE : ui::IconButton::LOCKED;
+		button.action = [this, pen, kind] {
+			const int times = Input::get_singleton()->is_key_pressed(KEY_SHIFT) ? 5 : 1;
+			for (int k = 0; k < times && !pen->gone; k++) {
+				const String missing = game->town->find_missing_to_raise(pen, kind);
+				if (!missing.is_empty()) {
+					game->town->tell(missing);
+					break;
+				}
+				game->town->raise_animal(pen, kind);
+			}
+			game->refresh();
+		};
+		button.hint = [this, pen, kind, animal, cost]() -> ui::Hint {
+			const String missing = game->town->find_missing_to_raise(pen, kind);
+			return { "Young " + String(animal["name"]).to_lower(), KEY_NONE, vformat("Gives %d food when it is grown, after %d days with someone who looks after it.", animal["meat"], animal["days"]), cost, missing == game->town->find_missing(cost) ? String() : missing, "Shift and click for 5." };
+		};
+		ui::icon_button(panel, get_slot(i, 0), button);
+		if (grown > 0) {
+			ui::IconButton use;
+			use.picture = ui::hud_picture(kind);
+			use.over = ui::hud_picture("upgrade");
+			use.count = itos(grown);
+			use.action = [this, pen, kind] {
+				game->town->use_animal(pen, kind);
+				game->refresh();
+			};
+			use.hint = [animal]() -> ui::Hint { return { "Use a grown " + String(animal["name"]).to_lower(), KEY_NONE, vformat("Those who work here bring its %d food to a store.", animal["meat"]) }; };
+			ui::icon_button(panel, get_slot(i, 1), use);
+		}
+	}
+	ui::IconButton keep;
+	keep.picture = ui::icon("basket");
+	keep.chosen = !pen->keeps_grown;
+	keep.action = [this, pen] {
+		pen->keeps_grown = !pen->keeps_grown;
+		game->refresh();
+	};
+	keep.hint = [pen]() -> ui::Hint { return { pen->keeps_grown ? "Grown animals are kept" : "Grown animals are used", KEY_NONE, pen->keeps_grown ? "They wait until you use them. Click to let the herders do it." : "The herders use them for food as soon as they are grown. Click to decide it yourself." }; };
+	ui::icon_button(panel, get_slot(9, 0), keep);
 }
 
 void Session::building_buttons(Control *panel) {

@@ -230,7 +230,7 @@ void Town::raise_fields_by_work(double days) {
 			const bool away = person->school_days > 0 || person->gathering || person->refusing || person->stage == Person::WAITING || person->stage == Person::RESTING;
 			const Dictionary work = Rules::get_task(person->task);
 			const String field = fights ? String("military") : String(work["field"]);
-			if ((away && !fights) || field != String(names[i]) || (person->task == "forge" && !person->order)) {
+			if ((away && !fights) || field != String(names[i]) || has_nothing_to_do(person.get())) {
 				continue;
 			}
 			const String skill = fights ? person->get_weapon()["skill"] : work.get("skill", "");

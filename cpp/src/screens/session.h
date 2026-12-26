@@ -109,6 +109,7 @@ private:
 	void source_details(Control *panel, Source *source);
 	void many_details(Control *panel);
 	void commands(Control *panel);
+	void herd_buttons(Control *panel, Place *pen);
 	void building_buttons(Control *panel);
 	void class_buttons(Control *panel, int row);
 	void item_buttons(Control *panel, int row, Place *forge);

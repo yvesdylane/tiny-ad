@@ -58,6 +58,7 @@ bool Town::advance(double delta) {
 	alarm_left = MAX(alarm_left - delta, 0.0);
 	alarm_quiet = MAX(alarm_quiet - delta, 0.0);
 	advance_creatures(delta);
+	advance_herds(delta);
 	advance_recruits(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
@@ -379,6 +380,10 @@ void Town::decide_work(Person *person, const Place *was_in) {
 		const Vector3 spot = Vector3(random->randf_range(-half.x, half.x), 0, random->randf_range(-half.y, half.y)) * 0.75;
 		person->facing = center + spot.rotated(UP, turn) + Vector3(random->randf_range(-1, 1), 0, random->randf_range(-1, 1));
 		walk(person, center + spot.rotated(UP, turn));
+	} else if (task == "herd") {
+		const Vector3 spot = place->node->get_transform().orthonormalized().xform(find_pen_spot(place, false));
+		person->facing = spot + (center - spot) * 0.5;
+		walk(person, spot);
 	} else if (task == "build") { // somewhere along the walls
 		const float along = random->randf_range(-1, 1);
 		const Vector3 sides[] = { Vector3(half.x, 0, half.y * along), Vector3(-half.x, 0, half.y * along), Vector3(half.x * along, 0, half.y), Vector3(half.x * along, 0, -half.y) };
@@ -631,6 +636,8 @@ void Town::arrive(Person *person) {
 		}
 		if (!collecting.is_empty()) {
 			person->seconds = (double)collecting["seconds"] * get_load(person);
+		} else if (task == "herd") {
+			person->seconds = Rules::get("herding")["tend_seconds"];
 		} else if (task == "patrol") {
 			const bool border = is_on_border(person) && !territory.is_empty();
 			person->seconds = person->guarded ? 1.0 : !border ? random->randf_range(2, 5) : is_close_behind(person) ? 5.0 : 1.0;
@@ -666,6 +673,9 @@ void Town::finish(Person *person) {
 			decide(person);
 		}
 		return;
+	}
+	if (person->task == "herd" && person->school_days <= 0) {
+		tend(person);
 	}
 	if (person->source || person->task == "farm") {
 		int amount = get_load(person);

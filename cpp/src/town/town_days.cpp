@@ -21,6 +21,7 @@ void Town::pass_time(double seconds) {
 		learn(person, days);
 	}
 	raise_fields_by_work(days);
+	grow_animals(days);
 	for (const std::unique_ptr<Source> &source : sources) {
 		if (source->days_to_grow > 0) {
 			source->days_to_grow -= days * (source->is_bush() ? 1 + get_effect("fruit") : 1.0);
@@ -98,6 +99,11 @@ void Town::eat(double days) {
 	generous_days = CLAMP(generous_days + (now > (int)rules["too_much_over"] ? days : -2 * days), 0.0, most);
 }
 
+/// Whether someone stands at an empty anvil or in an empty pen.
+bool Town::has_nothing_to_do(const Person *person) {
+	return (person->task == "forge" && !person->order) || (person->task == "herd" && (!person->place || (person->place->herd.empty() && person->place->meat < 1)));
+}
+
 void Town::learn(Person *person, double days) {
 	if (person->school_days > 0) {
 		if (person->stage != Person::WORKING) {
@@ -116,7 +122,7 @@ void Town::learn(Person *person, double days) {
 	if ((person->task == "idle" && !at_school) || person->stage == Person::WAITING || person->gathering || person->refusing) {
 		return;
 	}
-	if (person->task == "forge" && !person->order) {
+	if (has_nothing_to_do(person)) {
 		return; // nothing to learn from an empty anvil
 	}
 	if (person->enemy && !stalks(person)) { // a real fight teaches the weapon

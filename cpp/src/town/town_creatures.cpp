@@ -113,6 +113,9 @@ Vector3 Town::find_home(const CreatureKind &kind) const {
 		}
 		// The fewer things are wrong with it, the better.
 		int wrong = away > kind.away[1] ? 4 : 0;
+		for (int k = 0; k < 8 && kind.is_dangerous(); k++) { // it would see those who walk along the border
+			wrong += territory.has(spot + Vector3(kind.sight + 3, 0, 0).rotated(UP, k * Math::TAU / 8)) ? 2 : 0;
+		}
 		wrong += std::any_of(groups.begin(), groups.end(), [&](const std::unique_ptr<CreatureGroup> &other) { return other->home.distance_to(spot) < get_wild("between_herds"); }) ? 4 : 0;
 		wrong += std::count_if(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return !source->creature && source->node->get_position().distance_to(spot) < 7; });
 		if (wrong >= least) {

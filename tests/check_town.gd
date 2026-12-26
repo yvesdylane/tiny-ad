@@ -21,6 +21,7 @@ func run() -> void:
 	check_building()
 	check_forge()
 	check_small_things()
+	check_pen()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -233,6 +234,57 @@ func check_small_things() -> void:
 		small += 1 if saved.nature[name][2] == 60 else 0
 	check("empty deposits give a little again", small > 0)
 	check("miners find small deposits", saved.added.any(func(one: Array) -> bool: return one[1].ends_with("deposit")))
+
+
+func check_pen() -> void:
+	print("Animals in a pen")
+	begin()
+	var spot := Vector3(-70, 0, 60)
+	check("a pen needs farming 2", town.build("animal_pen", spot, 1, true).begins_with("Needs"))
+	town.set_field("farming", 2, 0)
+	while town.build("animal_pen", spot, 1, true) != "" and spot.x < 80:
+		spot.x += 4
+	check("then it can be built", spot.x < 80)
+	var pen: int = town.save().places.size() - 1
+	for i in 6:
+		check("room for a goat", town.raise(pen, "goat") == "")
+	check("six are all", town.raise(pen, "goat").begins_with("The pen is full"))
+	check("cows need a better pen", town.raise(pen, "cow") == "Needs an animal pen of level 3")
+
+	# a fence from the two corners in front
+	town.draw("fence", spot + Vector3(-11.3, 0, -10), spot + Vector3(-11.3, 0, -26), true)
+	town.draw("fence", spot + Vector3(-11.3, 0, -26), spot + Vector3(11.3, 0, -26), true)
+	town.raise(pen, "goat")
+	check("an open fence makes no pasture", town.look().pens[0][3] == 0)
+	town.draw("fence", spot + Vector3(11.3, 0, -26), spot + Vector3(11.3, 0, -10), true)
+	check("a closed one does", town.raise(pen, "goat") == "")
+	var seen: Array = town.look().pens[0]
+	check("of about 330 squares, for 11 more, but at most double: %s" % [seen], absi(seen[3] - 330) < 40 and seen[1] == 12)
+
+	town.pass_days(3)
+	var saved: Dictionary = town.save()
+	check("they don't grow by themselves", saved.places[pen].herd.all(func(goat: Array) -> bool: return goat[1] == 0))
+	saved.stock.food = 0
+	town.begin("village", saved)
+	check("animals are saved", town.look().pens[0][0] == 7)
+	town.set_task([0, 1], "idle")
+	town.send([0], pen)
+	town.pass_days(2)
+	check("without a gate nobody gets in: " + town.look().people[0].trouble, "gate" in town.look().people[0].trouble)
+	for place: Dictionary in town.save().places:
+		if place.kind == "fence" and place.length > 11 and absf(place.position.z - spot.z + 26) < 1:
+			town.build("fence_gate", place.position, 1, true)
+			break
+	town.pass_days(2)
+	seen = town.look().pens[0]
+	check("a gate leaves the pasture closed", seen[3] > 290)
+	var goats: Array = town.save().places[pen].herd
+	check("someone looks after all seven, and they grow: %.2f" % goats[0][1], seen[2] > 0.5 and goats[0][1] > 0.1)
+	town.pass_days(10)
+	saved = town.save()
+	check("the grown ones become food: %d left" % saved.places[pen].herd.size(), saved.places[pen].herd.size() < 7)
+	check("which is carried to a store", saved.stock.food > 0 or town.save().people[0].load_amount > 0)
+	check("and herding is learnt: %s" % [saved.people[0].skills], saved.people[0].skills.has("herding"))
 
 
 func count_places(kind: String) -> int:

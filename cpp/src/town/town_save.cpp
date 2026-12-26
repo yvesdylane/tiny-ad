@@ -119,6 +119,11 @@ Dictionary Town::save() const {
 		entry["paid"] = place->paid;
 		entry["spending"] = place->spending;
 		entry["moving"] = place->moving;
+		if (place->node->get_kind() == "animal_pen") {
+			entry["herd"] = save_herd(place);
+			entry["meat"] = place->meat;
+			entry["keeps_grown"] = place->keeps_grown;
+		}
 		if (place->has_rally) {
 			entry["rally"] = Array::make(place->rally, get_source_name(place->rally_source), find_number(places, place->rally_place));
 		}
@@ -256,6 +261,9 @@ void Town::restore(const Dictionary &saved) {
 		place->paid = entry.get("paid", Dictionary());
 		place->moving = entry.get("moving", false);
 		place->spending = entry.has("spending") ? (Dictionary)entry["spending"] : !place->built ? get_build_cost(building->get_kind(), building->get_length(), place->on_wall) : place->work_left > 0 ? get_upgrade_cost(place) : Dictionary();
+		restore_herd(place, entry.get("herd", Array()));
+		place->meat = entry.get("meat", 0);
+		place->keeps_grown = entry.get("keeps_grown", false);
 		show_progress(place);
 	}
 

@@ -27,6 +27,8 @@
 			"levels": [["Keeps the harvest"], ["Keeps a bigger harvest", 80, 40, 8], ["Keeps the biggest harvest", 200, 160, 25]] },
 		"field": { "name": "Field", "tab": 0, "early": true, "task": "farm", "cost": { "wood": 20 }, "info": "Farmers grow food here.", "plot": [24, 17],
 			"levels": [["Grows food"], ["Grows more food", 50, 10, 6], ["Grows the most food", 120, 60, 20]] },
+		"animal_pen": { "name": "Animal pen", "tab": 0, "task": "herd", "cost": { "wood": 50 }, "info": "Raises goats, sheep, pigs and cows for food. People who look after them become herders. A closed fence at the pen makes a pasture.", "needs": { "farming": 2 }, "places": [2, 3, 4], "animals": [6, 10, 16], "territory": [20], "plot": [24, 22],
+			"levels": [["6 animals, goats and sheep"], ["10 animals, also pigs", 80, 30, 10], ["16 animals, also cows", 150, 120, 25]] },
 		"storehouse": { "name": "Storehouse", "tab": 0, "early": true, "cost": { "wood": 60 }, "info": "Keeps food, wood, stone and iron.", "territory": [20], "plot": [18, 16],
 			"levels": [["Keeps a small stock"], ["Keeps a bigger stock", 90, 40, 8], ["Keeps the biggest stock", 220, 180, 25]] },
 		"woodcutter": { "name": "Woodcutter", "tab": 0, "early": true, "cost": { "wood": 40 }, "info": "Woodcutters bring their logs here.", "territory": [20], "plot": [18, 15],

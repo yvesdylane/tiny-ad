@@ -11,6 +11,7 @@
 	"skills": {
 		"axe": { "icon": "axe", "name": "Axe", "about": "axe handling" },
 		"farming": { "icon": "grain", "name": "Farming", "about": "farming" },
+		"herding": { "icon": "leather", "name": "Herding", "about": "herding" },
 		"archery": { "icon": "arrow", "name": "Archery", "about": "archery" },
 		"mining": { "icon": "pickaxe", "name": "Mining", "about": "mining" },
 		"building": { "icon": "calipers", "name": "Building", "about": "building" },
@@ -38,6 +39,7 @@
 		"ride": { "name": "Riding", "speed": 1.8, "grows": ["medium", "minor", "major", ""], "training": true },
 		"patrol": { "name": "Patrolling", "speed": 1.4, "grows": ["minor", "", "medium", "medium"] },
 		"farm": { "name": "Working the fields", "speed": 0.8, "grows": ["major", "medium", "minor", ""] },
+		"herd": { "name": "Raising animals", "speed": 0.8, "grows": ["major", "minor", "medium", ""] },
 		"mine": { "name": "Mining", "speed": 1.3, "grows": ["medium", "major", "", "minor"] },
 		"build": { "name": "Building", "speed": 1, "grows": ["medium", "major", "minor", ""] },
 		"forge": { "name": "Forging", "speed": 1.1, "grows": ["minor", "major", "", "medium"] },
@@ -50,6 +52,7 @@
 		"idle": { "name": "Idle", "list": "Idle", "field": "" },
 		"wood": { "icon": "axe", "label": "Cut wood", "name": "Cut wood", "list": "Cuts wood", "send": "cut wood", "hint": "Trains axe handling. Leads to woodcutter.", "activity": "wood", "skill": "axe", "field": "woodcutting", "items": { "axe": 1 }, "animation": "chop" },
 		"farm": { "icon": "harvest", "label": "Farm", "name": "Farm", "list": "Farms", "send": "farm", "hint": "Works the fields and picks fruit. Leads to farmer.", "activity": "farm", "workplace": "field", "skill": "farming", "field": "farming", "items": { "farm_tool": 1 }, "animation": "farm" },
+		"herd": { "icon": "leather", "label": "Raise animals", "name": "Raise animals", "list": "Raises animals", "send": "look after the animals", "hint": "Looks after the animals in a pen. Leads to herder.", "needs": "animal_pen", "locked": "Needs an animal pen with room for one more", "activity": "herd", "workplace": "animal_pen", "skill": "herding", "field": "farming", "animation": "idle" },
 		"hunt": { "icon": "arrow", "label": "Hunt", "name": "Hunt", "list": "Hunts", "send": "hunt", "hint": "Kills animals for their meat. Trains archery, leads to hunter.", "activity": "hunt", "faster_with": "archery_range", "skill": "archery", "field": "hunting", "items": { "bow": 1.2, "lance": 1 }, "animation": "pick_berries" },
 		"mine": { "icon": "pickaxe", "label": "Mine", "name": "Mine", "list": "Mines", "send": "mine", "hint": "Brings stone and iron. Leads to miner.", "activity": "mine", "skill": "mining", "field": "mining", "items": { "pickaxe": 1 }, "animation": "mine" },
 		"build": { "icon": "build", "label": "Build", "name": "Build", "list": "Builds", "send": "build", "hint": "Raises and upgrades buildings. Leads to builder.", "activity": "build", "skill": "building", "field": "building", "items": { "hammer": 1 }, "animation": "build" },
