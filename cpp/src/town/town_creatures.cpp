@@ -215,6 +215,9 @@ void Town::look_out() {
 		Person *seen = nullptr;
 		float least = sight;
 		for (const std::unique_ptr<Person> &person : people) {
+			if (kind.is_boss() && !is_in_area(person.get(), creature->group)) {
+				continue; // who only walks past is safe
+			}
 			const float away = person->get_position().distance_to(here) * (kind.steals && person->load_amount > 0 ? THIEF : 1);
 			if (away < least && person->can_be_hurt() && (kind.mode != CreatureKind::RUN || away < kind.shy || (away < kind.sight && stalks(person.get())))) {
 				least = away;
@@ -252,6 +255,11 @@ void Town::look_out() {
 			enrage(creature, seen);
 		}
 	}
+}
+
+/// Whether someone came to where a boss lives.
+bool Town::is_in_area(const Person *person, const CreatureGroup *group) const {
+	return person->get_position().distance_to(group->home) < CreatureKind::find(group->kind).area;
 }
 
 int Town::count_people_at(const Vector3 &place, float reach) const {
@@ -314,6 +322,9 @@ Fighter *Town::find_victim(const Creature *creature) const {
 	for (const std::unique_ptr<Person> &person : people) {
 		const Creature *enemy = person->enemy ? person->enemy->as_creature() : nullptr;
 		const bool fights = enemy && enemy->group == creature->group;
+		if (!fights && creature->kind->is_boss() && !creature->group->raids && !is_in_area(person.get(), creature->group)) {
+			continue;
+		}
 		const float away = person->get_position().distance_to(here) * (fights ? 0.5 : 1.0) * (creature->kind->steals && person->load_amount > 0 ? THIEF : 1);
 		if (away < least && person->can_be_hurt() && (fights || creature->kind->is_dangerous() || creature->kind->is_boss())) {
 			least = away;
