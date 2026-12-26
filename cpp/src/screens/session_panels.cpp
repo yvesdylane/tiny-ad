@@ -525,11 +525,12 @@ void Session::place_details(Control *panel, Place *place) {
 	if (place->needs_builders()) {
 		value_row(panel, 5, [place] { return String(place->built ? "Upgrade" : place->moving ? "Moving" : "Building"); }, [place] { return itos(place->get_progress() * 100) + "%"; }, ui::METER, [place] { return place->get_progress(); });
 	} else {
-		value_row(panel, 5, [] { return String("Health"); }, [] { return String("100%"); }, HEALTH, [] { return 1.0f; });
+		const auto share = [town, place] { return (float)town->get_health_share(place); };
+		value_row(panel, 5, [] { return String("Health"); }, [town, place] { return itos(Math::ceil(town->get_health(place) - place->harm)) + "/" + itos(town->get_health(place)); }, HEALTH, share);
 	}
 	const bool forge = !town->get_forge(place).is_empty();
 	const auto count = [town, place, forge]() -> int {
-		if (place->needs_builders()) {
+		if (place->needs_work()) {
 			return std::count_if(town->people.begin(), town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->place == place && person->task == "build"; });
 		}
 		if (forge) {
@@ -537,9 +538,9 @@ void Session::place_details(Control *panel, Place *place) {
 		}
 		return std::count_if(town->people.begin(), town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->place == place && (person->task != "patrol" || person->inside); });
 	};
-	const int room = place->needs_builders() ? (int)Dictionary(Rules::get("building_work"))["most_builders"] : forge ? (int)town->get_forge(place)["people"] : town->get_most_workers(place);
-	if (place->needs_builders() || forge || rules.has("task")) {
-		value_row(panel, 28, [place, forge] { return String(place->needs_builders() ? "Builders" : forge ? "Smiths" : "People"); }, [count, room] { return itos(count()) + "/" + itos(room); }, LEARNING, [count, room] { return (float)count() / MAX(room, 1); });
+	const int room = place->needs_work() ? (int)Dictionary(Rules::get("building_work"))["most_builders"] : forge ? (int)town->get_forge(place)["people"] : town->get_most_workers(place);
+	if (place->needs_work() || forge || rules.has("task")) {
+		value_row(panel, 28, [place, forge] { return String(place->needs_work() ? "Builders" : forge ? "Smiths" : "People"); }, [count, room] { return itos(count()) + "/" + itos(room); }, LEARNING, [count, room] { return (float)count() / MAX(room, 1); });
 	}
 	if (place->built) {
 		const auto get = [town, place] { return town->get_resistance(place); };
@@ -581,7 +582,7 @@ void Session::place_details(Control *panel, Place *place) {
 	}
 	const String about = rules.get("info", "");
 	names(panel, get_kind_name(place), [this, place, count, about] {
-		return place->needs_builders() && count() == 0 ? String("Nobody works on it") : place->moving ? String("Moves here") : !place->built ? String("Building site") : game->town->get_resistance(place).outside ? String("Yours, outside the border") : String("Yours");
+		return place->needs_work() && count() == 0 ? String(place->needs_builders() ? "Nobody works on it" : "Damaged. Send someone to repair it") : place->moving ? String("Moves here") : !place->built ? String("Building site") : game->town->get_resistance(place).outside ? String("Yours, outside the border") : String("Yours");
 	}, most > 0 ? vformat("Level %d of %d", level, most) : String());
 	ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [this, place, about]() -> ui::Hint { return { get_kind_name(place), KEY_NONE, about }; });
 }
@@ -720,7 +721,7 @@ void Session::commands(Control *panel) {
 	std::vector<Command> list;
 	if (!selected.people.empty()) {
 		list.push_back({ ui::icon("stop"), "Stop", KEY_H, "They stop and wait where they are.", [this] { stop(); } });
-		list.push_back({ ui::hud_picture("repair"), "Build", KEY_J, "Then click a building site.", [this] { set_aim(REPAIR); }, aim == REPAIR });
+		list.push_back({ ui::hud_picture("repair"), "Build", KEY_J, "Then click a building site or a damaged building.", [this] { set_aim(REPAIR); }, aim == REPAIR });
 		list.push_back({ ui::icon("back_to_work"), "Back to work", KEY_Y, "They go on with what they did before.", [this] { back_to_work(); } });
 		list.push_back({ ui::icon("guard"), "Guard", KEY_G, "Then click a building or someone. They stay with them.", [this] { set_aim(GUARD); }, aim == GUARD });
 		list.push_back({ ui::icon("patrol"), "Patrol", KEY_P, "Then click your border to have them walk all of it, or draw a box over the part they are in charge of. Or click a place: they go there and back. Hold Shift and click more places for a round.", [this] { set_aim(PATROL); }, aim == PATROL });

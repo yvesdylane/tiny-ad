@@ -436,7 +436,7 @@ String Town::find_task_at(const Source *source, const Place *place) {
 	if (source) {
 		return Dictionary(Rules::get("nature")[source->kind])["task"];
 	}
-	if (place && place->needs_builders()) {
+	if (place && place->needs_work()) {
 		return "build";
 	}
 	return place ? (String)Rules::get_building(place->node->get_kind()).get("task", "") : String();
@@ -462,7 +462,7 @@ Earlier remember(const Person *person) {
 
 /// What people do who are sent there. Also the camp and the town centre are forges.
 String Town::find_order_at(const Source *source, const Place *place) const {
-	const bool forge = !source && place && place->built && !place->needs_builders() && !get_forge(place).is_empty();
+	const bool forge = !source && place && place->built && !place->needs_work() && !get_forge(place).is_empty();
 	return forge ? String("forge") : find_task_at(source, place);
 }
 
@@ -708,7 +708,7 @@ void Town::push_step(Person *person, const Person::Step &step) {
 		if (used && used->amount > 0 && find_task_at(used, nullptr) == person->task && (!person->chosen_source || person->chosen_source->amount <= 0)) {
 			person->chosen_source = used;
 		}
-		if (person->task == "build" && person->place && person->place->needs_builders()) {
+		if (person->task == "build" && person->place && person->place->needs_work()) {
 			person->chosen_place = person->place;
 		}
 	}
@@ -785,7 +785,7 @@ bool Town::is_task_done(const Person *person) {
 		return true;
 	}
 	if (person->task == "build") {
-		return !person->chosen_place || !person->chosen_place->needs_builders();
+		return !person->chosen_place || !person->chosen_place->needs_work();
 	}
 	if (person->chosen_source && find_task_at(person->chosen_source, nullptr) == person->task) {
 		return person->chosen_source->amount <= 0;

@@ -547,7 +547,7 @@ Place *Town::find_workplace(const Person *person, const String &task) const {
 	Place *best = nullptr;
 	float least = 1e9;
 	for (const std::unique_ptr<Place> &place : places) {
-		if (task == "build" ? !place->needs_builders() : !place->built || place->node->get_kind() != kind) {
+		if (task == "build" ? !place->needs_work() || (!place->needs_builders() && place.get() != chosen && place->hit < (double)Rules::get("damage")["wait"]) : !place->built || place->node->get_kind() != kind) {
 			continue;
 		}
 		const int others = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() != person && other->place == place.get(); });
@@ -610,7 +610,7 @@ void Town::arrive(Person *person) {
 	} else {
 		const String task = person->task;
 		const Dictionary collecting = find_collecting(person);
-		if (task == "build" && (!person->place || !person->place->needs_builders())) {
+		if (task == "build" && (!person->place || !person->place->needs_work())) {
 			decide(person);
 			return;
 		}
@@ -724,6 +724,8 @@ void Town::work_steadily(Person *person, double seconds) {
 		} else {
 			show_progress(place);
 		}
+	} else if (person->task == "build" && place && place->needs_work()) {
+		repair(place, seconds * person->rate);
 	} else if (person->order && person->stage == Person::WORKING) {
 		if ((person->order->work_left -= seconds * person->rate) <= 0) {
 			finish_order(person);

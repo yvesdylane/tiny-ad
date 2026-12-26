@@ -48,6 +48,10 @@ struct Place {
 	Dictionary spending; // on the work that is not finished
 	bool moving = false; // a building that stood elsewhere, and is closed until it stands again
 
+	double harm = 0; // points of health that it lost
+	double hit = 1000; // seconds since it was damaged
+	std::vector<Node3D *> fires; // on a damaged one
+
 	std::vector<PenAnimal> herd;
 	double meat = 0; // that waits to be carried away
 	bool keeps_grown = false; // until the player uses them. Otherwise the herders do it by themselves.
@@ -57,6 +61,8 @@ struct Place {
 	int count_animals(const String &kind = "", bool only_grown = false) const;
 
 	bool needs_builders() const { return work_left > 0 && !gone; }
+	/// Also those that stand, but are damaged.
+	bool needs_work() const { return needs_builders() || (built && harm > 0 && !gone); }
 	float get_progress() const { return work > 0 ? 1 - work_left / work : 1; }
 };
 
@@ -128,7 +134,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_herds.cpp those in pens, town_fights.cpp the fights, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_herds.cpp those in pens, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -315,6 +321,11 @@ public:
 	void remove(Place *place, bool lost = false);
 	/// What would come back.
 	Dictionary get_refund(const Place *place) const;
+	/// How much a building can take. 0 when nothing can damage it.
+	double get_health(const Place *place) const;
+	double get_health_share(const Place *place) const;
+	/// It loses health, and falls when nothing is left. Builders can repair it.
+	void damage(Place *place, double points);
 	/// Why a building can't be moved. Empty when it can.
 	String find_missing_to_move(const Place *place) const;
 	Dictionary get_move_cost(const Place *place) const;
@@ -510,6 +521,10 @@ private:
 	void restore_herd(Place *pen, const Array &list);
 	static bool has_nothing_to_do(const Person *person);
 
+	// town_damage.cpp
+	void repair(Place *place, double seconds);
+	void show_damage(Place *place);
+
 	// town_border.cpp
 	void update_territory();
 	void show_border();
@@ -575,6 +590,7 @@ private:
 	std::vector<Arrow> arrows; // that fly
 	double eaten = 0; // part of a food not yet taken from the stock
 	double food_part = 0, losses = 0; // of morale
+	double fame = 0; // morale for the great monsters that the town beat
 	Dictionary told; // the day something was last told
 	Dictionary effects; // of what technology opened
 };

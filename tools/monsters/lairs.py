@@ -247,6 +247,6 @@ def marsh(path):
 LAIRS = {function.__name__: function for function in (burrow, nest, camp, web, cobweb, dust, marsh)}
 
 
-def build(folder, name):
-    LAIRS[name](Path(folder))
-    print(f"{name}: done")
+def build(folder, function):
+    function(Path(folder))
+    print(f"{function.__name__}: done")

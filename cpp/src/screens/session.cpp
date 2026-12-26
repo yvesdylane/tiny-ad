@@ -380,7 +380,7 @@ void Session::order(const Vector2 &point) {
 /// What people do there. Empty when they only walk.
 String Session::find_task(const Goal &goal) const {
 	const String task = Town::find_task_at(goal.source, goal.place);
-	const bool forge = goal.place && goal.place->built && !goal.place->needs_builders() && !game->town->get_forge(goal.place).is_empty();
+	const bool forge = goal.place && goal.place->built && !goal.place->needs_work() && !game->town->get_forge(goal.place).is_empty();
 	return task.is_empty() && forge && !game->town->orders.empty() ? String("forge") : task;
 }
 
@@ -463,8 +463,8 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 			town->guard(people, goal.place);
 			show_goal(goal);
 		}
-	} else if (what == REPAIR && !(goal.place && goal.place->needs_builders())) {
-		town->tell("There is nothing to build there");
+	} else if (what == REPAIR && !(goal.place && goal.place->needs_work())) {
+		town->tell("There is nothing to build or repair there");
 	} else {
 		const String task = find_task(goal);
 		if (later) {
@@ -711,7 +711,7 @@ int64_t Session::get_state() const {
 		state.append_array(Array::make(person->title, person->task, person->ready, person->school_days > 0, person->gone));
 	}
 	for (const Place *place : selected.places) {
-		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->built, place->gone, (int)town->get_inside(place).size(), place->has_rally));
+		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->needs_work(), place->built, place->gone, (int)town->get_inside(place).size(), place->has_rally));
 	}
 	if (selected.source) {
 		state.append(selected.source->amount > 0);
@@ -919,6 +919,10 @@ void Session::draw_building_marks(Control *canvas) const {
 			const Rect2 bar = Rect2(point - Vector2(26, 3), Vector2(52, 6));
 			canvas->draw_rect(bar.grow(1), Color(0, 0, 0));
 			canvas->draw_rect(Rect2(bar.position, Vector2(bar.size.x * place->get_progress(), bar.size.y)), ui::METER);
+		} else if (place->needs_work()) {
+			const Rect2 bar = Rect2(point - Vector2(26, 2), Vector2(52, 4));
+			canvas->draw_rect(bar.grow(1), Color(0, 0, 0, 0.8));
+			canvas->draw_rect(Rect2(bar.position, Vector2(bar.size.x * game->town->get_health_share(place.get()), bar.size.y)), Color::hex(0x3CC020FF));
 		}
 		if (inside.has(place.get())) {
 			const String count = itos(inside[place.get()]);

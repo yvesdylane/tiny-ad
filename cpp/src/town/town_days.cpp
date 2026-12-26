@@ -13,6 +13,9 @@ void Town::pass_time(double seconds) {
 	eat(days);
 	heal(seconds);
 	clear_bodies(seconds);
+	for (const std::unique_ptr<Place> &place : places) {
+		place->hit += seconds;
+	}
 	for (size_t i = 0; i < people.size(); i++) {
 		Person *person = people[i].get();
 		if (person->stage == Person::WORKING) {
@@ -267,7 +270,7 @@ int Town::get_morale_part(const String &part) const {
 		}
 		return MIN(points, (int)rules["decorations_most"]);
 	}
-	return Dictionary(start["morale_parts"]).get(part, 0);
+	return Math::round((double)Dictionary(start["morale_parts"]).get(part, 0) + (part == "battles" ? fame : 0.0));
 }
 
 void Town::update_morale() {

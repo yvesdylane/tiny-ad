@@ -47,6 +47,7 @@ Dictionary Town::save() const {
 	saved["religion"] = religion;
 	saved["food_part"] = food_part;
 	saved["losses"] = losses;
+	saved["fame"] = fame;
 	saved["eaten"] = eaten;
 	saved["good_food_days"] = good_food_days;
 	saved["low_days"] = low_days;
@@ -119,6 +120,7 @@ Dictionary Town::save() const {
 		entry["paid"] = place->paid;
 		entry["spending"] = place->spending;
 		entry["moving"] = place->moving;
+		entry["harm"] = place->harm;
 		if (place->node->get_kind() == "animal_pen") {
 			entry["herd"] = save_herd(place);
 			entry["meat"] = place->meat;
@@ -228,6 +230,7 @@ void Town::restore(const Dictionary &saved) {
 	religion = saved.get("religion", 0);
 	food_part = saved.get("food_part", 0);
 	losses = saved.get("losses", 0);
+	fame = saved.get("fame", 0);
 	eaten = saved.get("eaten", 0);
 	good_food_days = saved.get("good_food_days", 0);
 	low_days = saved.get("low_days", 0);
@@ -260,11 +263,13 @@ void Town::restore(const Dictionary &saved) {
 		place->work_left = entry["work_left"];
 		place->paid = entry.get("paid", Dictionary());
 		place->moving = entry.get("moving", false);
+		place->harm = entry.get("harm", 0);
 		place->spending = entry.has("spending") ? (Dictionary)entry["spending"] : !place->built ? get_build_cost(building->get_kind(), building->get_length(), place->on_wall) : place->work_left > 0 ? get_upgrade_cost(place) : Dictionary();
 		restore_herd(place, entry.get("herd", Array()));
 		place->meat = entry.get("meat", 0);
 		place->keeps_grown = entry.get("keeps_grown", false);
 		show_progress(place);
+		show_damage(place);
 	}
 
 	const auto find_source = [this](const String &name) -> Source * {

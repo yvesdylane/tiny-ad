@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from monsters import lairs
+from monsters.areas import AREAS
 from monsters.beasts import BEASTS
 from monsters.bosses import BOSSES
 from monsters.peoples import PEOPLES
@@ -20,6 +21,7 @@ from monsters.rig import save
 from monsters.shape import bake, unfold
 
 KINDS = {**BEASTS, **PEOPLES, **BOSSES}
+THINGS = {**lairs.LAIRS, **AREAS}
 
 
 def build(folder, name):
@@ -37,8 +39,11 @@ def build(folder, name):
 def main():
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[2:] or [*KINDS, *lairs.LAIRS]:
-        (build if name in KINDS else lairs.build)(folder, name)
+    for name in sys.argv[2:] or [*KINDS, *THINGS]:
+        if name in KINDS:
+            build(folder, name)
+        else:
+            lairs.build(folder, THINGS[name])
 
 
 if __name__ == "__main__":
