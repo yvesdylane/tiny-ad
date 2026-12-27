@@ -219,7 +219,7 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 	if (const Creature *creature = who->as_creature()) {
 		for (const Ability *ability : creature->kind->abilities) { // hard scales, or a firm stand
 			if (!ability->less.is_empty() && (ability->when != Ability::FIGHTING || creature->stage == Creature::FIGHTING)) {
-				part *= 1 - (double)ability->less.get(hit.weapon, 0);
+				part *= 1 - (double)ability->less.get(hit.weapon, ability->less.get("all", 0));
 			}
 		}
 	}

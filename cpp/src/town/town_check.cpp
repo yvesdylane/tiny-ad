@@ -252,6 +252,18 @@ void TownCheck::strike(int number, const String &what, const String &weapon, dou
 	}
 }
 
+void TownCheck::hit(const String &weapon, double points) {
+	Hit hit;
+	hit.weapon = weapon;
+	hit.points = points;
+	for (const std::unique_ptr<Creature> &creature : town->creatures) {
+		if (creature->is_alive()) {
+			town->hurt(creature.get(), hit, nullptr);
+			return;
+		}
+	}
+}
+
 void TownCheck::attack(const PackedInt32Array &group, int number, const String &what) {
 	town->attack(find(town, group), { find_nearest(town, number, what, town->people[group[0]]->get_position()) });
 }
@@ -448,6 +460,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);
 	ClassDB::bind_method(D_METHOD("thin_out", "town", "left"), &TownCheck::thin_out);
 	ClassDB::bind_method(D_METHOD("strike", "town", "what", "weapon", "points"), &TownCheck::strike);
+	ClassDB::bind_method(D_METHOD("hit", "weapon", "points"), &TownCheck::hit);
 	ClassDB::bind_method(D_METHOD("attack", "group", "town", "what"), &TownCheck::attack);
 	ClassDB::bind_method(D_METHOD("besiege", "machine", "town", "what"), &TownCheck::besiege);
 	ClassDB::bind_method(D_METHOD("raid", "town"), &TownCheck::raid);

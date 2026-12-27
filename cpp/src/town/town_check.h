@@ -48,6 +48,8 @@ public:
 	/// Hits every building of a kind in a town of monsters.
 	void strike(int town, const String &what, const String &weapon, double points);
 	/// Sends people to break the nearest building of a kind.
+	/// One hit on the first living creature.
+	void hit(const String &weapon, double points);
 	void attack(const PackedInt32Array &group, int town, const String &what);
 	/// Sends a machine to break the nearest building of a kind in a town of monsters.
 	void besiege(int machine, int town, const String &what);

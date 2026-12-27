@@ -27,7 +27,7 @@ func run() -> void:
 	check_falling()
 	check_joining()
 	check_trade()
-	check_fury()
+	check_minotaur()
 	check_rock()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
@@ -269,8 +269,8 @@ func check_trade() -> void:
 
 
 
-func check_fury() -> void:
-	print("The fury of the minotaur")
+func check_minotaur() -> void:
+	print("The minotaur")
 	for start: float in [300.0, 600.0]:
 		begin()
 		var saved: Dictionary = town.save()
@@ -281,6 +281,12 @@ func check_fury() -> void:
 		town.pass_days(1.0 / 30)
 		var health: float = town.look().creatures[0][2]
 		check("a second later %d health are %d" % [start, health], absf(health - start - (60 if start < 375 else 30)) < 5) # 2% as it rests, and 2% more in its fury
+
+	for weapon: String in ["sword", "bow", "bolt", ""]:
+		var health: float = town.look().creatures[0][2]
+		town.hit(weapon, 100)
+		var lost: float = health - town.look().creatures[0][2]
+		check("its tough skin takes 10%% of a hit with '%s': %.1f" % [weapon, lost], absf(lost - 100 * 100 / 280.0 * 0.9) < 0.1)
 
 
 func check_rock() -> void:
