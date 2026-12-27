@@ -191,6 +191,18 @@ void TownCheck::drive(int place, const Vector3 &goal, int creature) {
 	town->drive({ town->places[place].get() }, goal, target);
 }
 
+void TownCheck::throw_rock(int victim) {
+	bring_enemy("stone_giant", town->people[victim]->get_position() + Vector3(0, 0, 20), victim);
+	Creature *giant = town->creatures.back().get();
+	for (const Ability *ability : giant->kind->abilities) {
+		if (ability->id == "ore_throw") {
+			town->throw_rock(giant, ability);
+		}
+	}
+	giant->health = 0; // so that only the rock hurts
+	giant->stage = Creature::DEAD;
+}
+
 void TownCheck::clear_enemies() {
 	for (const std::unique_ptr<Creature> &creature : town->creatures) {
 		creature->health = 0;
@@ -432,6 +444,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("make_machine", "workshop", "kind", "finish"), &TownCheck::make_machine);
 	ClassDB::bind_method(D_METHOD("drive", "place", "goal", "creature"), &TownCheck::drive);
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
+	ClassDB::bind_method(D_METHOD("throw_rock", "victim"), &TownCheck::throw_rock);
 	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);
 	ClassDB::bind_method(D_METHOD("thin_out", "town", "left"), &TownCheck::thin_out);
 	ClassDB::bind_method(D_METHOD("strike", "town", "what", "weapon", "points"), &TownCheck::strike);

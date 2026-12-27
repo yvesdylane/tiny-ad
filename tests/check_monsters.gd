@@ -27,6 +27,7 @@ func run() -> void:
 	check_falling()
 	check_joining()
 	check_trade()
+	check_rock()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -264,3 +265,24 @@ func check_trade() -> void:
 	var food: int = town.save().stock.food
 	town.trade(last(), 0)
 	check("two bows for 120 food", town.save().stock.food == food - 120 and str(town.save().items) != items)
+
+
+func check_rock() -> void:
+	print("The rock of the stone giant")
+	var harms := []
+	for defence: int in [79, 80, 80, 300]:
+		begin()
+		var saved: Dictionary = town.save()
+		var armour := ["armour", 6] if harms.size() == 2 else []
+		saved.people[0].merge({ "stats": [400, 30, 40, defence], "class_stats": [400, 30, 40, defence], "health": 400.0, "armour": armour, "keeps_armour": true }, true)
+		var count: int = saved.people.size()
+		town.begin("village", saved)
+		town.throw_rock(0)
+		town.pass_days(0.1)
+		if town.save().people.size() < count:
+			harms.append("dead")
+		else:
+			harms.append(roundi(400 - town.save().people[0].health))
+			if armour:
+				check("the armour is worn", town.save().people[0].armour == armour)
+	check("it kills under 80 defence, and takes 66 from all others: %s" % [harms], harms == ["dead", 66, 66, 66])

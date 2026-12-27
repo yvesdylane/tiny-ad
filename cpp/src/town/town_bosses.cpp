@@ -426,11 +426,9 @@ void Town::grow_trees(Creature *creature, const Ability *ability) {
 
 void Town::throw_rock(Creature *creature, const Ability *ability) {
 	Hit hit;
-	hit.points = creature->get_stat(Fighter::STRENGTH) / 10 * creature->kind->blow * (double)ability->rules["times"];
-	if (creature->enemy->get_stat(Fighter::DEFENCE) < (double)ability->rules["deadly_under"]) {
-		hit.points = 1e6;
-		hit.plain = true;
-	}
+	hit.plain = true; // the same for everyone who survives it, whatever else the giant does to its strength
+	const bool deadly = creature->enemy->get_stat(Fighter::DEFENCE) < (double)ability->rules["deadly_under"];
+	hit.points = deadly ? 1e6 : creature->kind->stats[Fighter::STRENGTH] / 10 * creature->kind->blow * (double)ability->rules["times"];
 	shoot(creature->get_position() + UP * creature->node->get_height() * 0.95, creature->enemy, hit, creature);
 	Arrow &rock = arrows.back();
 	rock.node->queue_free();
