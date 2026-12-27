@@ -29,6 +29,7 @@ func run() -> void:
 	check_trade()
 	check_minotaur()
 	check_rock()
+	check_convergence()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -308,3 +309,20 @@ func check_rock() -> void:
 			if armour:
 				check("the armour is worn", town.save().people[0].armour == armour)
 	check("it kills under 80 defence, and takes 132 from all others: %s" % [harms], harms == ["dead", 132, 132, 132])
+
+
+func check_convergence() -> void:
+	print("The convergence of the stone giant")
+	begin()
+	var saved: Dictionary = town.save()
+	saved.people = [saved.people[0]]
+	saved.people[0].merge({ "name": "Swordsman", "stats": [90000, 100, 40, 300], "class_stats": [90000, 100, 40, 300], "health": 90000.0, "held": ["sword", 2], "keeps_item": true }, true)
+	town.begin("village", saved)
+	town.bring_enemy("stone_giant", town.save().people[0].position + Vector3(0, 0, 5), 0)
+	var seen := {}
+	for i in 500:
+		town.pass_days(0.1 / 30)
+		var giant: Array = town.look().creatures[0]
+		var now := [roundi(giant[4]), roundi(giant[5])]
+		seen[now] = seen.get(now, 0) + 1
+	check("strength 660 and defence 352 for 10 seconds, else 300 and 448: %s" % seen, seen.size() <= 3 and absi(seen.get([660, 352], 0) - 100) <= 2 and seen.get([300, 448], 0) > 350)

@@ -398,7 +398,7 @@ Dictionary TownCheck::look() const {
 	Array enemies;
 	for (const std::unique_ptr<Creature> &creature : town->creatures) {
 		if (creature->is_alive()) {
-			enemies.push_back(Array::make(creature->kind->id, creature->get_position(), creature->health, creature->stage));
+			enemies.push_back(Array::make(creature->kind->id, creature->get_position(), creature->health, creature->stage, creature->get_stat(Fighter::STRENGTH), creature->get_stat(Fighter::DEFENCE)));
 		}
 	}
 	seen["creatures"] = enemies;

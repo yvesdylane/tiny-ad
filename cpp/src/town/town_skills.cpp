@@ -213,7 +213,7 @@ void Town::use_skills(Creature *creature) {
 			}
 			creature->waits[i] = again;
 			give_effect(creature, ability);
-		} else if (ability->skill == "converge") { // the next blow
+		} else if (ability->skill == "converge") { // when it can reach someone
 			if (away > creature->kind->reach || creature->blow > 0) {
 				continue;
 			}

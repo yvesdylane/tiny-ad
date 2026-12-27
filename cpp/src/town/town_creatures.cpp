@@ -481,9 +481,6 @@ void Town::strike(Creature *creature, double delta) {
 				}
 				hurt(enemy, hit, creature);
 			}
-			for (Effect &effect : creature->effects) {
-				effect.seconds = effect.from->skill == "converge" ? 0 : effect.seconds;
-			}
 			break;
 		}
 		case NOTHING:
