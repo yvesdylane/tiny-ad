@@ -466,7 +466,9 @@ void Town::regenerate(Creature *creature, double delta) {
 	}
 	for (size_t i = 0; i < creature->waits.size(); i++) {
 		const Ability *ability = creature->kind->abilities[i];
-		creature->health += ability->heals * full * delta;
+		if (ability->when != Ability::HURT || creature->get_health_share() <= ability->value) {
+			creature->health += ability->heals * full * delta;
+		}
 		if (ability->pulse > 0 && creature->waits[i] <= 0) {
 			creature->health += ability->pulse * full;
 			creature->waits[i] = ability->again;

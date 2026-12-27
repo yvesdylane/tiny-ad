@@ -27,7 +27,7 @@ const FIGHTS := {
 	"lizards": [{ "swordsman": 6 }, "lizardfolk", 6, 16, 60, "people >= 4 and creatures == 0"],
 	"centaurs": [{ "swordsman": 6 }, "centaur", 4, 22, 80, "people >= 4 and creatures <= 2"],
 	"thief": [{ "swordsman": 3 }, "goblin", 1, 6, 20, "creatures == 0 and wood == 28 and food > 80"], # what it stole comes back
-	"minotaur": [{ "champion": 6 }, "minotaur", 1, 18, 60, "people >= 4 and creatures == 0"],
+	"minotaur": [{ "champion": 10 }, "minotaur", 1, 18, 60, "people >= 6 and creatures == 0"],
 	"few_against_minotaur": [{ "footman": 6 }, "minotaur", 1, 18, 60, "people <= 3 and creatures == 1"],
 	"hydra": [{ "champion": 16 }, "hydra", 1, 20, 90, "people >= 9 and left < 1300"],
 	"dragon": [{ "champion": 14, "master": 12 }, "dragon", 1, 24, 110, "people >= 8 and left < 2200"],

@@ -27,6 +27,7 @@ func run() -> void:
 	check_falling()
 	check_joining()
 	check_trade()
+	check_fury()
 	check_rock()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
@@ -267,6 +268,21 @@ func check_trade() -> void:
 	check("two bows for 120 food", town.save().stock.food == food - 120 and str(town.save().items) != items)
 
 
+
+func check_fury() -> void:
+	print("The fury of the minotaur")
+	for start: float in [300.0, 600.0]:
+		begin()
+		var saved: Dictionary = town.save()
+		for group: Array in saved.animals:
+			if group[0] == "minotaur":
+				group[2] = [[1, false, group[1], 0.0, start, "", 0]]
+		town.begin("village", saved)
+		town.pass_days(1.0 / 30)
+		var health: float = town.look().creatures[0][2]
+		check("a second later %d health are %d" % [start, health], absf(health - start - (60 if start < 375 else 30)) < 5) # 2% as it rests, and 2% more in its fury
+
+
 func check_rock() -> void:
 	print("The rock of the stone giant")
 	var harms := []
@@ -285,4 +301,4 @@ func check_rock() -> void:
 			harms.append(roundi(400 - town.save().people[0].health))
 			if armour:
 				check("the armour is worn", town.save().people[0].armour == armour)
-	check("it kills under 80 defence, and takes 66 from all others: %s" % [harms], harms == ["dead", 66, 66, 66])
+	check("it kills under 80 defence, and takes 132 from all others: %s" % [harms], harms == ["dead", 132, 132, 132])
