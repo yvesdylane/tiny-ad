@@ -1,10 +1,11 @@
 {
 	"about": "Where a story or a battle begins: the scene, the levels and the people. wealths: how much of each resource the player can choose to begin with; wealth is the one chosen at first. map_size, creatures, towns and the resources of a start are for older stories, now they come from maps.json. land_from: how far from the middle the land of the map begins. more_land: how much wider the map is. towns_grown: how many stages the towns of monsters are ahead of what the map says.",
 	"wealths": [["Low", 300], ["Medium", 600], ["High", 900], ["Rich", 1500]],
-	"start_order": ["people", "village", "town"],
+	"start_order_about": "Those that can be chosen. The others are for older stories.",
+	"start_order": ["people", "hall", "hall_farm"],
 	"starts": {
 		"people": {
-			"name": "Only people", "about": "Five people, a camp fire and very little else. Make the first tools at the fire, plant a field for food, and build a town centre.",
+			"name": "Only people", "short": "Only people", "about": "Five people, a camp fire and very little else. Make the first tools at the fire, plant a field for food, and build a town centre.",
 			"scene": "res://scenes/starts/village_0.tscn", "creatures": { "hare": 2, "deer": 1, "sheep": 1, "boar": 1, "horse": 1, "bear": 1, "wolf": 1, "rat": 1, "spider": 1, "griffin": 1, "minotaur": 1, "forest_guardian": 1, "stone_giant": 1 }, "towns": { "goblin": 1, "lizardfolk": 1 }, "picture": "res://assets/ui/view_camp.jpg", "wealth": 0, "land_from": 118, "map_size": 270, "view": [0, -16, 88],
 			"food": 60, "wood": 30, "stone": 10, "iron": 0, "day": 1,
 			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
@@ -13,6 +14,32 @@
 				{ "task": "idle", "stats": [75, 25, 20, 30], "skills": {}, "traits": "patient" },
 				{ "task": "idle", "stats": [70, 30, 35, 15], "skills": {}, "traits": "quick feet" },
 				{ "task": "idle", "stats": [80, 25, 25, 20], "skills": {}, "traits": "careful, early riser" },
+				{ "task": "idle", "stats": [70, 40, 25, 15], "skills": {}, "traits": "strong arms, early riser" },
+				{ "task": "idle", "stats": [65, 20, 30, 35], "skills": {}, "traits": "calm" }
+			]
+		},
+		"hall": {
+			"name": "Town centre", "short": "Town centre", "about": "Five people and a town centre. Order the first tools there, and build the rest yourself.",
+			"scene": "res://scenes/starts/hall.tscn", "picture": "res://assets/ui/view_hall.jpg", "wealth": 0, "land_from": 118, "view": [0, -7, 90], "day": 1,
+			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
+			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
+			"people_list": [
+				{ "task": "idle", "stats": [75, 25, 20, 30], "skills": {}, "traits": "patient" },
+				{ "task": "idle", "stats": [70, 30, 35, 15], "skills": {}, "traits": "quick feet" },
+				{ "task": "idle", "stats": [80, 25, 25, 20], "skills": {}, "traits": "careful, early riser" },
+				{ "task": "idle", "stats": [70, 40, 25, 15], "skills": {}, "traits": "strong arms, early riser" },
+				{ "task": "idle", "stats": [65, 20, 30, 35], "skills": {}, "traits": "calm" }
+			]
+		},
+		"hall_farm": {
+			"name": "Town centre and farm", "short": "With a farm", "about": "Five people, a town centre, and a farm with its field, where one of them works already.",
+			"scene": "res://scenes/starts/hall_farm.tscn", "picture": "res://assets/ui/view_farm.jpg", "wealth": 0, "land_from": 118, "view": [0, -7, 90], "day": 1,
+			"morale_parts": { "food": 0, "battles": 0, "losses": 0 }, "religion": 0,
+			"fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] },
+			"people_list": [
+				{ "task": "idle", "stats": [75, 25, 20, 30], "skills": {}, "traits": "patient" },
+				{ "task": "idle", "stats": [70, 30, 35, 15], "skills": {}, "traits": "quick feet" },
+				{ "task": "farm", "stats": [80, 25, 25, 20], "skills": {}, "traits": "careful, early riser" },
 				{ "task": "idle", "stats": [70, 40, 25, 15], "skills": {}, "traits": "strong arms, early riser" },
 				{ "task": "idle", "stats": [65, 20, 30, 35], "skills": {}, "traits": "calm" }
 			]

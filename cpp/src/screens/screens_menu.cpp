@@ -84,7 +84,11 @@ protected:
 	}
 
 	void start_choices(Control *panel, const Rect2 &rect) {
-		ui::choices(panel, { "Only people", "Village", "Full town" }, rect, start, [this](int i) {
+		PackedStringArray names;
+		for (int i = 0; i < starts.size(); i++) {
+			names.push_back(Dictionary(Rules::get("starts")[starts[i]])["short"]);
+		}
+		ui::choices(panel, names, rect, start, [this](int i) {
 			start = i;
 			game->refresh();
 		});
@@ -221,7 +225,7 @@ public:
 		if (network == 0) {
 			ui::text(panel, "Games found near you", Rect2(54, 158, 300, 19), 17, ui::TITLE, ui::HEAD);
 			ui::box(panel, Rect2(54, 186, 357, 64));
-			ui::text(panel, "Green Valley, small village", Rect2(65, 200, 230, 17), 17);
+			ui::text(panel, "Green Valley, town centre", Rect2(65, 200, 230, 17), 17);
 			ui::text(panel, "1 of 2 players", Rect2(65, 220, 230, 15), 15, ui::MUTED, ui::BODY);
 			ui::button(panel, "Join", Rect2(312, 195, 92, 46), ui::BROWN, [this] { set_state(JOINED); });
 			ui::text(panel, "Everyone must be on the same Wi-Fi.", Rect2(54, 260, 357, 16), 16, ui::MUTED, ui::BODY);
@@ -374,7 +378,8 @@ public:
 		ui::text(place, "Your town lived until day " + itos(game->town->day) + ".", Rect2(232, 192, 380, 18), 17, ui::TEXT, ui::BODY, ui::CENTER);
 		if (story) {
 			ui::button(place, "Start a new story", Rect2(260, 224, 324, 48), ui::GOLDEN, [this] {
-				const String start = game->town->start_name;
+				const Array starts = Rules::data()["start_order"];
+				const String start = starts.has(game->town->start_name) ? game->town->start_name : (String)starts[1]; // an older one can't be chosen any more
 				Dictionary choice; // the same map again, but new land
 				choice["map"] = game->town->land.get("map", Array(Rules::data()["map_order"])[0]);
 				choice["wealth"] = game->town->land.get("wealth", Array(Array(Rules::data()["wealths"])[0])[1]);

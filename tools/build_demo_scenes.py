@@ -5,9 +5,11 @@ Usage: python3 tools/build_demo_scenes.py      (from the project folder)
 
   scenes/tests/world_catalogue.tscn   every building at every level, and all of nature
   scenes/starts/village_0.tscn       only five citizens around a camp fire
-  scenes/starts/village_1.tscn       a new player: five citizens and level 1 buildings
+  scenes/starts/hall.tscn            five citizens and a town centre
+  scenes/starts/hall_farm.tscn       the same with a farm and its field
+  scenes/starts/village_1.tscn       five citizens and level 1 buildings, for older stories
   scenes/starts/village_2.tscn       a grown village with level 2 buildings and a palisade
-  scenes/starts/village_3.tscn       a walled town with level 3 buildings
+  scenes/starts/village_3.tscn       a walled town with level 3 buildings, for older stories
 """
 import math
 import random
@@ -182,6 +184,27 @@ def village_0():
     s.save()
 
 
+def hall(name, farm):
+    s = Scene(name, (6, 58, -88), -34, seed=11)
+    s.building("town_centre", 1, 0, 4, 0, 15)
+    if farm:
+        s.building("farm", 1, -27, 8, 0, 12)
+        s.building("field", 1, -27, -14, 0, 13)
+    s.taken += [(-27, 8, 12), (-27, -14, 13)]  # so that both have the same land
+    for x, z, turn, action in ((4, -14, 160, "idle"), (-6, -13, 200, "idle"), (-12, -18, 220, "idle"), (10, -20, 140, "idle"), (1, -21, 180, "idle")):
+        s.citizen(x, z, turn, action)
+        s.taken.append((x, z, 2))
+    s.taken += [(0, z, 6) for z in range(-105, -20, 8)]  # the road
+    for x, z in ((20, -34), (25, -36), (17, -38), (23, -31)):
+        s.nature("berry_bush", x, z)
+    s.nature("stone_deposit", -30, 34, 1, radius=7)
+    s.nature("iron_deposit", 34, 32, 1, radius=7)
+    s.scatter(["oak", "oak", "pine", "young_tree"], 70, 36, 105, (0, 10), 3.4)
+    s.scatter(["tree_stump", "rock"], 8, 30, 52, (0, 10))
+    s.scatter(["grass"], 90, 10, 85, (0, 0), 0.8)
+    s.save()
+
+
 def village_1():
     s = Scene("village_1", (6, 58, -88), -34)
     s.building("town_centre", 1, 0, 4, 0, 15)
@@ -265,6 +288,8 @@ def village_3():
 
 catalogue()
 village_0()
+hall("hall", False)
+hall("hall_farm", True)
 village_1()
 village_2()
 village_3()

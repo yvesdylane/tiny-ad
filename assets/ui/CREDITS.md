@@ -118,7 +118,7 @@ Files used:
 
 The bows in items.jpg are drawn by the same tool.
 
-buildings.jpg, view_camp.jpg, view_village.jpg and view_town.jpg show the game's own models, on ground from 0 A.D. (see assets/ground/CREDITS.md).
+buildings.jpg, view_camp.jpg, view_hall.jpg, view_farm.jpg, view_village.jpg and view_town.jpg show the game's own models, on ground from 0 A.D. (see assets/ground/CREDITS.md).
 
 # Fonts
 
