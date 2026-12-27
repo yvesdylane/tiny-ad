@@ -85,7 +85,11 @@ float Territory::get_depth(const Vector2 &place) const {
 
 /// Looks where the depth is 0 on the sides of each square, and joins these points to lines.
 void Territory::draw_lines() {
-	const int size = Math::ceil(2 * half / SQUARE) + 3;
+	float reach = 0; // of the ground, which is much smaller than a large map
+	for (const Area &area : areas) {
+		reach = MAX(reach, MAX(Math::abs(area.center.x), Math::abs(area.center.y)) + area.radius);
+	}
+	const int size = Math::ceil(2 * MIN(reach, half) / SQUARE) + 3;
 	const float start = -SQUARE * (size - 1) / 2;
 	std::vector<float> depths(size * size);
 	for (int y = 0; y < size; y++) {

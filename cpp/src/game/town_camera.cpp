@@ -17,6 +17,7 @@ const float LEAST_PITCH = 0.45, MOST_PITCH = 1.4;
 const float TAP_REACH = 6; // a mouse that moves less than this is a click
 const float EDGE = 3; // the part of the window at its sides that moves the camera
 const float SCROLL = 1.1; // of the distance, in a second
+const float FARTHEST = 360; // from the ground. Large maps are not seen whole
 const float TURN = 1.6; // radians in a second
 const float SHOULDER = 0.8; // half as wide as people are
 const float MOUSE = 4, FINGER = 16; // how far beside something still counts as on it
@@ -50,14 +51,17 @@ Vector3 TownCamera::get_ground(const Vector2 &point) const {
 
 void TownCamera::move(const Vector2 &from, const Vector2 &to) {
 	focus += get_ground(from) - get_ground(to);
-	focus.x = CLAMP(focus.x, -reach, reach);
-	focus.z = CLAMP(focus.z, -reach, reach);
+	focus = keep_on_map(focus);
 	target = focus;
 	update();
 }
 
+Vector3 TownCamera::keep_on_map(const Vector3 &place) const {
+	return is_round ? place.limit_length(reach) : place.clamp(Vector3(-reach, place.y, -reach), Vector3(reach, place.y, reach));
+}
+
 void TownCamera::zoom(float factor) {
-	target_distance = CLAMP(target_distance * factor, 24.0f, MAX(130.0f, reach * 2.0f));
+	target_distance = CLAMP(target_distance * factor, 24.0f, CLAMP(reach * 2, 130.0f, FARTHEST));
 }
 
 bool TownCamera::steer(double delta, const Vector2 &mouse, bool use_edges) {
@@ -80,8 +84,7 @@ bool TownCamera::steer(double delta, const Vector2 &mouse, bool use_edges) {
 	}
 	way = way.normalized() * target_distance * SCROLL * delta;
 	target += Vector3(-way.x, 0, way.y).rotated(Vector3(0, 1, 0), yaw);
-	target.x = CLAMP(target.x, -reach, reach);
-	target.z = CLAMP(target.z, -reach, reach);
+	target = keep_on_map(target);
 	return true;
 }
 

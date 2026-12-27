@@ -92,6 +92,9 @@ const CreatureKind &CreatureKind::find(const String &id) {
 		kind->steals = rules.get("steals", false);
 		kind->lair = rules.get("lair", "");
 		kind->area = rules.get("area", 0);
+		kind->hunts = rules.get("hunts", Array());
+		kind->realm = rules.get("realm", 0);
+		kind->roams_from = rules.get("roams_from", 0);
 		kind->chase = kind->is_boss() ? kind->area : kind->chase;
 		kind->heads = rules.get("heads", 1);
 		kind->breaks = rules.get("breaks", 0);

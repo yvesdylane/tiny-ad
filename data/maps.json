@@ -1,0 +1,18 @@
+{
+	"about": "The maps that a new game can be played on. size: how wide the round map is; a start can add some (more_land in starts.json). danger: 0 to 5. creatures: how many groups of each kind. towns: the stage of each town of monsters, 1 camp, 2 village, 3 stronghold. land: forests, single trees and bushes for each piece of land of 100 x 100, how many trees a forest has and of which kinds, and how many deposits the whole map has. with: what is different when the game begins with this start.",
+	"map_order_about": "Those that can be chosen.",
+	"map_order": ["valley"],
+	"maps": {
+		"valley": {
+			"name": "Green Valley", "danger": 2, "size": 640,
+			"about": "Wide land with forests, and a bit of everything that lives in them.",
+			"creatures": { "hare": 5, "deer": 4, "sheep": 3, "boar": 3, "horse": 2, "aurochs": 1, "bear": 2, "wolf": 2, "rat": 1, "spider": 2, "griffin": 1, "minotaur": 1, "forest_guardian": 1, "stone_giant": 1 },
+			"towns": { "goblin": [1], "lizardfolk": [1] },
+			"land": { "forests": 2.2, "trees": [8, 24], "kinds": ["oak", "oak", "pine", "young_tree"], "single": 4, "bushes": 0.35, "stone": 9, "iron": 7 },
+			"with": { "town": {
+				"creatures": { "hare": 6, "deer": 4, "sheep": 4, "boar": 3, "horse": 2, "aurochs": 2, "bear": 3, "wolf": 3, "rat": 2, "spider": 3, "griffin": 2, "goblin": 1, "minotaur": 1, "forest_guardian": 1, "stone_giant": 1, "hydra": 1, "dragon": 1 },
+				"towns": { "orc": [2], "centaur": [2], "goblin": [2], "lizardfolk": [1] }
+			} }
+		}
+	}
+}

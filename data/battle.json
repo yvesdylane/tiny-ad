@@ -1,4 +1,4 @@
 {
 	"about": "Single battles.",
-	"battle": { "maps": ["Plains", "Forest", "Hills"], "levels": ["Easy", "Normal", "Hard"] }
+	"battle": { "levels": ["Easy", "Normal", "Hard"] }
 }

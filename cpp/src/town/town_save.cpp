@@ -41,6 +41,7 @@ Dictionary Town::save() const {
 	saved["extra_meal_given"] = extra_meal_given;
 	saved["automatic_rations"] = Array::make(automatic_rations[0], automatic_rations[1], automatic_rations[2]);
 	saved["start"] = start_name;
+	saved["land"] = land.duplicate();
 	saved["big_stats"] = true;
 	saved["items"] = items.duplicate(true);
 	saved["orders"] = save_orders();

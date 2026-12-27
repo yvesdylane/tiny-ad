@@ -86,7 +86,7 @@ void Town::advance_recruits(double delta) {
 			continue;
 		}
 		if (count_people() + recruit->count > get_room()) {
-			tell("There is no room for new people. Build a house", "no room");
+			tell("There is no room for new people. Build a house or upgrade the town centre", "no room");
 			continue;
 		}
 		come_in(recruit);

@@ -67,28 +67,59 @@ public:
 	void cancel() override {}
 };
 
-class AdventureScreen : public MenuScreen {
+// What a new game begins with, as the player chooses it.
+class NewGameScreen : public MenuScreen {
+protected:
+	const Array starts = Rules::data()["start_order"], maps = Rules::data()["map_order"], wealths = Rules::data()["wealths"];
+	int start = 0, map = 0, wealth = -1; // of these lists. The wealth is that of the start until the player chooses one.
+
+	String get_start() const { return starts[start]; }
+	Dictionary get_map() const { return Dictionary(Rules::data()["maps"])[maps[map]]; }
+	int get_wealth() const { return wealth < 0 ? (int)Dictionary(Rules::get("starts")[get_start()])["wealth"] : wealth; }
+	Dictionary get_choice() const {
+		Dictionary choice;
+		choice["map"] = maps[map];
+		choice["wealth"] = Array(wealths[get_wealth()])[1];
+		return choice;
+	}
+
+	void start_choices(Control *panel, const Rect2 &rect) {
+		ui::choices(panel, { "Only people", "Village", "Full town" }, rect, start, [this](int i) {
+			start = i;
+			game->refresh();
+		});
+	}
+	void wealth_choices(Control *panel, const Rect2 &rect) {
+		PackedStringArray names;
+		for (int i = 0; i < wealths.size(); i++) {
+			names.push_back(Array(wealths[i])[0]);
+		}
+		ui::choices(panel, names, rect, get_wealth(), [this](int i) {
+			wealth = i;
+			game->refresh();
+		});
+	}
+	String describe_wealth() const { return itos(Array(wealths[get_wealth()])[1]) + " of each: food, wood, stone, iron, leather."; }
+};
+
+class AdventureScreen : public NewGameScreen {
 public:
 	void build() override {
 		backdrop(VILLAGE_VIEW, 0);
 		Control *panel = full_panel("Adventure");
 		const Dictionary story = game->get_story();
-		const Array order = Rules::data()["start_order"];
 		const bool choosing = story.is_empty() || starting_again;
-		const String shown = choosing ? order[start] : story.get("start", "village");
+		const String shown = choosing ? get_start() : (String)story.get("start", "village");
 		ui::framed(panel, get_view(shown), Rect2(54, 72, 400, 214));
 		ui::paragraph(panel, "The game stops when you close it and goes on from the same moment. The story is lost if all your people die.", Rect2(54, 298, 400, 60));
 		if (choosing) {
 			ui::text(panel, "A new story, begin with", Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
-			for (int i = 0; i < order.size(); i++) {
-				const Dictionary rules = Rules::get("starts")[order[i]];
-				ui::choice(panel, rules["name"], Rect2(476, 100 + i * 46, 314, 42), start == i, [this, i] {
-					start = i;
-					game->refresh();
-				});
-			}
-			ui::paragraph(panel, Dictionary(Rules::get("starts")[shown])["about"], Rect2(476, 242, 314, 66), 15, ui::TEXT);
-			ui::button(panel, "Begin", Rect2(476, 318, 314, 50), ui::GOLDEN, [this, shown] { game->play_story(shown); }, 21);
+			start_choices(panel, Rect2(476, 97, 314, 42));
+			ui::paragraph(panel, Dictionary(Rules::get("starts")[shown])["about"], Rect2(476, 147, 314, 66), 15, ui::TEXT);
+			ui::text(panel, "Starting resources", Rect2(476, 220, 300, 19), 17, ui::TITLE, ui::HEAD);
+			wealth_choices(panel, Rect2(476, 245, 314, 42));
+			ui::text(panel, describe_wealth(), Rect2(476, 293, 314, 17), 15, ui::TEXT, ui::BODY);
+			ui::button(panel, "Begin", Rect2(476, 320, 314, 48), ui::GOLDEN, [this] { game->play_story(get_start(), get_choice()); }, 21);
 			return;
 		}
 		const int day = story["day"], people = story["people_count"];
@@ -128,48 +159,52 @@ public:
 
 private:
 	bool asking = false, starting_again = false;
-	int start = 0; // of the start_order
 };
 
-class BattleScreen : public MenuScreen {
+class BattleScreen : public NewGameScreen {
 public:
+	BattleScreen() { start = 1; }
+
 	void build() override {
 		backdrop(TOWN_VIEW, 0);
 		Control *panel = full_panel("Single battle");
 		const Dictionary battle = Rules::get("battle");
-		const PackedStringArray maps = battle["maps"];
 		row(panel, 0, "Against", { "Computer", "Friends" }, &against);
-		row(panel, 1, "Map", maps, &map);
-		row(panel, 2, "Start with", { "Only people", "Village", "Full town" }, &size);
+		start_choices(panel, name_row(panel, 1, "Start with"));
+		wealth_choices(panel, name_row(panel, 2, "Resources"));
 		if (against == 0) {
 			row(panel, 3, "Computer", battle["levels"], &level);
 		} else {
 			ui::text(panel, "Friends", Rect2(54, 334, 100, 17), 17);
 			ui::text(panel, "You meet them on the next screen.", Rect2(160, 334, 330, 17), 16, ui::MUTED, ui::BODY);
 		}
-		const String start = Array(Rules::data()["start_order"])[size];
-		ui::framed(panel, get_view(start), Rect2(500, 72, 290, 150));
-		ui::text(panel, String(maps[map]) + ", " + String(Dictionary(Rules::get("starts")[start])["name"]).to_lower(), Rect2(500, 233, 290, 17), 17);
-		ui::text(panel, "You lose when all your people die.", Rect2(500, 256, 290, 16), 16, ui::MUTED, ui::BODY);
+		ui::framed(panel, get_view(get_start()), Rect2(500, 72, 290, 150));
+		ui::text(panel, String(get_map()["name"]) + ", " + String(Dictionary(Rules::get("starts")[get_start()])["name"]).to_lower(), Rect2(500, 233, 290, 17), 17);
+		ui::text(panel, describe_wealth(), Rect2(500, 256, 290, 16), 15, ui::TEXT, ui::BODY);
+		ui::text(panel, "You lose when all your people die.", Rect2(500, 280, 290, 16), 16, ui::MUTED, ui::BODY);
 		const Rect2 rect = Rect2(500, 314, 290, 54);
 		if (against == 0) {
-			ui::button(panel, "Start battle", rect, ui::GOLDEN, [this, start] { game->play_battle(start); }, 21);
+			ui::button(panel, "Start battle", rect, ui::GOLDEN, [this] { game->play_battle(get_start(), get_choice()); }, 21);
 		} else {
 			ui::button(panel, "Find friends", rect, ui::GOLDEN, [this] { game->open(make_friends_screen()); }, 21);
 		}
 	}
 
 private:
-	void row(Control *panel, int number, const String &name, const PackedStringArray &names, int *value) {
+	/// Returns where its choices go.
+	Rect2 name_row(Control *panel, int number, const String &name) {
 		const float y = 72 + number * 82;
 		ui::text(panel, name, Rect2(54, y + 16, 100, 17), 17);
-		ui::choices(panel, names, Rect2(160, y, 318, 50), *value, [this, value](int i) {
+		return Rect2(160, y, 318, 50);
+	}
+	void row(Control *panel, int number, const String &name, const PackedStringArray &names, int *value) {
+		ui::choices(panel, names, name_row(panel, number, name), *value, [this, value](int i) {
 			*value = i;
 			game->refresh();
 		});
 	}
 
-	int against = 0, map = 0, size = 1, level = 1;
+	int against = 0, level = 1;
 };
 
 // Meeting friends. Nothing is sent yet, this only shows how it will look.
@@ -186,7 +221,7 @@ public:
 		if (network == 0) {
 			ui::text(panel, "Games found near you", Rect2(54, 158, 300, 19), 17, ui::TITLE, ui::HEAD);
 			ui::box(panel, Rect2(54, 186, 357, 64));
-			ui::text(panel, "Plains, small village", Rect2(65, 200, 230, 17), 17);
+			ui::text(panel, "Green Valley, small village", Rect2(65, 200, 230, 17), 17);
 			ui::text(panel, "1 of 2 players", Rect2(65, 220, 230, 15), 15, ui::MUTED, ui::BODY);
 			ui::button(panel, "Join", Rect2(312, 195, 92, 46), ui::BROWN, [this] { set_state(JOINED); });
 			ui::text(panel, "Everyone must be on the same Wi-Fi.", Rect2(54, 260, 357, 16), 16, ui::MUTED, ui::BODY);
@@ -340,7 +375,10 @@ public:
 		if (story) {
 			ui::button(place, "Start a new story", Rect2(260, 224, 324, 48), ui::GOLDEN, [this] {
 				const String start = game->town->start_name;
-				game->play_story(start);
+				Dictionary choice; // the same map again, but new land
+				choice["map"] = game->town->land.get("map", Array(Rules::data()["map_order"])[0]);
+				choice["wealth"] = game->town->land.get("wealth", Array(Array(Rules::data()["wealths"])[0])[1]);
+				game->play_story(start, choice);
 			}, 20);
 		}
 		ui::button(place, "Leave", Rect2(260, 280, 324, 44), ui::BROWN, [this] { game->leave_town(); });

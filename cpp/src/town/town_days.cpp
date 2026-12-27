@@ -311,8 +311,7 @@ void Town::find_deposits() {
 	const String kind = random->randf() < 0.5 ? "stone_deposit" : "iron_deposit";
 	for (int i = 0; i < 40; i++) {
 		const Vector3 spot = territory.get_middle() + Vector3(random->randf_range(30, get_map_size() * 0.4), 0, 0).rotated(Vector3(0, 1, 0), random->randf_range(0, Math::TAU));
-		const float edge = get_map_size() * 0.42;
-		if (MAX(Math::abs(spot.x), Math::abs(spot.z)) > edge || !is_free("storehouse", spot, 0)) {
+		if (!is_on_map(spot, 0.42) || !is_free("storehouse", spot, 0)) {
 			continue;
 		}
 		Source *source = add_nature(kind, 1, spot, random->randf_range(0, Math::TAU));

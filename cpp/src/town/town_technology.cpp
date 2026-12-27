@@ -70,6 +70,12 @@ String Town::find_missing_level(const Dictionary &needs) const {
 	PackedStringArray missing;
 	for (int i = 0; i < names.size(); i++) {
 		const String name = names[i];
+		if (Rules::get("buildings").has(name)) {
+			if (!has_building(name, needs[name])) {
+				missing.push_back(vformat("a %s of level %d", String(Rules::get_building(name)["name"]).to_lower(), needs[name]));
+			}
+			continue;
+		}
 		const bool general = name == "general";
 		if ((general ? general_level : get_field_level(name)) < (int)needs[name]) {
 			missing.push_back(vformat("%s technology %d", general ? String("general") : String(Dictionary(Rules::get("fields")[name])["name"]).to_lower(), needs[name]));

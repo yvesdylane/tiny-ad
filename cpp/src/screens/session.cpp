@@ -231,8 +231,7 @@ void Session::show_selection() {
 
 Session::Goal Session::look(const Vector2 &point) const {
 	Goal found;
-	const float reach = game->town->get_map_size() * 0.6;
-	found.ground = game->camera->get_ground(point).clamp(Vector3(-reach, 0, -reach), Vector3(reach, 0, reach));
+	found.ground = game->town->keep_on_map(game->camera->get_ground(point), game->town->is_round() ? 0.48 : 0.6);
 	const TownCamera::Sight sight = game->camera->see(game->town, point);
 	found.person = sight.person;
 	found.source = sight.source;

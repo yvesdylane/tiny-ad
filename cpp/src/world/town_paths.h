@@ -1,7 +1,8 @@
 #pragma once
 
-#include <godot_cpp/classes/a_star_grid2d.hpp>
+#include <godot_cpp/variant/rect2.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
+#include <godot_cpp/variant/vector2i.hpp>
 
 #include <vector>
 
@@ -11,7 +12,8 @@ namespace godot {
 /// something on them are closed.
 class TownPaths {
 public:
-	void begin(float map_size);
+	/// reach: from the middle to the sides.
+	void begin(float reach);
 	/// Closes the squares below a box, which is given in the space of the transform.
 	void close(const Transform3D &transform, const AABB &box);
 	void close_spot(const Vector3 &place);
@@ -27,11 +29,20 @@ private:
 	Vector2i get_square(const Vector3 &place) const;
 	Vector3 get_place(const Vector2i &square) const;
 	Vector2i find_open_square(const Vector2i &near) const;
+	bool is_inside(const Vector2i &square) const { return square.x >= -half && square.y >= -half && square.x < half && square.y < half; }
+	int get_number(const Vector2i &square) const { return (square.y + half) * 2 * half + square.x + half; }
+	void close(const Vector2i &square);
+	void find_regions() const;
+	Vector3 get_reachable_place(const Vector3 &place, const Vector2i &from) const;
+	std::vector<Vector2i> find_squares(const Vector2i &from, const Vector2i &to) const;
 	bool is_clear(const Vector3 &from, const Vector3 &to) const;
 
-	Ref<AStarGrid2D> grid;
 	int half = 0;
-	std::vector<uint8_t> outside; // by square
+	// By square
+	std::vector<uint8_t> closed, outside;
+	mutable std::vector<int> regions; // empty until someone needs them
+	mutable std::vector<float> lengths; // of find_squares(), kept because making them anew takes time
+	mutable std::vector<uint8_t> steps;
 };
 
 } // namespace godot

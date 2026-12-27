@@ -41,13 +41,13 @@ Dwelling *find_nearest(const Town *town, int number, const String &what, const V
 
 } // namespace
 
-void TownCheck::begin(const String &start, const Dictionary &saved) {
+void TownCheck::begin(const String &start, const Dictionary &saved, const Dictionary &choice) {
 	if (town) {
 		town->queue_free();
 	}
 	town = memnew(Town);
 	add_child(town);
-	town->begin(start, saved);
+	town->begin(start, saved, choice);
 	town->find_paths(); // the first frame does this in the game
 }
 
@@ -206,6 +206,29 @@ void TownCheck::drive(int place, const Vector3 &goal, int creature) {
 		}
 	}
 	town->drive({ town->places[place].get() }, goal, target);
+}
+
+bool TownCheck::is_mine(const Vector3 &position) const {
+	return town->territory.has(position);
+}
+
+void TownCheck::add_herd(const String &kind, int count, const Vector3 &position) {
+	town->groups.push_back(std::make_unique<CreatureGroup>());
+	CreatureGroup *group = town->groups.back().get();
+	group->kind = kind;
+	group->home = position;
+	for (int i = 0; i < count; i++) {
+		town->add_creature(group, 1, false)->node->set_position(position + Vector3(i * 2, 0, 0));
+	}
+}
+
+void TownCheck::set_on(const String &kind, const String &other) {
+	Creature *first = nullptr, *second = nullptr;
+	for (const std::unique_ptr<Creature> &one : town->creatures) {
+		first = !first && one->is_alive() && one->kind->id == kind ? one.get() : first;
+		second = !second && one->is_alive() && one->kind->id == other ? one.get() : second;
+	}
+	town->enrage(first, second);
 }
 
 void TownCheck::throw_rock(int victim) {
@@ -388,6 +411,7 @@ Dictionary TownCheck::look() const {
 		people.push_back(entry);
 	}
 	seen["people"] = people;
+	seen["room"] = town->get_room();
 	Array pens;
 	for (const std::unique_ptr<Place> &place : town->places) {
 		if (place->node->get_kind() == "animal_pen") {
@@ -456,7 +480,7 @@ Dictionary TownCheck::look() const {
 }
 
 void TownCheck::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("begin", "start", "saved"), &TownCheck::begin);
+	ClassDB::bind_method(D_METHOD("begin", "start", "saved", "choice"), &TownCheck::begin, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("save"), &TownCheck::save);
 	ClassDB::bind_method(D_METHOD("pass_days", "days"), &TownCheck::pass_days);
 	ClassDB::bind_method(D_METHOD("set_field", "field", "level", "percent"), &TownCheck::set_field);
@@ -479,6 +503,9 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("make_machine", "workshop", "kind", "finish"), &TownCheck::make_machine);
 	ClassDB::bind_method(D_METHOD("drive", "place", "goal", "creature"), &TownCheck::drive);
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
+	ClassDB::bind_method(D_METHOD("is_mine", "position"), &TownCheck::is_mine);
+	ClassDB::bind_method(D_METHOD("add_herd", "kind", "count", "position"), &TownCheck::add_herd);
+	ClassDB::bind_method(D_METHOD("set_on", "kind", "other"), &TownCheck::set_on);
 	ClassDB::bind_method(D_METHOD("throw_rock", "victim"), &TownCheck::throw_rock);
 	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);
 	ClassDB::bind_method(D_METHOD("thin_out", "town", "left"), &TownCheck::thin_out);

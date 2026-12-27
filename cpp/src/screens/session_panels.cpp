@@ -142,7 +142,7 @@ void Session::top_bar(Control *parent) {
 		x += 73;
 	}
 	counter(x, "people", [town] { return itos(town->count_people()) + "/" + itos(town->get_room()); }, nullptr, nullptr, [town]() -> ui::Hint {
-		return { "People", KEY_NONE, vformat("%d live here, with room for %d. Houses make more room.", town->count_people(), town->get_room()) };
+		return { "People", KEY_NONE, vformat("%d live here, with room for %d. The town centre and houses make room, and more at each level.", town->count_people(), town->get_room()) };
 	});
 	x += 86;
 	counter(x, "morale", [town] { return itos(town->morale); }, nullptr, [this] { game->open(make_morale_screen()); }, [town]() -> ui::Hint {
@@ -271,7 +271,7 @@ void Session::group_buttons(Control *parent) {
 
 Vector3 Session::get_map_place(const Vector2 &point) const {
 	const Vector2 place = (Vector2(92, 92) - point) * game->town->get_map_size() / 184;
-	return Vector3(place.x, 0, place.y);
+	return game->town->keep_on_map(Vector3(place.x, 0, place.y), 0.5);
 }
 
 void Session::small_map(Control *parent, const Rect2 &rect) {
@@ -596,8 +596,15 @@ void Session::place_details(Control *panel, Place *place) {
 	if (place->built && stores.has(kind)) {
 		const Dictionary store = stores[kind];
 		const String resource = store.keys()[0];
-		const Array by_level = store[resource];
-		ui::paragraph(panel, vformat("Keeps %d %s", by_level[CLAMP(level, 1, (int)by_level.size()) - 1], resource == "all" ? String("of each") : resource), Rect2(105, 76, 115, 24), 14, ui::TEXT);
+		const Array by_level = store[resource], homes = rules.get("room", Array());
+		const auto get_now = [level](const Array &levels) { return levels[CLAMP(level, 1, (int)levels.size()) - 1]; };
+		const String keeps = vformat("Keeps %d %s", get_now(by_level), resource == "all" ? String("of each") : resource);
+		if (homes.is_empty()) {
+			ui::paragraph(panel, keeps, Rect2(105, 76, 115, 24), 14, ui::TEXT);
+		} else {
+			ui::paragraph(panel, keeps, Rect2(105, 73, 115, 14), 12, ui::TEXT);
+			ui::paragraph(panel, vformat("Room for %d people", get_now(homes)), Rect2(105, 86, 115, 14), 12, ui::TEXT);
+		}
 	} else if (kind == "temple") {
 		const auto get_text = [town] { return "Religion " + itos(town->religion) + "%"; };
 		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
@@ -1313,7 +1320,7 @@ void Session::recruit_buttons(Control *panel) {
 		button.hint = [this, kind, key]() -> ui::Hint {
 			const bool many = Input::get_singleton()->is_key_pressed(KEY_SHIFT), full = game->town->count_people() >= game->town->get_room();
 			return { (many ? "5 times: " : "") + String(kind["name"]), key, String(kind.get("info", "Starts")) + (kind.has("info") ? " Starts" : "") + " with " + itos(kind["points"]) + " points, at least " + itos(PersonClass::find(kind["name"]).get_least_health()) + " of them in health. The rest is spread by chance.",
-				Town::get_recruit_cost(kind, many ? 5 : 1), !find_recruit_lock(kind).is_empty() ? find_recruit_lock(kind) : full ? String("No room. Build a house") : String(), "Shift and click for 5 at once, which goes faster than one by one." };
+				Town::get_recruit_cost(kind, many ? 5 : 1), !find_recruit_lock(kind).is_empty() ? find_recruit_lock(kind) : full ? String("No room. Build a house or upgrade the town centre") : String(), "Shift and click for 5 at once, which goes faster than one by one." };
 		};
 		ui::icon_button(panel, get_slot(i, 0), button);
 	}
@@ -1380,7 +1387,7 @@ void Session::queue_panel(Control *parent, const Rect2 &rect) {
 				game->refresh();
 			}
 		};
-		button.hint = [town, name = String(recruit->kind["name"])]() -> ui::Hint { return { name, KEY_NONE, "On the way. Click to stop, the cost comes back.", {}, town->count_people() >= town->get_room() ? "No room. Build a house" : "" }; };
+		button.hint = [town, name = String(recruit->kind["name"])]() -> ui::Hint { return { name, KEY_NONE, "On the way. Click to stop, the cost comes back.", {}, town->count_people() >= town->get_room() ? "No room. Build a house or upgrade the town centre" : "" }; };
 		seconds.push_back([recruit, is_there] { return is_there() ? recruit->seconds_left : 0.0; });
 		list.push_back(button);
 	}

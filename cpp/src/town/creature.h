@@ -34,6 +34,8 @@ struct CreatureGroup {
 	CreatureGroup *base = nullptr; // the town that sent them on a raid
 	double raid_seconds = 0;
 	int kills = 0; // people whom a raid killed
+	double sated = 0; // seconds in which they hunt no other creatures
+	bool roams = false; // the town was told that it left its lair
 
 	bool is_friend() const { return loyalty > 0; }
 
@@ -70,6 +72,9 @@ struct Creature : Fighter {
 	double casts_in = 0; // seconds until that works
 	double aloft = 0; // seconds that it stays in the air
 	Place *target = nullptr; // the building that it breaks
+	double duel = 0; // seconds that it has fought another creature
+	double unhurt = 0; // seconds since someone hit it
+	bool slain = false; // by another creature
 	std::vector<double> waits; // seconds until it can use each of its abilities again
 
 	static constexpr double CHIEF[4] = { 3, 1.5, 1, 1.3 }; // how much more a chief has of each stat

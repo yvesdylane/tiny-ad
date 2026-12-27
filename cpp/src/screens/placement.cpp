@@ -75,8 +75,7 @@ void Placement::show_free(const Ref<StandardMaterial3D> &floor, bool free) {
 }
 
 Vector3 Placement::keep_on_map(const Vector3 &place) const {
-	const float reach = town->get_map_size() * 0.45;
-	return Vector3(CLAMP(place.x, -reach, reach), 0, CLAMP(place.z, -reach, reach));
+	return town->keep_on_map(place, 0.45);
 }
 
 // One building
