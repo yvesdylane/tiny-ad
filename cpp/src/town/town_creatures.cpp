@@ -75,7 +75,7 @@ void Town::add_groups(bool bosses) {
 		}
 		const int coats = CreatureModel::count_coats(kinds[i]);
 		for (int k = 0; k < (int)wanted[kinds[i]]; k++) {
-			const Vector3 home = bosses ? find_area(kind.area) : find_home(kind);
+			const Vector3 home = bosses ? find_area(kind.area) : find_home(kind, k > 0);
 			groups.push_back(std::make_unique<CreatureGroup>());
 			CreatureGroup *group = groups.back().get();
 			group->kind = kinds[i];
@@ -103,22 +103,24 @@ float Town::get_distance_to_buildings(const Vector3 &place) const {
 	return least;
 }
 
-/// Open ground near the town, but not in it, away from the other herds, and where people can come.
-Vector3 Town::find_home(const CreatureKind &kind) const {
+/// Open ground near the town, but not in it, away from the other herds, and where people can come. On a round
+/// map only the first group of a kind keeps near, the others live anywhere.
+Vector3 Town::find_home(const CreatureKind &kind, bool anywhere) const {
 	const float reach = get_map_size() * get_wild("map_part");
-	Vector3 best = Vector3(reach, 0, reach);
+	Vector3 best = keep_on_map(Vector3(reach, 0, reach), get_wild("map_part"));
+	const float more = is_round() && kind.is_dangerous() ? 1.5 : 1; // there is room, so a young town is left in peace
 	int least = 1 << 30;
 	for (int i = 0; i < 300 && least > 0; i++) {
 		const Vector3 spot = Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach));
-		const float away = get_distance_to_buildings(spot);
-		if (away < kind.away[0]) {
+		const float away = is_on_map(spot, get_wild("map_part")) ? get_distance_to_buildings(spot) : 0;
+		if (away < kind.away[0] * more) {
 			continue;
 		}
 		if (kind.is_dangerous() && territory.has(spot)) {
 			continue;
 		}
 		// The fewer things are wrong with it, the better.
-		int wrong = away > kind.away[1] ? 4 : 0;
+		int wrong = away > kind.away[1] * more && !(anywhere && is_round()) ? 4 : 0;
 		for (int k = 0; k < 8 && kind.is_dangerous(); k++) { // it would see those who walk along the border
 			wrong += territory.has(spot + Vector3(kind.sight + 3, 0, 0).rotated(UP, k * Math::TAU / 8)) ? 2 : 0;
 		}
@@ -161,14 +163,14 @@ void Town::flee(Creature *creature, const Vector3 &from) {
 		return;
 	}
 	const Vector3 here = creature->node->get_position();
-	const float reach = get_map_size() * get_wild("map_part"), flight = creature->kind->flight;
+	const float flight = creature->kind->flight;
 	const Vector3 way = (here - from).normalized() + (creature->group->home - from).normalized() * 0.6;
 	const Vector3 ahead = way.length() < 0.1 ? Vector3(1, 0, 0).rotated(UP, random->randf_range(0, Math::TAU)) : way.normalized();
 	for (const bool careful : { true, false }) { // away from the buildings, if there is a way
 		for (int i = 0; i < 12; i++) { // straight away, then more and more to the sides
 			const float turn = (i + 1) / 2 * 0.5 * (i % 2 ? 1 : -1) + random->randf_range(-0.15, 0.15);
 			const Vector3 goal = here + ahead.rotated(UP, turn) * flight * random->randf_range(0.85, 1.1);
-			if (MAX(Math::abs(goal.x), Math::abs(goal.z)) > reach || (careful && get_distance_to_buildings(goal) < get_wild("keep_off"))) {
+			if (!is_on_map(goal, get_wild("map_part")) || (careful && get_distance_to_buildings(goal) < get_wild("keep_off"))) {
 				continue;
 			}
 			const std::vector<Vector3> found = paths.find(here, goal);
@@ -716,12 +718,12 @@ void Town::come_back(Creature *creature) {
 	}
 	CreatureGroup *group = creature->group;
 	if (group->stage == 0 && std::none_of(creatures.begin(), creatures.end(), [&](const std::unique_ptr<Creature> &other) { return other->group == group && other->is_alive(); })) {
-		group->home = find_home(*creature->kind);
+		group->home = find_home(*creature->kind, true);
 		show_lair(group);
 	}
 	const float edge = get_map_size() * get_wild("map_part") * 1.1;
 	const Vector3 way = group->home / MAX(MAX(Math::abs(group->home.x), Math::abs(group->home.z)), 1.0f);
-	const Vector3 place = paths.get_open_place(way * edge);
+	const Vector3 place = paths.get_open_place(keep_on_map(way * edge, 0.5));
 	creature->health = creature->get_stat(0);
 	creature->slain = false;
 	creature->breath = creature->kind->breath;

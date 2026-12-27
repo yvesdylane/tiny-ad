@@ -139,7 +139,7 @@ func see(kind: String) -> void:
 	for control: Control in root.find_children("*", "Control", true, false):
 		if control.size == Vector2(184, 184) and control.is_visible_in_tree():
 			middle = control.global_position + control.size / 2
-	var point: Vector2 = middle - Vector2(place.x, place.z) * 184 / starts[story.start].map_size
+	var point: Vector2 = middle - Vector2(place.x, place.z) * 184 / story.get("land", {}).get("size", starts[story.start].map_size)
 	await click("%f,%f" % [point.x, point.y])
 	await wait(1)
 

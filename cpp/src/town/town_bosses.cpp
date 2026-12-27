@@ -26,14 +26,14 @@ Vector3 get_front(const Creature *creature, const Vector3 &goal) {
 
 // Areas
 
-/// A wide open place far from the town, best at the edge of the round map.
-Vector3 Town::find_area(float area) const {
+/// A wide open place far from the town, best at this part of the way to the edge of the round map.
+Vector3 Town::find_area(float area, float part) const {
 	const float reach = get_map_size() * (double)Rules::get("wild")["map_part"] - area * 0.4f;
 	Vector3 best = Vector3(0, 0, reach);
 	double least = 1e9;
 	for (int i = 0; i < 400; i++) {
 		const Vector3 spot = Vector3(reach * Math::sqrt(random->randf_range(0.2, 1)), 0, 0).rotated(UP, random->randf_range(0, Math::TAU));
-		double wrong = MAX(area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + (reach - spot.length()) * 0.1;
+		double wrong = MAX(area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + Math::abs(reach * part - spot.length()) * 0.1;
 		for (int k = 0; k < 12; k++) {
 			for (const float beyond : { 2.0f, 6.0f, 10.0f }) { // guards walk along the border
 				wrong += territory.has(spot + Vector3(area + beyond, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
@@ -78,12 +78,11 @@ void Town::fill_area(CreatureGroup *group) {
 			Vector3 spot;
 			for (int tries = 0; tries < 20; tries++) {
 				spot = group->home + Vector3(random->randf_range(ring[0], ring[1]), 0, 0).rotated(UP, first + (number + random->randf_range(-0.3, 0.3)) * Math::TAU / all);
-				const float half = get_map_size() * (double)Rules::get("wild")["map_part"];
-				if (MAX(Math::abs(spot.x), Math::abs(spot.z)) < half && is_free("flag", spot, 0)) {
+				if (is_on_map(spot, Rules::get("wild")["map_part"]) && is_free("flag", spot, 0)) {
 					break;
 				}
 			}
-			Source *source = add_nature(kinds[i], 1 + random->randi() % 3, spot, random->randf_range(0, Math::TAU));
+			Source *source = add_nature(kinds[i], 1 + random->randi() % 3, keep_on_map(spot, Rules::get("wild")["map_part"]), random->randf_range(0, Math::TAU));
 			source->amount = source->full = wanted[1];
 		}
 	}

@@ -104,7 +104,7 @@ void Game::show_town(Town *value) {
 		add_child(town);
 		move_child(town, 0);
 		camera = memnew(TownCamera);
-		camera->set_reach(town->get_map_size() * 0.42);
+		camera->set_reach(town->get_map_size() * (town->is_round() ? 0.47 : 0.42), town->is_round());
 		const Array view = town->start["view"];
 		camera->set_view(Vector3(view[0], 0, view[1]), view[2]);
 		town->add_child(camera);
@@ -112,14 +112,14 @@ void Game::show_town(Town *value) {
 	}
 }
 
-void Game::play_story(const String &new_start) {
+void Game::play_story(const String &new_start, const Dictionary &choice) {
 	back_to_start();
 	if (!new_start.is_empty()) {
 		erase_story();
 	}
 	if (!story) {
 		story = memnew(Town);
-		story->begin(new_start.is_empty() ? (String)saved_story.get("start", "village") : new_start, saved_story);
+		story->begin(new_start.is_empty() ? (String)saved_story.get("start", "village") : new_start, saved_story, choice);
 	}
 	show_town(story);
 	save_story();
@@ -160,11 +160,11 @@ void Game::erase_story() {
 	}
 }
 
-void Game::play_battle(const String &start_name) {
+void Game::play_battle(const String &start_name, const Dictionary &choice) {
 	back_to_start();
 	Town *battle = memnew(Town);
 	battle->all_known = true;
-	battle->begin(start_name);
+	battle->begin(start_name, Dictionary(), choice);
 	show_town(battle);
 	open(make_session_screen());
 }

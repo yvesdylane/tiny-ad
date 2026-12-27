@@ -12,7 +12,7 @@ class TownCheck : public Node3D {
 	GDCLASS(TownCheck, Node3D)
 
 public:
-	void begin(const String &start, const Dictionary &saved);
+	void begin(const String &start, const Dictionary &saved, const Dictionary &choice);
 	Dictionary save() const;
 	void pass_days(double days);
 

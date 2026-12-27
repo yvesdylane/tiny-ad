@@ -114,30 +114,37 @@ void Town::add_monster_towns() {
 		if (std::any_of(groups.begin(), groups.end(), [&](const std::unique_ptr<CreatureGroup> &group) { return group->kind == String(kinds[i]) && group->stage != 0; })) {
 			continue; // also when it fell
 		}
-		if (paths_changed) {
-			find_paths();
+		const Array stages = wanted[kinds[i]].get_type() == Variant::ARRAY ? (Array)wanted[kinds[i]] : Array::make(wanted[kinds[i]]);
+		for (int k = 0; k < stages.size(); k++) {
+			found_monster_town(kinds[i], stages[k]);
 		}
-		const CreatureKind &kind = CreatureKind::find(kinds[i]);
-		const Vector3 home = find_area(get_town_size(3));
-		groups.push_back(std::make_unique<CreatureGroup>());
-		CreatureGroup *group = groups.back().get();
-		group->kind = kind.id;
-		group->home = home;
-		group->stage = wanted[kinds[i]];
-		const Vector3 way = SQUARE - home; // the gate looks towards the player's town
-		group->turn = Math::atan2(way.x, way.z);
-		show_lair(group);
-		build_monster_town(group);
-		find_paths();
-		const int count = get_stage(group->stage)["people"];
-		for (int number = 0; number < count; number++) {
-			Creature *creature = add_creature(group, 1 + number % CreatureModel::count_coats(kind.id), false);
-			creature->node->set_position(paths.get_open_place(home + Vector3(get_town_size(group->stage) * 0.8 * Math::sqrt(random->randf()), 0, 0).rotated(UP, random->randf_range(0, Math::TAU))));
-			creature->node->set_rotation(Vector3(0, random->randf_range(0, Math::TAU), 0));
-		}
-		group->grows = get_people(group)["grows"];
-		crown(group);
 	}
+}
+
+void Town::found_monster_town(const String &people, int stage) {
+	if (paths_changed) {
+		find_paths();
+	}
+	const CreatureKind &kind = CreatureKind::find(people);
+	const Vector3 home = find_area(get_town_size(3), is_round() ? random->randf_range(0.65, 1) : 1);
+	groups.push_back(std::make_unique<CreatureGroup>());
+	CreatureGroup *group = groups.back().get();
+	group->kind = kind.id;
+	group->home = home;
+	group->stage = stage;
+	const Vector3 way = SQUARE - home; // the gate looks towards the player's town
+	group->turn = Math::atan2(way.x, way.z);
+	show_lair(group);
+	build_monster_town(group);
+	find_paths();
+	const int count = get_stage(group->stage)["people"];
+	for (int number = 0; number < count; number++) {
+		Creature *creature = add_creature(group, 1 + number % CreatureModel::count_coats(kind.id), false);
+		creature->node->set_position(paths.get_open_place(home + Vector3(get_town_size(group->stage) * 0.8 * Math::sqrt(random->randf()), 0, 0).rotated(UP, random->randf_range(0, Math::TAU))));
+		creature->node->set_rotation(Vector3(0, random->randf_range(0, Math::TAU), 0));
+	}
+	group->grows = get_people(group)["grows"];
+	crown(group);
 }
 
 CreatureGroup *Town::find_monster_town(const Vector3 &place, float beyond) const {

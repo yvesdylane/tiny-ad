@@ -148,17 +148,19 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_land.cpp the land around it, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
 public:
-	/// Loads the scene of a start, village or town, or goes on from a saved town.
-	void begin(const String &name, const Dictionary &saved = Dictionary());
+	/// Loads the scene of a start, village or town, or goes on from a saved town. A new one can have a
+	/// choice: { "map": one of the maps, "wealth": how much there is of each resource }.
+	void begin(const String &name, const Dictionary &saved = Dictionary(), const Dictionary &choice = Dictionary());
 	Dictionary save() const;
 
 	String start_name;
 	Dictionary start; // the values this town started with
+	Dictionary land; // the choice of the player, with the size and the seed of the map. Empty in older stories.
 	Dictionary stock; // by the names in RESOURCES
 	Dictionary fields; // name: [level, percent]. More than 100 while the next level waits for someone to study.
 	Dictionary studied; // field: the days that someone studied for a level that needs it
@@ -434,6 +436,10 @@ public:
 	void draw_portraits();
 	Ref<Texture2D> get_map() const;
 	float get_map_size() const { return start["map_size"]; }
+	/// The maps that can be chosen are round. The small one of older stories is square.
+	bool is_round() const { return land.has("map"); }
+	bool is_on_map(const Vector3 &place, float share = 0.47) const;
+	Vector3 keep_on_map(const Vector3 &place, float share) const;
 
 protected:
 	static void _bind_methods() {}
@@ -447,6 +453,9 @@ private:
 	static Building *make_building(const String &kind);
 	Source *add_source(NatureObject *node);
 	Source *add_nature(const String &kind, int variant, const Vector3 &position, float turn, const String &name = "");
+	void choose_map(const Dictionary &choice, const Dictionary &saved);
+	void grow_land();
+	void strew_scenery();
 	void show_ground();
 	void show_map();
 	void find_paths();
@@ -536,7 +545,7 @@ private:
 	Creature *add_creature(CreatureGroup *group, int coat, bool antlers);
 	void add_groups(bool bosses);
 	float get_distance_to_buildings(const Vector3 &place) const;
-	Vector3 find_home(const CreatureKind &kind) const;
+	Vector3 find_home(const CreatureKind &kind, bool anywhere = false) const;
 	void graze(Creature *creature);
 	void go(Creature *creature, const std::vector<Vector3> &way, bool flees);
 	void flee(Creature *creature, const Vector3 &from);
@@ -574,7 +583,7 @@ private:
 	void show_lair(CreatureGroup *group);
 
 	// town_bosses.cpp
-	Vector3 find_area(float area) const;
+	Vector3 find_area(float area, float part = 1) const;
 	void fill_area(CreatureGroup *group);
 	/// The living boss that rules this ground, or nullptr.
 	Creature *find_ruler(const Vector3 &place, float beyond = 0) const;
@@ -636,6 +645,7 @@ private:
 	Dwelling *find_dwelling(const Vector3 &near, float reach, const CreatureGroup *group) const;
 	void take_down(Dwelling *dwelling);
 	void add_monster_towns();
+	void found_monster_town(const String &people, int stage);
 	/// The town of monsters that needs this ground, now or when it has grown.
 	CreatureGroup *find_monster_town(const Vector3 &place, float beyond) const;
 

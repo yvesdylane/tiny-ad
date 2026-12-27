@@ -19,7 +19,7 @@ using namespace godot;
 
 namespace {
 
-const int MASK_SIZE = 256;
+const float WORN_DETAIL = 1.27; // how wide a pixel of the worn earth is
 const Vector2 PEN_YARD = Vector2(22.6, 20); // between the corners of its fence
 const Vector3 UP = Vector3(0, 1, 0);
 
@@ -96,13 +96,14 @@ float get_distance_to_path(const Vector2 &point, const Vector2 &from, const Vect
 
 } // namespace
 
-void Town::begin(const String &name, const Dictionary &saved) {
+void Town::begin(const String &name, const Dictionary &saved, const Dictionary &choice) {
 	start_name = name;
 	random.instantiate();
 	random->randomize();
-	start = Rules::get("starts")[name];
+	start = Dictionary(Rules::get("starts")[name]).duplicate();
+	choose_map(choice, saved);
 	for (const char *name : RESOURCES) {
-		stock[name] = (int)start.get(name, 0);
+		stock[name] = (int)land.get("wealth", start.get(name, 0));
 	}
 	fields = Dictionary(start["fields"]).duplicate(true);
 	day = start["day"];
@@ -157,11 +158,15 @@ void Town::begin(const String &name, const Dictionary &saved) {
 			add_person(citizen, source);
 		}
 	}
+	strew_scenery();
 	if (!saved.is_empty()) {
 		restore_creatures(saved); // before the people, who may be after them
 		restore(saved);
-	} else if (start.has("item_level")) {
-		hand_out(start["item_level"]);
+	} else {
+		grow_land();
+		if (start.has("item_level")) {
+			hand_out(start["item_level"]);
+		}
 	}
 	update_technology();
 	show_posts();
@@ -264,8 +269,9 @@ void close_pen(TownPaths &paths, const Transform3D &place) {
 /// Buildings and thick things are in the way, fields, gates and pavement are not.
 void Town::find_paths() {
 	paths_changed = false;
-	paths.begin(get_map_size());
-	walls.begin(get_map_size());
+	const float reach = get_map_size() * (is_round() ? 0.5 : 0.7);
+	paths.begin(reach);
+	walls.begin(reach);
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
 		const WorldModel *model = Object::cast_to<WorldModel>(nodes[i]);
@@ -347,7 +353,7 @@ int Town::get_room() const {
 
 int Town::get_space(const String &resource) const {
 	const Dictionary stores = Rules::get("stores");
-	int space = 0;
+	int space = land.get("wealth", 0); // what the town began with never fills its stores
 	for (const std::unique_ptr<Place> &place : places) {
 		const Dictionary store = stores.get(place->node->get_kind(), Dictionary());
 		if (place->built && (store.has(resource) || store.has("all"))) {
@@ -1582,35 +1588,44 @@ void Town::show_ground() {
 	MeshInstance3D *ground = Object::cast_to<MeshInstance3D>(world->get_node_or_null(NodePath("Ground")));
 	ERR_FAIL_NULL(ground);
 	const float reach = get_map_size() * 1.2;
+	const int side = Math::ceil(reach / WORN_DETAIL);
 	const Vector2 square = Vector2(0, -14); // in front of the town centre
 	PackedByteArray mask;
-	mask.resize(MASK_SIZE * MASK_SIZE);
+	mask.resize(side * side);
+	mask.fill(0);
 	uint8_t *pixels = mask.ptrw();
-	for (int y = 0; y < MASK_SIZE; y++) {
-		for (int x = 0; x < MASK_SIZE; x++) {
-			const Vector2 point = (Vector2(x + 0.5, y + 0.5) / MASK_SIZE - Vector2(0.5, 0.5)) * reach;
-			float earth = 1.0 - Math::smoothstep(1.5f, 5.0f, get_distance_to_path(point, square, Vector2(0, -reach / 2)));
-			earth = MAX(earth, 1.0 - Math::smoothstep(5.0f, 13.0f, point.distance_to(square)));
-			for (const std::unique_ptr<Place> &place : places) {
-				const String kind = place->node->get_kind();
-				if (leaves_grass(kind)) {
-					continue;
-				}
-				const Vector2 center = flat(place->node->get_position());
-				if (center.distance_to(point) > 90) {
-					continue;
-				}
-				const float size = ::get_plot(kind).length() / 2;
-				const Vector2 door = center + Vector2(0, -size * 0.8).rotated(-place->node->get_rotation().y);
-				if (kind != "field") {
-					earth = MAX(earth, 0.9 * (1.0 - Math::smoothstep(size * 0.55f, size * 1.15f, point.distance_to(center))));
-				}
-				earth = MAX(earth, 0.8 * (1.0 - Math::smoothstep(0.5f, 4.0f, get_distance_to_path(point, square, door))));
+	const auto wear = [&](const Rect2 &area, const auto &get_earth) { // only the pixels that it can reach
+		const Vector2 low = (area.position / reach + Vector2(0.5, 0.5)) * side, high = (area.get_end() / reach + Vector2(0.5, 0.5)) * side;
+		for (int y = MAX((int)low.y, 0); y < MIN((int)high.y + 1, side); y++) {
+			for (int x = MAX((int)low.x, 0); x < MIN((int)high.x + 1, side); x++) {
+				const float earth = get_earth((Vector2(x + 0.5, y + 0.5) / side - Vector2(0.5, 0.5)) * reach);
+				uint8_t &pixel = pixels[y * side + x];
+				pixel = MAX(pixel, (uint8_t)(CLAMP(earth, 0.0f, 1.0f) * 255));
 			}
-			pixels[y * MASK_SIZE + x] = earth * 255;
 		}
+	};
+	const auto wear_path = [&](const Vector2 &from, const Vector2 &to, float most, float inner, float outer, const Rect2 &within) {
+		wear(Rect2(from, Vector2()).expand(to).grow(outer).intersection(within), [&](const Vector2 &point) { return most * (1.0f - Math::smoothstep(inner, outer, get_distance_to_path(point, from, to))); });
+	};
+	const auto wear_spot = [&](const Vector2 &center, float most, float inner, float outer) {
+		wear(Rect2(center, Vector2()).grow(outer), [&](const Vector2 &point) { return most * (1.0f - Math::smoothstep(inner, outer, point.distance_to(center))); });
+	};
+	wear_path(square, Vector2(0, -reach / 2), 1, 1.5, 5, Rect2(-reach / 2, -reach / 2, reach, reach));
+	wear_spot(square, 1, 5, 13);
+	for (const std::unique_ptr<Place> &place : places) {
+		const String kind = place->node->get_kind();
+		if (leaves_grass(kind)) {
+			continue;
+		}
+		const Vector2 center = flat(place->node->get_position());
+		const float size = ::get_plot(kind).length() / 2;
+		const Vector2 door = center + Vector2(0, -size * 0.8).rotated(-place->node->get_rotation().y);
+		if (kind != "field") {
+			wear_spot(center, 0.9, size * 0.55, size * 1.15);
+		}
+		wear_path(square, door, 0.8, 0.5, 4, Rect2(center, Vector2()).grow(80)); // not all the way from a building that is far away
 	}
-	const Ref<Image> image = Image::create_from_data(MASK_SIZE, MASK_SIZE, false, Image::FORMAT_L8, mask);
+	const Ref<Image> image = Image::create_from_data(side, side, false, Image::FORMAT_L8, mask);
 	Ref<ShaderMaterial> material = ground->get_material_override();
 	if (material.is_null()) {
 		ResourceLoader *loader = ResourceLoader::get_singleton();
@@ -1620,6 +1635,10 @@ void Town::show_ground() {
 			material->set_shader_parameter(name, loader->load(String("res://assets/ground/") + name + ".jpg"));
 		}
 		material->set_shader_parameter("reach", reach);
+		if (is_round()) { // it is dark beyond the edge, as in 0 A.D.
+			material->set_shader_parameter("edge", get_map_size() / 2);
+			ground->set_scale(Vector3(1, 1, 1) * MAX(get_map_size() / 240, 1.0f));
+		}
 		ground->set_material_override(material);
 	}
 	material->set_shader_parameter("mask", ImageTexture::create_from_image(image));

@@ -27,7 +27,11 @@ public:
 	/// Where the finger came down.
 	Vector2 get_start() const { return start; }
 
-	void set_reach(float value) { reach = value; }
+	/// How far from the middle it can look, in a square or in a circle.
+	void set_reach(float value, bool round) {
+		reach = value;
+		is_round = round;
+	}
 	void set_view(const Vector3 &place, float from) {
 		focus = target = place;
 		distance = target_distance = from;
@@ -64,6 +68,7 @@ private:
 	Sight find_model(const Town *town, const Vector2 &point) const;
 	Person *find_person(const Town *town, const Vector2 &point, float behind) const;
 	void move(const Vector2 &from, const Vector2 &to);
+	Vector3 keep_on_map(const Vector3 &place) const;
 	void zoom(float factor);
 	void turn_or_zoom(const Ref<InputEventMouseButton> &wheel, int way);
 	void update();
@@ -72,6 +77,7 @@ private:
 	float distance = 90, target_distance = 90; // from the camera to what it looks at
 	float yaw = 0, target_yaw = 0, pitch, target_pitch; // radians
 	float reach = 90;
+	bool is_round = false;
 	HashMap<int, Vector2> fingers;
 	bool pressed = false, moved = false;
 	bool touching = false; // the last was a finger, not the mouse

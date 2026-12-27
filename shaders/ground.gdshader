@@ -8,6 +8,7 @@ uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D mask : filter_linear, repeat_disable;
 uniform float reach = 240.0; // how many units the mask covers
 uniform float tile = 34.0;
+uniform float edge = 0.0; // of a round map, or 0
 
 varying vec2 place;
 
@@ -23,5 +24,6 @@ void fragment() {
 	float worn = texture(mask, place / reach + 0.5).r;
 	worn = smoothstep(0.3, 0.7, worn + (earth.g - 0.29) * 0.5 + (patches - 0.34) * 0.5);
 	ALBEDO = mix(mix(dry, green, smoothstep(0.42, 0.24, patches) * 0.8), earth, worn);
+	ALBEDO *= edge > 0.0 ? smoothstep(edge + 5.0, edge - 9.0, length(place)) : 1.0;
 	ROUGHNESS = 1.0;
 }

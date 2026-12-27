@@ -52,10 +52,10 @@ func try_fight(name: String, fight: Array) -> Dictionary:
 	seed(name.hash())
 	DirAccess.remove_absolute("user://story.save")
 	await open()
-	await click("755,286") # a new village
+	await click("800,254") # a new village
 	await wait(0.5)
 	while not root.get_camera_3d():
-		await click("755,455")
+		await click("800,481")
 		await wait(0.5)
 	var story := read_story()
 	var pattern: Dictionary = story.people[0].duplicate(true)

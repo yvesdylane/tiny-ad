@@ -41,13 +41,13 @@ Dwelling *find_nearest(const Town *town, int number, const String &what, const V
 
 } // namespace
 
-void TownCheck::begin(const String &start, const Dictionary &saved) {
+void TownCheck::begin(const String &start, const Dictionary &saved, const Dictionary &choice) {
 	if (town) {
 		town->queue_free();
 	}
 	town = memnew(Town);
 	add_child(town);
-	town->begin(start, saved);
+	town->begin(start, saved, choice);
 	town->find_paths(); // the first frame does this in the game
 }
 
@@ -460,7 +460,7 @@ Dictionary TownCheck::look() const {
 }
 
 void TownCheck::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("begin", "start", "saved"), &TownCheck::begin);
+	ClassDB::bind_method(D_METHOD("begin", "start", "saved", "choice"), &TownCheck::begin, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("save"), &TownCheck::save);
 	ClassDB::bind_method(D_METHOD("pass_days", "days"), &TownCheck::pass_days);
 	ClassDB::bind_method(D_METHOD("set_field", "field", "level", "percent"), &TownCheck::set_field);

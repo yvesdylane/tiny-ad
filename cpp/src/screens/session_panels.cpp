@@ -271,7 +271,7 @@ void Session::group_buttons(Control *parent) {
 
 Vector3 Session::get_map_place(const Vector2 &point) const {
 	const Vector2 place = (Vector2(92, 92) - point) * game->town->get_map_size() / 184;
-	return Vector3(place.x, 0, place.y);
+	return game->town->keep_on_map(Vector3(place.x, 0, place.y), 0.5);
 }
 
 void Session::small_map(Control *parent, const Rect2 &rect) {
