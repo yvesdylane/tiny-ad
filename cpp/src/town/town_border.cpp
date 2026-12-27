@@ -115,7 +115,7 @@ void Town::patrol_border(const std::vector<Person *> &group, const BorderPart &p
 	for (Person *person : group) {
 		person->border_part = part;
 	}
-	start_work(group);
+	start_work(group, true);
 	const String who = group.size() == 1 ? String("One person patrols ") : itos(group.size()) + " people patrol ";
 	tell(who + (territory.is_empty() ? String("between the buildings") : part.is_whole() ? String("the whole border") : "the " + part.get_side() + " border"));
 }

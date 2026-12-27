@@ -25,6 +25,7 @@ func run() -> void:
 	check_small_things()
 	check_pen()
 	check_books()
+	check_orders()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -46,6 +47,50 @@ func remove_animals(saved: Dictionary) -> void:
 		group[2] = []
 		if group[7][0] > 0: # the towns of monsters fell long ago
 			group[7] = [-1, 0.0, 0, 0, 0.0, false, true, []]
+
+
+## Whoever gets an order leaves everything for it, also with a load in their arms.
+func check_orders() -> void:
+	print("Orders")
+	begin()
+	var saved: Dictionary = town.save()
+	var trees: Array = saved.nature.keys().filter(func(n: String) -> bool: return n.begins_with("Oak") and saved.nature[n][0] > 20)
+	var stone: String = saved.nature.keys().filter(func(n: String) -> bool: return n.begins_with("StoneDeposit"))[0]
+	for person: Dictionary in saved.people:
+		person.load = "wood"
+		person.load_amount = 7
+		person.task = "wood"
+	saved.stock.wood = 0
+	saved.stock.stone = 0
+	town.begin("village", saved)
+	town.pass_days(0.005)
+	var all: Array = town.look().people
+	check("without an order they bring in their load", all.any(func(p: Dictionary) -> bool: return p.delivers)) # the others still rest
+	for tree: String in [trees[0], trees[-1]]:
+		town.send_to_source([0], tree)
+		var one: Dictionary = town.look().people[0]
+		check("told to cut %s they go there at once" % tree, one.source == tree and not one.delivers and one.load == 7)
+	town.send_to_source([1], stone)
+	check("they leave wood for stone at once", town.look().people[1].source == stone)
+	town.gather([2], Vector3(20, 0, -40))
+	check("they walk to a place at once", not town.look().people[2].delivers)
+	town.patrol([3], Vector3(20, 0, -40))
+	check("they patrol at once", not town.look().people[3].delivers and town.look().people[3].does == "Patrols")
+	town.set_task([4], "idle")
+	check("they stop at once", town.look().people[4].stage == 0)
+	town.send_to_school(2, 3)
+	town.gather([2], Vector3(20, 0, -40))
+	check("they leave the school at once", town.save().people[2].school_days == 0)
+	var most := 0
+	for i in 60:
+		town.pass_days(0.1)
+		most = maxi(most, town.look().people[0].load)
+	check("what they carried goes to the store with the new wood: %d" % most, most > 7 and town.save().stock.wood >= most)
+	begin({ "stock": { "food": 100, "wood": 0, "stone": 0, "iron": 0 } })
+	town.bring_enemy("wolf", Vector3(4, 0, -18), 0)
+	town.pass_days(0.1)
+	town.send_to_source([0], trees[0])
+	check("they leave a fight at once", town.look().people[0].source == trees[0] and town.look().people[0].stage == 1)
 
 
 func check_levels() -> void:

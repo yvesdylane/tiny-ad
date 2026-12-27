@@ -228,6 +228,7 @@ void Town::wait(Person *person, const String &trouble) {
 	set_inside(person, false);
 	person->stage = Person::WAITING;
 	person->has_begun = true;
+	person->at_once = person->breaks_off = false;
 	person->seconds = 4;
 	person->trouble = trouble;
 	person->node->set_animation("idle");
@@ -266,10 +267,7 @@ void Town::decide(Person *person) {
 	person->delivering = false;
 	person->runs = false;
 	person->enemy = nullptr;
-	if (person->cuts) {
-		person->cuts = false;
-		show_items(person);
-	}
+	show_load(person);
 	person->trouble = "";
 	leave_order(person);
 	if (person->school_days > 0) {
@@ -287,11 +285,11 @@ void Town::decide(Person *person) {
 	}
 	if (person->refusing) {
 		walk(person, SQUARE + Vector3(3, 0, 0).rotated(UP, random->randf_range(0, Math::TAU)));
-	} else if (Place *shelf = person->book.is_empty() ? nullptr : find_book_place(person->node->get_position())) {
+	} else if (Place *shelf = person->at_once || person->book.is_empty() ? nullptr : find_book_place(person->node->get_position())) {
 		person->delivering = true;
 		person->store = shelf;
 		walk(person, get_door(shelf));
-	} else if (person->load_amount > 0) {
+	} else if (person->load_amount > 0 && !person->at_once) {
 		Place *store = find_store(person->node->get_position(), person->load);
 		if ((int)stock[person->load] >= get_space(person->load) || !store) {
 			wait(person, "The stores are full of " + person->load);
@@ -311,6 +309,7 @@ void Town::decide(Person *person) {
 	} else if (!person->steps.empty() && is_task_done(person)) { // after their load is in a store
 		take_step(person);
 	} else if (person->task == "idle") {
+		person->at_once = person->breaks_off = false;
 		const Array seconds = Rules::get("walking")["rest"];
 		rest(person, random->randf_range(seconds[0], seconds[1]));
 	} else {
@@ -359,7 +358,7 @@ void Town::decide_work(Person *person, const Place *was_in) {
 		person->source = person->chosen_source;
 		if (!person->source || person->source->amount <= 0) {
 			if (!go_back(person)) {
-				set_task({ person }, "idle");
+				set_task({ person }, "idle", nullptr, nullptr, false);
 			}
 			return;
 		}
@@ -391,7 +390,7 @@ void Town::decide_work(Person *person, const Place *was_in) {
 		} else if (task == "man" && person->chosen_place && person->chosen_place->built && !person->chosen_place->gone) {
 			wait(person, "There is no more room for them there");
 		} else if (task == "man") {
-			set_task({ person }, "idle");
+			set_task({ person }, "idle", nullptr, nullptr, false);
 		} else if (task == "study") {
 			wait(person, has_building("school") ? "The school is full" : "There is no school");
 		} else if (task == "forge") {
@@ -535,7 +534,7 @@ Source *Town::find_source(const Person *person, const Array &kinds) const {
 			continue;
 		}
 		const Vector3 place = source->node->get_position();
-		if (MAX(Math::abs(place.x), Math::abs(place.z)) > reach) {
+		if (source.get() != chosen && MAX(Math::abs(place.x), Math::abs(place.z)) > reach) {
 			continue;
 		}
 		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.length())) * random->randf_range(1, 1.12);
@@ -640,6 +639,7 @@ void Town::arrive(Person *person) {
 		decide(person);
 		return;
 	}
+	person->at_once = person->breaks_off = false;
 	if (person->refusing) { // they quarrel until the day ends
 		person->stage = Person::RESTING;
 		person->seconds = 12;
@@ -682,6 +682,10 @@ void Town::arrive(Person *person) {
 				return;
 			}
 			person->cuts = true;
+			show_items(person);
+		}
+		if (person->load_amount > 0) { // they came without going to a store first
+			person->put_down = true;
 			show_items(person);
 		}
 		person->has_begun = true;
@@ -732,10 +736,14 @@ void Town::finish(Person *person) {
 		tend(person);
 	}
 	if (person->source || person->task == "farm") {
-		int amount = get_load(person);
 		String resource = "food";
 		if (Source *source = person->source) {
 			resource = source->kind == "stone_deposit" ? "stone" : source->kind == "iron_deposit" ? "iron" : person->task == "wood" ? "wood" : "food";
+		}
+		// What they brought along of the same goes with it, up to two loads. As in 0 A.D., anything else is lost.
+		const int carried = person->load == resource ? person->load_amount : 0;
+		int amount = CLAMP(2 * get_load(person) - carried, 0, get_load(person));
+		if (Source *source = person->source) {
 			amount = MIN(amount, (int)source->amount);
 			const double richer = get_effect(source->creature ? "animals" : person->task == "wood" ? "wood" : person->task == "mine" ? "deposits" : "");
 			source->amount -= amount / (1 + person->get_bonus("spares")) / (1 + richer);
@@ -747,8 +755,8 @@ void Town::finish(Person *person) {
 			}
 		}
 		const double more = person->get_bonus("yield") + (resource == "iron" ? person->get_bonus("iron") : 0);
-		person->skin = person->source && person->source->creature ? amount * (double)Rules::data()["leather_per_food"] : 0.0;
-		hold(person, resource, Math::round(amount * (1 + more)));
+		person->skin = (carried > 0 ? person->skin : 0.0) + (person->source && person->source->creature ? amount * (double)Rules::data()["leather_per_food"] : 0.0);
+		hold(person, resource, carried + Math::round(amount * (1 + more)));
 	}
 	decide(person);
 }
@@ -772,6 +780,14 @@ void Town::hold(Person *person, const String &resource, int amount) {
 	person->load = resource;
 	person->load_amount = amount;
 	if (before != now) {
+		show_items(person);
+	}
+}
+
+/// They take up their load again, and put away the knife.
+void Town::show_load(Person *person) {
+	if (person->cuts || person->put_down) {
+		person->cuts = person->put_down = false;
 		show_items(person);
 	}
 }

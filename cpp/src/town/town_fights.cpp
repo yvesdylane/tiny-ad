@@ -300,12 +300,12 @@ void Town::attack(const std::vector<Person *> &group, const std::vector<Fighter 
 void Town::begin_fight(Person *person, Fighter *enemy, bool told) {
 	leave_order(person);
 	set_inside(person, false);
-	if (person->load_amount > 0) { // they need their hands
-		hold(person, person->load, 0);
-	}
-	if (person->cuts) {
-		person->cuts = false;
+	show_load(person);
+	if (person->load_amount > 0 && person->at_once && person->task == "hunt") { // the meat goes on top of it
+		person->put_down = true;
 		show_items(person);
+	} else if (person->load_amount > 0) { // they need their hands
+		hold(person, person->load, 0);
 	}
 	person->delivering = person->gathering = person->runs = false;
 	person->place = person->store = nullptr;
@@ -457,7 +457,7 @@ void Town::react(Person *person, Fighter *by) {
 		}
 		return;
 	}
-	if (person->gathering && !person->runs) {
+	if ((person->gathering && !person->runs) || person->breaks_off) {
 		return; // the player wants them somewhere else
 	}
 	const bool slower = person->runs && get_speed(person) * (double)get_rules()["run"] < get_speed(creature);
@@ -525,7 +525,7 @@ void Town::call_help(const Vector3 &place, Creature *creature) {
 /// Whether someone can leave what they do to fight for others.
 bool Town::can_help(const Person *person) {
 	const bool ready = person->task == "patrol" || person->task == "idle" || person->task.begins_with("train_");
-	return ready && person->is_brave() && !person->enemy && !person->gone && !person->refusing && person->school_days <= 0 && (!person->gathering || person->runs) && person->get_health_share() > 0.3;
+	return ready && person->is_brave() && !person->enemy && !person->at_once && !person->gone && !person->refusing && person->school_days <= 0 && (!person->gathering || person->runs) && person->get_health_share() > 0.3;
 }
 
 /// Guards go for what they see, when they are strong enough together.

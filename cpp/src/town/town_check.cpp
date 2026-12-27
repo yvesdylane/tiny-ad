@@ -89,6 +89,23 @@ void TownCheck::send(const PackedInt32Array &group, int place) {
 	town->send(find(town, group), nullptr, town->places[place].get());
 }
 
+void TownCheck::send_to_source(const PackedInt32Array &group, const String &name) {
+	for (const std::unique_ptr<Source> &source : town->sources) {
+		if (String(source->node->get_name()) == name) {
+			town->send(find(town, group), source.get(), nullptr);
+			return;
+		}
+	}
+}
+
+void TownCheck::gather(const PackedInt32Array &group, const Vector3 &goal) {
+	town->gather(find(town, group), goal);
+}
+
+void TownCheck::patrol(const PackedInt32Array &group, const Vector3 &goal) {
+	town->patrol(find(town, group), goal);
+}
+
 void TownCheck::send_to_school(int number, int days) {
 	town->send_to_school(town->people[number].get(), days);
 }
@@ -356,6 +373,9 @@ Dictionary TownCheck::look() const {
 		Dictionary entry;
 		entry["stage"] = person->stage;
 		entry["inside"] = person->inside;
+		entry["source"] = person->source ? String(person->source->node->get_name()) : String();
+		entry["delivers"] = person->delivering && !person->gathering;
+		entry["load"] = person->load_amount;
 		entry["at"] = person->place ? person->place->node->get_kind() : String();
 		entry["does"] = town->describe(person.get());
 		entry["trouble"] = person->trouble;
@@ -444,6 +464,9 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_person", "number", "values"), &TownCheck::set_person);
 	ClassDB::bind_method(D_METHOD("set_task", "group", "task"), &TownCheck::set_task);
 	ClassDB::bind_method(D_METHOD("send", "group", "place"), &TownCheck::send);
+	ClassDB::bind_method(D_METHOD("send_to_source", "group", "name"), &TownCheck::send_to_source);
+	ClassDB::bind_method(D_METHOD("gather", "group", "goal"), &TownCheck::gather);
+	ClassDB::bind_method(D_METHOD("patrol", "group", "goal"), &TownCheck::patrol);
 	ClassDB::bind_method(D_METHOD("send_to_school", "number", "days"), &TownCheck::send_to_school);
 	ClassDB::bind_method(D_METHOD("build", "kind", "position", "level", "finish"), &TownCheck::build);
 	ClassDB::bind_method(D_METHOD("draw", "kind", "from", "to", "finish"), &TownCheck::draw);

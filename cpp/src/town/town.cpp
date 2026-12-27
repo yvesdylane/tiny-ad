@@ -400,9 +400,9 @@ void Town::pay(const Dictionary &cost, int sign) {
 	}
 }
 
-void Town::set_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place) {
+void Town::set_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place, bool at_once) {
 	assign(group, task, source, place);
-	start_work(group);
+	start_work(group, at_once);
 }
 
 /// Changes the task, but not yet what they do.
@@ -434,6 +434,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->school_days = 0;
 		stop_reading(person);
 		person->home = person->node->get_position();
+		person->breaks_off = person->enemy || person->runs;
 		person->gathering = person->runs = false;
 		person->enemy = nullptr;
 		person->has_begun = false;
@@ -441,10 +442,11 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 	}
 }
 
-void Town::start_work(const std::vector<Person *> &group) {
+void Town::start_work(const std::vector<Person *> &group, bool at_once) {
 	share_items();
 	for (Person *person : group) {
 		if (!person->gone) {
+			person->at_once = at_once;
 			person->source = nullptr; // so that nobody counts where the others were before
 			person->place = nullptr;
 		}
@@ -525,7 +527,7 @@ void Town::send(const std::vector<Person *> &all, Source *source, Place *place) 
 		group = { *std::min_element(group.begin(), group.end(), [&](const Person *a, const Person *b) { return a->node->get_position().distance_to(source->node->get_position()) < b->node->get_position().distance_to(source->node->get_position()); }) };
 	}
 	begin_task(group, task, source, place);
-	start_work(group);
+	start_work(group, true);
 	const int going = std::count_if(group.begin(), group.end(), [](const Person *person) { return !person->gone && !person->refusing; });
 	if (going == 0) {
 		tell("They refuse to work. Morale is too low");
@@ -555,11 +557,11 @@ void Town::go_on_after(Person *person, Place *place) {
 	if (person->chosen_place == place && place->node->get_level() == 1) {
 		const int farmers = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other->place == place && other->task == "farm"; });
 		if (kind == "farm" || (kind == "field" && farmers < get_most_workers(place))) {
-			set_task({ person }, "farm", nullptr, place);
+			set_task({ person }, "farm", nullptr, place, false);
 			return;
 		}
 		if (kind == "animal_pen") {
-			set_task({ person }, "herd", nullptr, place);
+			set_task({ person }, "herd", nullptr, place, false);
 			return;
 		}
 		if (kind == "woodcutter") {
@@ -570,7 +572,7 @@ void Town::go_on_after(Person *person, Place *place) {
 					nearest = source.get();
 				}
 			}
-			set_task({ person }, "wood", nearest);
+			set_task({ person }, "wood", nearest, nullptr, false);
 			return;
 		}
 	}
@@ -600,7 +602,7 @@ void Town::patrol(const std::vector<Person *> &group, const Vector3 &to, bool la
 		begin_patrol(group[i], { stop });
 		starting.push_back(group[i]);
 	}
-	start_work(starting);
+	start_work(starting, true);
 	if (!starting.empty()) {
 		tell(starting.size() == 1 ? String("One person patrols there and back") : itos(starting.size()) + " people patrol there and back");
 	}
@@ -644,7 +646,7 @@ void Town::guard(const std::vector<Person *> &group, Place *place, const std::ve
 	for (size_t i = 0; i < group.size() && !guarded.empty(); i++) { // each looks after one of them
 		group[i]->guarded = guarded[i % guarded.size()];
 	}
-	start_work(group);
+	start_work(group, true);
 	const String who = group.size() == 1 ? String("One person guards ") : itos(group.size()) + " people guard ";
 	tell(who + (place ? "the " + String(Rules::get_building(place->node->get_kind())["name"]).to_lower() : guarded.size() == 1 ? Person::with_article(guarded[0]->title) : itos(guarded.size()) + " people"));
 }
@@ -715,6 +717,7 @@ int Town::get_most_workers(const Place *place) const {
 void Town::gather(Person *person, const Vector3 &goal) {
 	if (!person->gone) {
 		leave_order(person);
+		show_load(person);
 		person->enemy = nullptr;
 		person->runs = false;
 		person->gathering = true;
@@ -726,7 +729,9 @@ void Town::gather(Person *person, const Vector3 &goal) {
 void Town::gather(const std::vector<Person *> &group, const Vector3 &goal) {
 	std::vector<Vector3> taken = get_taken_places(group);
 	for (Person *person : group) {
-		if (person->school_days <= 0 && !person->refusing && !person->gone) {
+		if (!person->refusing && !person->gone) {
+			person->school_days = 0;
+			stop_reading(person);
 			person->steps.clear();
 			gather(person, find_room(goal, taken));
 		}
