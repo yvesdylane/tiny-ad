@@ -16,6 +16,7 @@ func _initialize() -> void:
 func run() -> void:
 	town = TownCheck.new()
 	root.add_child(town)
+	check_centre()
 	check_levels()
 	check_work_and_school()
 	check_building()
@@ -41,11 +42,32 @@ func begin(changes := {}) -> void:
 	town.begin("village", saved)
 
 
+func raise_centre(level: int) -> void:
+	var saved: Dictionary = town.save()
+	for place: Dictionary in saved.places:
+		if place.kind == "town_centre":
+			place.level = level
+	town.begin("village", saved)
+
+
 func remove_animals(saved: Dictionary) -> void:
 	for group: Array in saved.animals:
 		group[2] = []
 		if group[7][0] > 0: # the towns of monsters fell long ago
 			group[7] = [-1, 0.0, 0, 0, 0.0, false, true, []]
+
+
+func check_centre() -> void:
+	print("Town centre")
+	begin()
+	var homes: int = town.look().room - 15
+	check("two houses and a town centre for 15 people", homes == 6)
+	check("no school yet", town.build("school", Vector3(40, 0, 40), 1, true) == "Needs a town centre of level 2")
+	raise_centre(2)
+	check("15 more at level 2", town.look().room == homes + 30)
+	check("and a school", town.build("school", Vector3(40, 0, 40), 1, true) == "")
+	raise_centre(3)
+	check("30 more at level 3", town.look().room == homes + 60)
 
 
 func check_levels() -> void:
@@ -61,6 +83,7 @@ func check_levels() -> void:
 	town.raise_field("farming", 200)
 	check("without study a full field stays at 2", field("farming")[0] == 2 and field("farming")[1] > 100)
 
+	raise_centre(2)
 	town.build("school", Vector3(40, 0, 40), 1, true)
 	town.set_task([0], "farm")
 	town.send_to_school(0, 20)
@@ -92,6 +115,7 @@ func check_work_and_school() -> void:
 	town.pass_days(20)
 	check("5 beginners on patrol bring at most 1.25 points a day: %.1f percent in 20 days" % field("military")[1], field("military")[1] > 5 and field("military")[1] < 38)
 	begin({ "fields": { "farming": [1, 0], "woodcutting": [1, 0], "mining": [1, 0], "smithing": [1, 0], "building": [1, 0], "hunting": [1, 0], "faith": [1, 0], "military": [1, 0] } })
+	raise_centre(2)
 	town.build("school", Vector3(40, 0, 40), 1, true)
 	town.set_task([0], "build")
 	town.send_to_school(0, 10)
@@ -391,10 +415,13 @@ func check_books() -> void:
 	saved = town.save()
 	saved.people[3].book = "mining 2"
 	saved.books = ["farming 1", "herbs"]
+	saved.stock = RICH.duplicate()
 	town.begin("village", saved)
 	town.kill(3)
 	check("the book of a dead person lies there", town.look().lying_books.any(func(book: Array) -> bool: return book[0] == "mining 2"))
 
+	raise_centre(2)
+	town.build("school", Vector3(40, 0, 40), 1, true)
 	check("a secret one needs a better school", town.read("herbs") == "Needs a school of level 2")
 	town.set_task([0], "idle")
 	check("a simple one can be read", town.read("farming 1") == "" and town.save().books == ["herbs"])

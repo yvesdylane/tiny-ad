@@ -391,6 +391,7 @@ Dictionary TownCheck::look() const {
 		people.push_back(entry);
 	}
 	seen["people"] = people;
+	seen["room"] = town->get_room();
 	Array pens;
 	for (const std::unique_ptr<Place> &place : town->places) {
 		if (place->node->get_kind() == "animal_pen") {

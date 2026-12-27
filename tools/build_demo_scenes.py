@@ -200,7 +200,6 @@ def village_1():
     s.scatter(["oak", "oak", "pine", "young_tree"], 60, 48, 105, (0, 10), 3.4)
     s.scatter(["tree_stump", "rock"], 9, 30, 60, (0, 10))
     s.scatter(["grass"], 90, 10, 85, (0, 0), 0.8)
-    s.building("school", 1, -52, -1, -22, 10)  # last, so that the trees stay where they were
     s.save()
 
 
