@@ -39,6 +39,12 @@ public:
 	/// Puts an enemy somewhere, who goes for someone.
 	void bring_enemy(const String &kind, const Vector3 &position, int victim);
 	void clear_enemies();
+	/// Whether a place lies inside the border.
+	bool is_mine(const Vector3 &position) const;
+	/// Puts a herd somewhere, that does what it wants.
+	void add_herd(const String &kind, int count, const Vector3 &position);
+	/// Lets the first living one of a kind go for the first living one of another.
+	void set_on(const String &kind, const String &other);
 	/// Lets a stone giant throw a rock at someone.
 	void throw_rock(int victim);
 	/// Makes a town of monsters around a place, at a stage from 1 to 3, with everyone who belongs there.

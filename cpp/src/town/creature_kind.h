@@ -49,6 +49,9 @@ struct CreatureKind {
 	int raid_from = 0, raid_every = 0; // days. They come to the town for food. 0 for never
 	int raid_eats = 0; // food, each of them
 	double raid_if = 0; // the town has at least this much
+	Array hunts; // the kinds that it attacks, or "all"
+	float realm = 0; // the part of the map around its home through which a boss roams. 0 when it stays in its area
+	int roams_from = 0; // the day
 	float area = 0; // that a boss rules, around its home. 0 for all others
 	int heads = 1; // how many enemies a blow hits
 	double breaks = 0; // how much harder it hits buildings. 0 when it leaves them alone

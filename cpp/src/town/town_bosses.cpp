@@ -146,7 +146,7 @@ void Town::look_around(Creature *creature) {
 void Town::beat(Creature *creature) {
 	const CreatureKind &kind = *creature->kind;
 	CreatureGroup *group = creature->group;
-	fame += (double)kind.brings.get("fame", 0);
+	fame += creature->slain ? 0.0 : (double)kind.brings.get("fame", 0);
 	const Dictionary gold = kind.brings.get("stock", Dictionary()), things = kind.brings.get("items", Dictionary());
 	const Array resources = gold.keys(), kinds = things.keys();
 	for (int i = 0; i < resources.size(); i++) { // a treasure does not need room in the store
@@ -338,10 +338,10 @@ void Town::finish_cast(Creature *creature) {
 	}
 	const Vector3 here = creature->get_position(), goal = creature->enemy->get_position();
 	if (ability->skill == "hold") {
-		std::vector<Person *> found = find_people(here, ability->rules["reach"]);
+		std::vector<Fighter *> found = find_foes(here, ability->rules["reach"], creature);
 		found.resize(MIN(found.size(), (size_t)(int)ability->rules["count"]));
-		for (Person *person : found) {
-			give_effect(person, ability);
+		for (Fighter *foe : found) {
+			give_effect(foe, ability);
 		}
 	} else if (ability->skill == "grow") {
 		grow_trees(creature, ability);
@@ -349,13 +349,13 @@ void Town::finish_cast(Creature *creature) {
 		throw_rock(creature, ability);
 	} else if (ability->skill == "breathe") {
 		show_breath(creature, goal);
-		std::vector<Person *> found = find_people(goal, ability->rules["wide"]);
+		std::vector<Fighter *> found = find_foes(goal, ability->rules["wide"], creature);
 		found.resize(MIN(found.size(), (size_t)(int)ability->rules["count"]));
-		for (Person *person : found) {
+		for (Fighter *foe : found) {
 			Hit hit;
-			hit.points = (double)ability->rules["points"] + (double)ability->rules["share"] * person->get_stat(Fighter::HEALTH);
+			hit.points = (double)ability->rules["points"] + (double)ability->rules["share"] * foe->get_stat(Fighter::HEALTH);
 			hit.plain = true;
-			hurt(person, hit, creature);
+			hurt(foe, hit, creature);
 		}
 		burn_buildings(goal, ability->rules["wide"], ability->rules["buildings"]);
 	} else if (ability->skill == "flames") {
@@ -415,10 +415,10 @@ void Town::grow_trees(Creature *creature, const Ability *ability) {
 			body->create_tween()->tween_property(body, NodePath("scale"), scale, 0.7)->set_trans(Tween::TRANS_BACK)->set_ease(Tween::EASE_OUT);
 		}
 	}
-	for (Person *person : find_people(here, away + 3)) { // pushed back behind them
-		const Vector3 way = person->get_position() - here;
+	for (Fighter *foe : find_foes(here, away + 3, creature)) { // pushed back behind them
+		const Vector3 way = foe->get_position() - here;
 		if (way.normalized().dot(front) > 0.2) {
-			person->thrown = way.normalized() * (away + 4 - way.length()) * 4;
+			foe->thrown = way.normalized() * (away + 4 - way.length()) * 4;
 		}
 	}
 	paths_changed = map_changed = true;
@@ -491,11 +491,11 @@ void Town::advance_blazes(double delta) {
 		}
 		blaze.next += 1;
 		const Blaze now = blaze; // one who dies there can end the fight
-		for (Person *person : find_people(now.place, now.ability->rules["wide"])) {
+		for (Fighter *foe : find_foes(now.place, now.ability->rules["wide"], now.by)) {
 			Hit hit;
-			hit.points = person->get_stat(Fighter::HEALTH) * (double)now.ability->rules["share"];
+			hit.points = foe->get_stat(Fighter::HEALTH) * (double)now.ability->rules["share"];
 			hit.plain = true;
-			hurt(person, hit, now.by);
+			hurt(foe, hit, now.by);
 		}
 		burn_buildings(now.place, now.ability->rules["wide"], now.ability->rules["buildings"]);
 	}
@@ -509,17 +509,23 @@ void Town::advance_blazes(double delta) {
 
 /// Those whom something pushed away slide until they stop.
 void Town::advance_thrown(double delta) {
-	for (const std::unique_ptr<Person> &person : people) {
-		if (person->thrown.length_squared() < 1) {
-			person->thrown = Vector3();
-			continue;
+	const auto slide = [&](Fighter *who) {
+		if (who->thrown.length_squared() < 1) {
+			who->thrown = Vector3();
+			return;
 		}
-		const Vector3 next = person->get_position() + person->thrown * delta;
+		const Vector3 next = who->get_position() + who->thrown * delta;
 		if (paths.get_open_place(next) == next) {
-			person->node->set_position(next);
+			who->get_body()->set_position(next);
 		} else {
-			person->thrown = Vector3();
+			who->thrown = Vector3();
 		}
-		person->thrown *= Math::exp(-4 * delta);
+		who->thrown *= Math::exp(-4 * delta);
+	};
+	for (const std::unique_ptr<Person> &person : people) {
+		slide(person.get());
+	}
+	for (const std::unique_ptr<Creature> &creature : creatures) {
+		slide(creature.get());
 	}
 }

@@ -96,7 +96,7 @@ void Town::update_traits(Creature *creature) {
 	const Vector3 here = creature->get_position();
 	const bool fights = creature->stage == Creature::FIGHTING;
 	const int others = count_near(creature, SIDE) - 1;
-	const int enemies = std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->enemy && person->enemy->as_creature() && person->enemy->as_creature()->group == creature->group; });
+	const int enemies = std::count_if(creatures.begin(), creatures.end(), [&](const std::unique_ptr<Creature> &other) { return other->stage == Creature::FIGHTING && other->enemy && other->enemy->as_creature() && other->enemy->as_creature()->group == creature->group; }) + std::count_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->enemy && person->enemy->as_creature() && person->enemy->as_creature()->group == creature->group; });
 	const int gang = !fights ? 0 : std::count_if(creatures.begin(), creatures.end(), [&](const std::unique_ptr<Creature> &other) { return other->stage == Creature::FIGHTING && other->enemy == creature->enemy; });
 	for (const Ability *ability : creature->kind->abilities) {
 		double times = 0;
@@ -220,8 +220,8 @@ void Town::use_skills(Creature *creature) {
 			creature->waits[i] = again;
 			give_effect(creature, ability);
 		} else if (ability->skill == "slow") { // everyone around it, all the time
-			for (Person *person : find_people(here, ability->rules["reach"])) {
-				give_effect(person, ability);
+			for (Fighter *foe : find_foes(here, ability->rules["reach"], creature)) {
+				give_effect(foe, ability);
 			}
 			creature->waits[i] = again;
 			continue;

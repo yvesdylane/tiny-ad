@@ -191,6 +191,29 @@ void TownCheck::drive(int place, const Vector3 &goal, int creature) {
 	town->drive({ town->places[place].get() }, goal, target);
 }
 
+bool TownCheck::is_mine(const Vector3 &position) const {
+	return town->territory.has(position);
+}
+
+void TownCheck::add_herd(const String &kind, int count, const Vector3 &position) {
+	town->groups.push_back(std::make_unique<CreatureGroup>());
+	CreatureGroup *group = town->groups.back().get();
+	group->kind = kind;
+	group->home = position;
+	for (int i = 0; i < count; i++) {
+		town->add_creature(group, 1, false)->node->set_position(position + Vector3(i * 2, 0, 0));
+	}
+}
+
+void TownCheck::set_on(const String &kind, const String &other) {
+	Creature *first = nullptr, *second = nullptr;
+	for (const std::unique_ptr<Creature> &one : town->creatures) {
+		first = !first && one->is_alive() && one->kind->id == kind ? one.get() : first;
+		second = !second && one->is_alive() && one->kind->id == other ? one.get() : second;
+	}
+	town->enrage(first, second);
+}
+
 void TownCheck::throw_rock(int victim) {
 	bring_enemy("stone_giant", town->people[victim]->get_position() + Vector3(0, 0, 20), victim);
 	Creature *giant = town->creatures.back().get();
@@ -456,6 +479,9 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("make_machine", "workshop", "kind", "finish"), &TownCheck::make_machine);
 	ClassDB::bind_method(D_METHOD("drive", "place", "goal", "creature"), &TownCheck::drive);
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
+	ClassDB::bind_method(D_METHOD("is_mine", "position"), &TownCheck::is_mine);
+	ClassDB::bind_method(D_METHOD("add_herd", "kind", "count", "position"), &TownCheck::add_herd);
+	ClassDB::bind_method(D_METHOD("set_on", "kind", "other"), &TownCheck::set_on);
 	ClassDB::bind_method(D_METHOD("throw_rock", "victim"), &TownCheck::throw_rock);
 	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);
 	ClassDB::bind_method(D_METHOD("thin_out", "town", "left"), &TownCheck::thin_out);

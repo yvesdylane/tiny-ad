@@ -148,7 +148,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -542,7 +542,7 @@ private:
 	void flee(Creature *creature, const Vector3 &from);
 	void scare(CreatureGroup *group, const Vector3 &from);
 	void look_out();
-	bool is_in_area(const Person *person, const CreatureGroup *group) const;
+	bool is_in_area(const Person *person, const Creature *creature) const;
 	int count_people_at(const Vector3 &place, float reach) const;
 	void enrage(Creature *creature, Fighter *enemy);
 	void go_home(Creature *creature);
@@ -597,6 +597,19 @@ private:
 	void regenerate(Creature *creature, double delta);
 	void advance_blazes(double delta);
 	void advance_thrown(double delta);
+
+	// town_prey.cpp
+	bool hunts(const Creature *creature, const Creature *other) const;
+	Creature *find_prey(const Creature *creature, float sight) const;
+	std::vector<Fighter *> find_foes(const Vector3 &place, float reach, const Creature *by) const;
+	static bool is_attacker(const Creature *creature);
+	bool tire_of(Creature *creature, double delta);
+	void slay(Creature *creature, Creature *by);
+	float get_realm(const Creature *creature) const;
+	bool is_barred(const Creature *creature, const Vector3 &place) const;
+	std::vector<Vector3> find_stop(const Creature *creature) const;
+	void roam(Creature *creature);
+	void warn_of_roamer(const Creature *creature);
 
 	// town_monsters.cpp
 	void build_monster_town(CreatureGroup *group);
