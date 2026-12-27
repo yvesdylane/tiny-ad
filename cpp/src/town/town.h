@@ -421,6 +421,8 @@ public:
 	/// Fences and pavement are drawn the same way.
 	std::vector<WallPiece> plan_wall(const Vector3 &from, const Vector3 &to) const;
 	Dictionary get_wall_cost(const String &kind, const std::vector<WallPiece> &pieces, int level = 1) const;
+	/// A finished wall with four gates all around the territory, for a new town on a very hard map.
+	void raise_wall(int level);
 	void build_wall(const String &kind, const std::vector<WallPiece> &pieces, const std::vector<Person *> &group, int level = 1);
 	/// The nearest end of a wall, fence or pavement, where a new one can go on. Also wall towers and the
 	/// corners of a pen, for fences. Returns false when there is none.

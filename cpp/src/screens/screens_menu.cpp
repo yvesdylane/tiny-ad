@@ -83,6 +83,17 @@ protected:
 		return choice;
 	}
 
+	/// "Very hard, 800 wide"
+	String describe_map() const {
+		static const char *DANGERS[] = { "No danger", "Very easy", "Easy", "Normal", "Hard", "Very hard" };
+		return vformat("%s, %d wide", DANGERS[CLAMP((int)get_map()["danger"], 0, 5)], get_map()["size"]);
+	}
+	Ref<Texture2D> get_map_picture() const { return ui::load_texture("res://assets/ui/maps/" + String(maps[map]) + ".jpg"); }
+	void choose_map(int number) {
+		map = (number + maps.size()) % maps.size();
+		game->refresh();
+	}
+
 	void start_choices(Control *panel, const Rect2 &rect) {
 		PackedStringArray names;
 		for (int i = 0; i < starts.size(); i++) {
@@ -113,19 +124,26 @@ public:
 		Control *panel = full_panel("Adventure");
 		const Dictionary story = game->get_story();
 		const bool choosing = story.is_empty() || starting_again;
-		const String shown = choosing ? get_start() : (String)story.get("start", "village");
-		ui::framed(panel, get_view(shown), Rect2(54, 72, 400, 214));
-		ui::paragraph(panel, "The game stops when you close it and goes on from the same moment. The story is lost if all your people die.", Rect2(54, 298, 400, 60));
+		const String shown = story.get("start", "village");
 		if (choosing) {
+			for (int i = 0; i < maps.size(); i++) {
+				const Dictionary one = Dictionary(Rules::data()["maps"])[maps[i]];
+				ui::choice(panel, one["name"], Rect2(54, 72 + i * 33, 150, 30), i == map, [this, i] { choose_map(i); });
+			}
+			ui::framed(panel, get_map_picture(), Rect2(234, 72, 200, 200));
+			ui::text(panel, describe_map(), Rect2(214, 281, 240, 17), 16, ui::TITLE, ui::BOLD, ui::CENTER);
+			ui::paragraph(panel, get_map()["about"], Rect2(214, 302, 240, 66), 15, ui::TEXT, ui::BODY, ui::CENTER);
 			ui::text(panel, "A new story, begin with", Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
 			start_choices(panel, Rect2(476, 97, 314, 42));
-			ui::paragraph(panel, Dictionary(Rules::get("starts")[shown])["about"], Rect2(476, 147, 314, 66), 15, ui::TEXT);
+			ui::paragraph(panel, Dictionary(Rules::get("starts")[get_start()])["about"], Rect2(476, 147, 314, 66), 15, ui::TEXT);
 			ui::text(panel, "Starting resources", Rect2(476, 220, 300, 19), 17, ui::TITLE, ui::HEAD);
 			wealth_choices(panel, Rect2(476, 245, 314, 42));
 			ui::text(panel, describe_wealth(), Rect2(476, 293, 314, 17), 15, ui::TEXT, ui::BODY);
 			ui::button(panel, "Begin", Rect2(476, 320, 314, 48), ui::GOLDEN, [this] { game->play_story(get_start(), get_choice()); }, 21);
 			return;
 		}
+		ui::framed(panel, get_view(shown), Rect2(54, 72, 400, 214));
+		ui::paragraph(panel, "The game stops when you close it and goes on from the same moment. The story is lost if all your people die.", Rect2(54, 298, 400, 60));
 		const int day = story["day"], people = story["people_count"];
 		if (asking) {
 			ui::text(panel, "Start a new story?", Rect2(476, 72, 300, 19), 17, ui::TITLE, ui::HEAD);
@@ -182,10 +200,14 @@ public:
 			ui::text(panel, "Friends", Rect2(54, 334, 100, 17), 17);
 			ui::text(panel, "You meet them on the next screen.", Rect2(160, 334, 330, 17), 16, ui::MUTED, ui::BODY);
 		}
-		ui::framed(panel, get_view(get_start()), Rect2(500, 72, 290, 150));
-		ui::text(panel, String(get_map()["name"]) + ", " + String(Dictionary(Rules::get("starts")[get_start()])["name"]).to_lower(), Rect2(500, 233, 290, 17), 17);
-		ui::text(panel, describe_wealth(), Rect2(500, 256, 290, 16), 15, ui::TEXT, ui::BODY);
-		ui::text(panel, "You lose when all your people die.", Rect2(500, 280, 290, 16), 16, ui::MUTED, ui::BODY);
+		ui::button(panel, "<", Rect2(500, 72, 40, 36), ui::BROWN, [this] { choose_map(map - 1); });
+		ui::text(panel, get_map()["name"], Rect2(544, 81, 202, 18), 18, ui::TITLE, ui::HEAD, ui::CENTER);
+		ui::button(panel, ">", Rect2(750, 72, 40, 36), ui::BROWN, [this] { choose_map(map + 1); });
+		ui::framed(panel, get_map_picture(), Rect2(500, 116, 150, 150));
+		ui::text(panel, describe_map(), Rect2(662, 118, 128, 17), 15, ui::TITLE, ui::BOLD);
+		ui::paragraph(panel, get_map()["about"], Rect2(662, 140, 128, 126), 14, ui::TEXT);
+		ui::text(panel, describe_wealth(), Rect2(500, 274, 290, 16), 15, ui::TEXT, ui::BODY);
+		ui::text(panel, "You lose when all your people die.", Rect2(500, 292, 290, 16), 15, ui::MUTED, ui::BODY);
 		const Rect2 rect = Rect2(500, 314, 290, 54);
 		if (against == 0) {
 			ui::button(panel, "Start battle", rect, ui::GOLDEN, [this] { game->play_battle(get_start(), get_choice()); }, 21);

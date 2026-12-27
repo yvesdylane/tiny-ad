@@ -41,6 +41,9 @@ public:
 	void clear_enemies();
 	/// Whether a place lies inside the border.
 	bool is_mine(const Vector3 &position) const;
+	/// Whether walls go all around the middle of the town.
+	bool is_enclosed();
+	bool can_walk(const Vector3 &from, const Vector3 &to);
 	/// Puts a herd somewhere, that does what it wants.
 	void add_herd(const String &kind, int count, const Vector3 &position);
 	/// Lets the first living one of a kind go for the first living one of another.

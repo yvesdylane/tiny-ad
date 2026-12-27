@@ -17,7 +17,7 @@ func run() -> void:
 		var town := TownCheck.new()
 		root.add_child(town)
 		seed(map.hash())
-		town.begin("village", {}, { "map": map, "wealth": 300 })
+		town.begin("hall", {}, { "map": map, "wealth": 300 })
 		var saved: Dictionary = town.save()
 		var camera := Camera3D.new()
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL

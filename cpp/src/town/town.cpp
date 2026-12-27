@@ -84,6 +84,8 @@ void get_wall_ends(const Vector3 &position, float turn, float length, Vector3 en
 	ends[1] = position + half;
 }
 
+const float TOWN_REACH = 60; // the territory of the first town centre, so that it finds room inside the first wall
+const float DEPOSIT_ROOM = 12; // between a deposit and the wall
 const float SAME_END = 1.0; // ends of walls this near to each other are joined
 const float TOUCHING = 1.2; // how far fences and pavement reach into the plot of a building
 const float LEAST_WALL = 5; // shorter ones are not built
@@ -169,8 +171,12 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 		}
 	}
 	update_technology();
-	show_posts();
 	update_territory();
+	if (saved.is_empty() && (int)start.get("wall", 0) > 0) {
+		raise_wall(start["wall"]);
+		update_territory();
+	}
+	show_posts();
 	add_monster_towns(); // the largest first
 	add_groups(true);
 	add_groups(false);
@@ -1313,6 +1319,46 @@ void Town::build_wall(const String &kind, const std::vector<WallPiece> &pieces, 
 	}
 }
 
+void Town::raise_wall(int level) {
+	const Vector3 middle = territory.get_middle();
+	float reach = TOWN_REACH;
+	for (const PackedVector3Array &line : territory.get_lines()) {
+		for (const Vector3 &point : line) {
+			reach = MAX(reach, point.distance_to(middle));
+		}
+	}
+	reach -= 1; // the border goes on from walls that stand inside it
+	const int sides = 4 * MAX((int)Math::round(Math::TAU * reach / Building::WALL_LENGTH / 4), 1);
+	const float length = 2 * reach * Math::tan(Math::PI / sides);
+	for (int i = 0; i < sides; i++) {
+		const float turn = Math::TAU * i / sides;
+		Building *building = make_building(i % (sides / 4) == 0 ? "gate" : "wall");
+		building->set_level(level);
+		building->set_length(length);
+		building->set_position(middle + Vector3(0, 0, -reach).rotated(UP, turn));
+		building->set_rotation(Vector3(0, turn, 0));
+		world->add_child(building);
+		Place *place = add_place(building);
+		Vector2 mine[4], theirs[4];
+		get_corners(get_plot(building), building->get_position(), turn, mine);
+		for (size_t k = 0; k < sources.size(); k++) { // trees make way, deposits come inside
+			Source *source = sources[k].get();
+			get_corners(source->node, theirs);
+			if (source->amount <= 0 || !overlap(mine, theirs)) {
+				continue;
+			}
+			if (source->kind.ends_with("_deposit")) {
+				const Vector3 here = source->node->get_position();
+				add_nature(source->kind, source->variant, here + (middle - here).normalized() * DEPOSIT_ROOM, source->node->get_rotation().y);
+			}
+			source->amount = source->days_to_grow = 0;
+			show_source(source);
+		}
+		clear_ground(place);
+	}
+	paths_changed = true;
+}
+
 /// Sends people to a new site. Those who find no room there go to the other ones.
 void Town::begin_site(Place *place, const std::vector<Person *> &group) {
 	paths_changed = true;
@@ -1333,7 +1379,7 @@ void Town::begin_site(Place *place, const std::vector<Person *> &group) {
 	}
 }
 
-/// Takes away the grass, stumps and young trees where a building stands. They don't grow there again.
+/// Takes away the grass, stones, stumps and young trees where a building stands. They don't grow there again.
 void Town::clear_ground(const Place *place) {
 	Vector2 mine[4], theirs[4];
 	get_corners(get_plot(place->node), place->node->get_position(), place->node->get_rotation().y, mine);
@@ -1350,7 +1396,7 @@ void Town::clear_ground(const Place *place) {
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
 		NatureObject *plant = Object::cast_to<NatureObject>(nodes[i]);
-		if (plant && (plant->get_kind() == "grass" || plant->get_kind() == "tree_stump")) {
+		if (plant && (plant->get_kind() == "grass" || plant->get_kind() == "tree_stump" || plant->get_kind() == "rock")) {
 			get_corners(plant, theirs);
 			if (overlap(mine, theirs)) {
 				plant->set_visible(false);

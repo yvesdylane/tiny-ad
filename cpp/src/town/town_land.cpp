@@ -39,6 +39,7 @@ void Town::choose_map(const Dictionary &choice, const Dictionary &saved) {
 	start["creatures"] = map.get("creatures", Dictionary());
 	start["towns"] = map["towns"];
 	start["land"] = map.get("land", Dictionary());
+	start["wall"] = map.get("wall", 0);
 }
 
 bool Town::is_on_map(const Vector3 &place, float share) const {

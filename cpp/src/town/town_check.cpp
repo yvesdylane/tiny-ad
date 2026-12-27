@@ -195,6 +195,17 @@ bool TownCheck::is_mine(const Vector3 &position) const {
 	return town->territory.has(position);
 }
 
+bool TownCheck::is_enclosed() {
+	town->find_paths();
+	return town->has_ring();
+}
+
+bool TownCheck::can_walk(const Vector3 &from, const Vector3 &to) {
+	town->find_paths();
+	const std::vector<Vector3> way = town->paths.find(from, to);
+	return !way.empty() && way.back().distance_to(to) < 4;
+}
+
 void TownCheck::add_herd(const String &kind, int count, const Vector3 &position) {
 	town->groups.push_back(std::make_unique<CreatureGroup>());
 	CreatureGroup *group = town->groups.back().get();
@@ -485,6 +496,8 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_on", "kind", "other"), &TownCheck::set_on);
 	ClassDB::bind_method(D_METHOD("throw_rock", "victim"), &TownCheck::throw_rock);
 	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);
+	ClassDB::bind_method(D_METHOD("is_enclosed"), &TownCheck::is_enclosed);
+	ClassDB::bind_method(D_METHOD("can_walk", "from", "to"), &TownCheck::can_walk);
 	ClassDB::bind_method(D_METHOD("thin_out", "town", "left"), &TownCheck::thin_out);
 	ClassDB::bind_method(D_METHOD("strike", "town", "what", "weapon", "points"), &TownCheck::strike);
 	ClassDB::bind_method(D_METHOD("hit", "weapon", "points"), &TownCheck::hit);

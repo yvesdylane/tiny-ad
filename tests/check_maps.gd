@@ -71,6 +71,12 @@ func check_map(map: String, start: String, rules: Dictionary, starts: Dictionary
 	check("nothing lies beyond the edge: %d" % outside, outside == 0)
 	check("nobody dangerous lives beside the town: %s" % [too_near], too_near.is_empty())
 
+	var walls: Array = saved.places.filter(func(place: Dictionary) -> bool: return place.kind in ["wall", "gate"])
+	var gates := walls.filter(func(place: Dictionary) -> bool: return place.kind == "gate").size()
+	check("%d pieces of wall, %d gates" % [walls.size(), gates], gates == (4 if rules.has("wall") else 0) and walls.is_empty() != rules.has("wall"))
+	if walls:
+		check("the wall is closed, and its gates let people through", town.is_enclosed() and town.can_walk(Vector3(0, 0, -20), Vector3(0, 0, -100)))
+
 	began = Time.get_ticks_usec()
 	town.pass_days(1)
 	print("  one step of the town takes %.2f ms" % ((Time.get_ticks_usec() - began) / 300000.0))
