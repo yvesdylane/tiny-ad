@@ -159,7 +159,7 @@ void Town::go(Creature *creature, const std::vector<Vector3> &way, bool flees) {
 
 /// Runs from a place, together with its group. One that is out of breath has to stay.
 void Town::flee(Creature *creature, const Vector3 &from) {
-	if (!creature->is_alive() || creature->breath < 1 || (creature->stage == Creature::FLEEING && !creature->way.empty() && creature->way.back().distance_to(creature->node->get_position()) > 6)) {
+	if (!creature->is_alive() || creature->stage == Creature::SCOUTING || creature->breath < 1 || (creature->stage == Creature::FLEEING && !creature->way.empty() && creature->way.back().distance_to(creature->node->get_position()) > 6)) {
 		return;
 	}
 	const Vector3 here = creature->node->get_position();
@@ -206,7 +206,7 @@ void Town::look_out() {
 		}
 		update_traits(creature);
 		const CreatureKind &kind = *creature->kind;
-		if (creature->calm > 0 || creature->stage == Creature::FIGHTING || creature->stage == Creature::RAIDING || (kind.is_dangerous() && creature->stage == Creature::FLEEING)) {
+		if (creature->calm > 0 || creature->stage == Creature::FIGHTING || creature->stage == Creature::RAIDING || creature->stage == Creature::SCOUTING || (kind.is_dangerous() && creature->stage == Creature::FLEEING)) {
 			continue;
 		}
 		if (kind.is_boss()) {
@@ -299,7 +299,7 @@ void Town::enrage(Creature *creature, Fighter *enemy) {
 	for (const std::unique_ptr<Creature> &one : creatures) {
 		Creature *other = one.get();
 		const bool joins = other == creature || (other->group == creature->group && other->get_position().distance_to(creature->get_position()) < creature->kind->together);
-		if (!joins || !other->is_alive() || other->stage == Creature::FIGHTING || (other->loot_amount > 0 && other != creature)) {
+		if (!joins || !other->is_alive() || other->stage == Creature::FIGHTING || (other->stage == Creature::SCOUTING && other != creature) || (other->loot_amount > 0 && other != creature)) {
 			continue;
 		}
 		other->stage = Creature::FIGHTING;
@@ -538,7 +538,7 @@ void Town::set_lift(Creature *creature, double delta) {
 	}
 	const bool fights = creature->stage == Creature::FIGHTING && creature->enemy;
 	const float away = fights ? creature->get_position().distance_to(creature->enemy->get_position()) : 0;
-	const bool travels = (creature->stage == Creature::WALKING || creature->stage == Creature::RAIDING || creature->stage == Creature::FLEEING) && !creature->way.empty() && creature->way.back().distance_to(creature->get_position()) > (creature->in_air ? 5 : 20);
+	const bool travels = (creature->stage == Creature::WALKING || creature->stage == Creature::RAIDING || creature->stage == Creature::SCOUTING || creature->stage == Creature::FLEEING) && !creature->way.empty() && creature->way.back().distance_to(creature->get_position()) > (creature->in_air ? 5 : 20);
 	const bool flies = travels || creature->soars > 0 || (fights && creature->aloft > 0) || (fights && creature->acts <= 0 && creature->blow <= 0 && away > (creature->in_air ? 5 : 11));
 	if (flies != creature->in_air) {
 		creature->in_air = flies;
@@ -558,6 +558,7 @@ void Town::advance_creatures(double delta) {
 		begin_raids();
 		begin_revenge();
 		look_at_monster_towns();
+		look_at_scouts();
 		look_out();
 		end_raids();
 		for (const std::unique_ptr<CreatureGroup> &group : groups) {
@@ -595,6 +596,10 @@ void Town::advance_creatures(double delta) {
 			} else {
 				raid(creature, delta);
 			}
+			continue;
+		}
+		if (creature->stage == Creature::SCOUTING) {
+			scout(creature, delta);
 			continue;
 		}
 		if (creature->stage == Creature::WARNING) {
@@ -667,6 +672,12 @@ void Town::react(Creature *creature, Fighter *by) {
 		} else if (!made.has("hunting " + kind.id + " 1")) { // later ones bring no more than the work itself
 			raise_field_by_making("hunting", kind.id);
 		}
+	}
+	if (creature->stage == Creature::SCOUTING && !kind.is_boss()) { // it does not fight, but runs home
+		if (!creature->returns) {
+			turn_back(creature);
+		}
+		return;
 	}
 	if (kind.mode == CreatureKind::RUN) {
 		scare(creature->group, from);

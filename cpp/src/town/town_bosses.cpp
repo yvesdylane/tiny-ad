@@ -180,7 +180,14 @@ void Town::begin_revenge() {
 	for (const std::unique_ptr<Creature> &one : creatures) {
 		Creature *creature = one.get();
 		CreatureGroup *group = creature->group;
-		if (group->revenge <= 0 || day < group->revenge || !creature->is_alive() || creature->stage == Creature::FIGHTING) {
+		if (group->revenge <= 0 || day < group->revenge || !creature->is_alive() || creature->stage == Creature::FIGHTING || creature->stage == Creature::SCOUTING) {
+			continue;
+		}
+		if (!group->found) { // it has to find the town of those who hurt it
+			if (day >= group->next_scout) {
+				group->next_scout = day + 1;
+				send_scout(creature);
+			}
 			continue;
 		}
 		const Place *goal = nullptr;

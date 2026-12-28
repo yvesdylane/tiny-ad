@@ -73,6 +73,8 @@
 		"take_flight": { "name": "Take flight", "about": "Stays in the air for 15 s, where only arrows reach it. Again after 40 s.", "skill": "fly", "again": 40, "flies": 15 },
 		"dragon_scales": { "name": "Dragon scales", "about": "Arrows hurt it 50% less, lances 40%, swords 30%, axes 20%.", "less": { "bow": 0.5, "lance": 0.4, "sword": 0.3, "axe": 0.2 } }
 	},
+	"scouting_about": "Monsters that raid the town first have to find it. from: the day on which the first scouts leave. sees: how far a scout sees the border or a building. beside: who lives so close to it needs no scout. seconds: how long it searches before it goes home. pace: how fast it goes, as a share of running. again_in: days until others go when it found nothing or did not come back. ready_in: days between its return and the first raid. new_at: how far from what they know they look next.",
+	"scouting": { "from": 3, "sees": 32, "beside": 14, "seconds": 150, "pace": 0.4, "again_in": 2, "ready_in": 2, "new_at": 40 },
 	"prey_about": "Creatures against each other. hunts says whom a kind attacks when it sees them. They are sated for some seconds after a kill, and two that can't beat each other stop after tires_after and are calm for a while. The dead come back after back_in days at most. A boss with a realm, a share of the size of the map, roams there from a day on: legs is how far it goes at once, rests how many seconds it stays. keeps_off: how far it stays from your border and the towns of others. warns_at: so near to people outside the border you are told.",
 	"prey": { "sated": 90, "tires_after": 60, "calm": 40, "back_in": 15, "legs": [30, 80], "rests": [12, 25], "keeps_off": 14, "warns_at": 45 },
 	"wild": {

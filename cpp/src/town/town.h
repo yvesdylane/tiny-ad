@@ -613,6 +613,15 @@ private:
 	void show_loot(Creature *creature);
 	void take_back(Creature *creature);
 	void begin_raids();
+	bool is_raider(const CreatureGroup *group) const;
+	bool can_see_town(const Vector3 &place, float sight) const;
+	void learn_of_town(CreatureGroup *group);
+	void send_scout(Creature *creature);
+	void plan_scouts();
+	std::vector<Vector3> find_unseen(const Creature *creature) const;
+	void look_at_scouts();
+	void turn_back(Creature *creature);
+	void scout(Creature *creature, double delta);
 	void raid(Creature *creature, double delta);
 	void end_raids();
 	void show_lair(CreatureGroup *group);

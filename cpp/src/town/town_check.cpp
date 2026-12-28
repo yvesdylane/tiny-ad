@@ -262,6 +262,16 @@ void TownCheck::add_herd(const String &kind, int count, const Vector3 &position)
 	}
 }
 
+void TownCheck::kill_scouts() {
+	Hit hit;
+	hit.points = 1e6;
+	for (const std::unique_ptr<Creature> &one : town->creatures) {
+		if (one->stage == Creature::SCOUTING) {
+			town->hurt(one.get(), hit, nullptr);
+		}
+	}
+}
+
 void TownCheck::set_on(const String &kind, const String &other) {
 	Creature *first = nullptr, *second = nullptr;
 	for (const std::unique_ptr<Creature> &one : town->creatures) {
@@ -495,6 +505,8 @@ Dictionary TownCheck::look() const {
 			entry["home"] = group->home;
 			entry["loyalty"] = group->loyalty;
 			entry["hoard"] = group->hoard;
+			entry["found"] = group->found; // whether they know the town
+			entry["seen"] = (int)group->seen.size();
 			entry["alive"] = town->count_alive(group.get());
 			entry["chief"] = town->find_chief(group.get()) != nullptr;
 			entry["away"] = (int)std::count_if(town->creatures.begin(), town->creatures.end(), [&](const std::unique_ptr<Creature> &creature) { return creature->group->base == group.get() && creature->is_alive(); });
@@ -552,6 +564,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
 	ClassDB::bind_method(D_METHOD("is_mine", "position"), &TownCheck::is_mine);
 	ClassDB::bind_method(D_METHOD("add_herd", "kind", "count", "position"), &TownCheck::add_herd);
+	ClassDB::bind_method(D_METHOD("kill_scouts"), &TownCheck::kill_scouts);
 	ClassDB::bind_method(D_METHOD("set_on", "kind", "other"), &TownCheck::set_on);
 	ClassDB::bind_method(D_METHOD("throw_rock", "victim"), &TownCheck::throw_rock);
 	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);
