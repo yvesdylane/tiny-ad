@@ -172,6 +172,12 @@ String TownCheck::draw(const String &kind, const Vector3 &from, const Vector3 &t
 	return missing;
 }
 
+String TownCheck::exchange(const String &give, const String &take) {
+	const String missing = town->find_missing_to_exchange(give, take);
+	town->exchange(give, take);
+	return missing;
+}
+
 String TownCheck::raise(int number, const String &kind) {
 	Place *pen = town->places[number].get();
 	if (town->paths_changed) {
@@ -541,6 +547,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_auto_school", "field", "goes"), &TownCheck::set_auto_school);
 	ClassDB::bind_method(D_METHOD("build", "kind", "position", "level", "finish"), &TownCheck::build);
 	ClassDB::bind_method(D_METHOD("draw", "kind", "from", "to", "finish"), &TownCheck::draw);
+	ClassDB::bind_method(D_METHOD("exchange", "give", "take"), &TownCheck::exchange);
 	ClassDB::bind_method(D_METHOD("raise", "place", "kind"), &TownCheck::raise);
 	ClassDB::bind_method(D_METHOD("add_book", "book", "position"), &TownCheck::add_book);
 	ClassDB::bind_method(D_METHOD("fetch", "group", "position"), &TownCheck::fetch);

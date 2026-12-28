@@ -26,6 +26,7 @@ void Town::pass_time(double seconds) {
 	raise_fields_by_work(days);
 	look_after_units();
 	grow_animals(days);
+	recover_prices(days);
 	for (const std::unique_ptr<Source> &source : sources) {
 		if (source->days_to_grow > 0) {
 			source->days_to_grow -= days * (source->is_bush() ? 1 + get_effect("fruit") : 1.0);

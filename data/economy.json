@@ -57,6 +57,12 @@
 		"farm": { "resource": "food", "seconds": 2, "trouble": "The farmers need another field" },
 		"fruit": { "resource": "food", "from": ["berry_bush"], "seconds": 3.2, "by_hand": 0.7, "trouble": "There is no fruit left to pick" }
 	},
+	"market": {
+		"about": "As the barter of 0 A.D. deal is how much is given at once. worth is what each resource is worth against the others. moves: so many percent its price falls for each 100 given, or rises for each 100 taken; the rare ones move more. fee: the percent that every price is worse than the true one, and recovers: the percent that prices go back in a day, both by the level of the market. A price never moves farther than most.",
+		"deal": 50, "most": 80, "fee": [10, 8, 6], "recovers": [3, 4, 5],
+		"worth": { "food": 1, "wood": 1, "stone": 1.2, "iron": 1.6, "leather": 2 },
+		"moves": { "food": 6, "wood": 6, "stone": 8, "iron": 12, "leather": 16 }
+	},
 	"leather_per_food": 0.1,
 	"iron_share": 0.4
 }

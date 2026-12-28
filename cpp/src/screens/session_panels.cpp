@@ -606,6 +606,10 @@ void Session::place_details(Control *panel, Place *place) {
 			ui::paragraph(panel, keeps, Rect2(105, 73, 115, 14), 12, ui::TEXT);
 			ui::paragraph(panel, vformat("Room for %d people", get_now(homes)), Rect2(105, 86, 115, 14), 12, ui::TEXT);
 		}
+	} else if (kind == "market" && place->built) {
+		const Array fees = Rules::get("market")["fee"];
+		const double fee = fees[CLAMP(level, 1, (int)fees.size()) - 1];
+		ui::paragraph(panel, vformat("Usual rate: %d for 100", (int)Math::round(100 * (100 - fee) / (100 + fee))), Rect2(105, 76, 118, 24), 13, ui::TEXT);
 	} else if (kind == "temple") {
 		const auto get_text = [town] { return "Religion " + itos(town->religion) + "%"; };
 		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
@@ -926,6 +930,9 @@ void Session::right_panel(Control *panel) {
 	if (Place *place = selected.places[0]; selected.places.size() == 1 && place->built && place->node->get_kind() == "siege_workshop") {
 		machine_buttons(panel, place);
 	}
+	if (is_market_open()) {
+		market_buttons(panel);
+	}
 	Place *forge = get_forge();
 	const bool recruits = !get_recruits().empty();
 	if (recruits) {
@@ -974,6 +981,78 @@ void Session::right_panel(Control *panel) {
 	if (alike) {
 		upgrade_button(panel, 3);
 	}
+}
+
+bool Session::is_market_open() const {
+	return !selected.places.empty() && std::all_of(selected.places.begin(), selected.places.end(), [](const Place *place) { return place->built && place->node->get_kind() == "market"; });
+}
+
+/// How many deals one click makes.
+int Session::count_deals() const {
+	return Input::get_singleton()->is_key_pressed(KEY_SHIFT) ? 5 : 1;
+}
+
+/// As in 0 A.D., the upper row chooses what to give, and a click in the lower one takes something for it.
+void Session::market_buttons(Control *panel) {
+	Town *town = game->town;
+	const Dictionary rules = Rules::get("market");
+	const int deal = rules["deal"], deals = count_deals();
+	const Color DOWN = ui::BAD, UP = ui::GOOD;
+	int column = 0;
+	for (const char *name : RESOURCES) {
+		const String resource = name;
+		ui::IconButton give;
+		give.picture = ui::icon(resource);
+		give.chosen = resource == given;
+		give.state = (int)town->stock[resource] < deal ? ui::IconButton::TOO_EXPENSIVE : ui::IconButton::READY;
+		give.action = [this, resource] {
+			given = resource;
+			game->refresh();
+		};
+		give.hint = [resource, deal, town]() -> ui::Hint {
+			return { "Give " + resource, KEY_NONE, "Click to choose it, then click below what you want for it.", {}, (int)town->stock[resource] < deal ? vformat("You have only %d %s", town->stock[resource], resource) : String(), "Hold Shift for 5 times as much." };
+		};
+		ui::icon_button(panel, get_slot(column, 0), give);
+
+		if (resource != given) {
+			ui::IconButton take;
+			take.picture = ui::icon(resource);
+			const String missing = town->find_missing_to_exchange(given, resource);
+			take.state = missing.is_empty() ? ui::IconButton::READY : (int)town->stock[given] < deal ? ui::IconButton::TOO_EXPENSIVE : ui::IconButton::LOCKED;
+			take.action = [this, resource] {
+				const int wanted = count_deals();
+				for (int i = 0; i < wanted; i++) {
+					if (const String missing = game->town->find_missing_to_exchange(given, resource); !missing.is_empty()) {
+						if (i == 0) {
+							game->town->tell(missing);
+						}
+						break;
+					}
+					game->town->exchange(given, resource);
+				}
+				game->refresh();
+			};
+			take.hint = [this, town, resource, deal]() -> ui::Hint {
+				const int now = count_deals();
+				return { vformat("%d %s for %d %s", town->get_exchange(given, resource, now), resource, deal * now, given), KEY_NONE, vformat("Each time you do this, %s gets cheaper and %s dearer, so you get less.", given, resource), {}, town->find_missing_to_exchange(given, resource), "Hold Shift for 5 times as much." };
+			};
+			ui::icon_button(panel, get_slot(column, 1), take);
+			ui::text(panel, "+" + itos(town->get_exchange(given, resource, deals)), Rect2(get_slot(column, 2).position - Vector2(0, 1), Vector2(ui::BUTTON, 18)), 16, missing.is_empty() ? ui::TEXT : ui::MUTED, ui::BOLD, ui::CENTER);
+		}
+
+		const int shift = Math::round(town->get_price_shift(resource));
+		const Rect2 place = Rect2(get_slot(column, 2).position + Vector2(0, 18), Vector2(ui::BUTTON, 16));
+		ui::text(panel, itos(100 + shift) + "%", place, 14, shift < 0 ? DOWN : shift > 0 ? UP : ui::MUTED, ui::BOLD, ui::CENTER);
+		ui::hint(ui::group(panel, place), [town, resource, rules, deal]() -> ui::Hint {
+			const double step = (double)Dictionary(rules["moves"])[resource];
+			return { "Price of " + resource, KEY_NONE, vformat("It falls by %d%% for each %d that you give, and rises as much for each %d that you take.", (int)Math::round(step * deal / 100), deal, deal), {}, "", vformat("It goes back to 100%% by %d%% a day.", Array(rules["recovers"])[CLAMP(town->get_market_level(), 1, 3) - 1]) };
+		});
+		column++;
+	}
+	const float x = get_slot(5, 0).position.x + 6;
+	ui::text(panel, "You give " + itos(deal * deals) + " " + given, Rect2(x, get_slot(0, 0).position.y, 170, ui::BUTTON), 16, ui::TITLE);
+	ui::text(panel, "You get", Rect2(x, get_slot(0, 1).position.y, 170, ui::BUTTON), 16, ui::TITLE);
+	ui::text(panel, "Price now", Rect2(x, get_slot(0, 2).position.y + 18, 170, 16), 14, ui::MUTED);
 }
 
 /// The siege machines that a workshop can make.

@@ -46,6 +46,7 @@ Dictionary Town::save() const {
 	saved["items"] = items.duplicate(true);
 	saved["orders"] = save_orders();
 	saved["religion"] = religion;
+	saved["price_shifts"] = price_shifts.duplicate();
 	saved["food_part"] = food_part;
 	saved["losses"] = losses;
 	saved["fame"] = fame;
@@ -303,6 +304,7 @@ void Town::restore(const Dictionary &saved) {
 		automatic_rations[i] = automatic[i];
 	}
 	religion = saved.get("religion", 0);
+	price_shifts = Dictionary(saved.get("price_shifts", Dictionary())).duplicate();
 	food_part = saved.get("food_part", 0);
 	losses = saved.get("losses", 0);
 	fame = saved.get("fame", 0);

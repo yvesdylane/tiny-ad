@@ -1392,6 +1392,187 @@ def stone_engine(m):
     m.tube((0, 0.62, -1.95), (0, 0.9, -1.95), 0.17, 0.1, 7, "rubble")
 
 
+# --- Market: stalls around a square, then with a hall behind it. Plot 12 x 10.5 m --------------------------
+
+FRUIT = [(0.85, 0.2, 0.12), (0.9, 0.6, 0.14), (0.45, 0.6, 0.2), (0.55, 0.18, 0.3), (0.93, 0.8, 0.35)]
+
+
+def basket(m, x, z, y=0, r=0.24, tint=None):
+    """Full of something round."""
+    with m.at(x, y, z):
+        m.tube((0, 0, 0), (0, r * 0.85, 0), r * 0.78, r, 9, "wattle", around=True)
+        m.disc((0, r * 0.7, 0), (0, 1, 0), r * 0.95, 9, "dark")
+        for k in range(7):
+            a, q = k * 2 * math.pi / 6, r * 0.55 if k < 6 else 0
+            shade = m.vary(0.85, 1.1)
+            colour = tuple(c * shade for c in (tint or FRUIT[0]))
+            with m.at(math.cos(a) * q, r * (0.66 if k < 6 else 0.86), math.sin(a) * q):
+                m.tube((0, 0, 0), (0, r * 0.2, 0), r * 0.2, r * 0.27, 6, "cloth", tint=colour)
+                m.tube((0, r * 0.2, 0), (0, r * 0.42, 0), r * 0.27, r * 0.08, 6, "cloth", caps="b", tint=colour)
+
+
+def jar(m, x, z, y=0, h=0.6, tint=(0.95, 0.72, 0.52)):
+    with m.at(x, y, z):
+        for (a, r), (b, s) in zip(((0, 0.3), (0.45, 0.62), (0.75, 0.5), (0.86, 0.24)), ((0.45, 0.62), (0.75, 0.5), (0.86, 0.24), (1, 0.32))):
+            m.tube((0, a * h, 0), (0, b * h, 0), r * h * 0.55, s * h * 0.55, 8, "plaster", around=True, tint=tint)
+        m.disc((0, h * 0.97, 0), (0, 1, 0), h * 0.15, 8, "dark")
+
+
+def goods(m, w, y, kind):
+    """What lies on a counter of this width."""
+    if kind == "fruit":
+        for k in range(4):
+            basket(m, -w / 2 + (k + 0.5) * w / 4, 0, y, 0.22, FRUIT[k])
+    elif kind == "jars":
+        for k in range(5):
+            jar(m, -w / 2 + (k + 0.5) * w / 5, m.vary(-0.08, 0.08), y, m.vary(0.38, 0.55), (0.95, 0.72 - 0.06 * (k % 3), 0.52 - 0.05 * (k % 2)))
+    elif kind == "cloth":
+        for k, tint in enumerate(((0.62, 0.16, 0.14), (0.86, 0.68, 0.3), (0.24, 0.36, 0.55), (0.42, 0.5, 0.26))):
+            x = -w / 2 + (k + 0.5) * w / 4
+            for row in range(1 + k % 2):
+                m.tube((x - 0.02 * row, y + 0.09 + 0.16 * row, -0.26), (x - 0.02 * row, y + 0.09 + 0.16 * row, 0.26), 0.09, sides=8, mat="cloth", caps="ab", tint=tuple(c * (1 - 0.12 * row) for c in tint))
+    else:  # iron and leather
+        for k in range(3):
+            m.box(-w / 2 + 0.3 + k * 0.26, y, 0, 0.18, 0.09, 0.42, "iron", taper=0.03)
+        m.box(-w / 2 + 0.43, y + 0.09, 0, 0.18, 0.09, 0.42, "iron", taper=0.03)
+        for k in range(3):
+            m.box(w / 4, y + 0.06 * k, 0, 0.62 - 0.05 * k, 0.05, 0.46, "cloth", skip="", tint=(0.5 - 0.05 * k, 0.32, 0.2))
+
+
+def stall(m, x, z, turn, kind, w=2.5, posts=True):
+    """A counter under striped cloth. It looks to the front."""
+    with m.at(x, 0, z, turn=turn):
+        with m.at(0, 0, -0.75):
+            awning(m, w + 0.3, 1.6, 2.25, 1.85, 6)
+            for s in (-1, 1):
+                if posts:
+                    m.beam((s * (w / 2 + 0.09), 0, 0.05), (s * (w / 2 + 0.09), 2.27, 0.05), 0.1, ends=False)
+            m.beam((-w / 2 - 0.15, 2.24, 0.03), (w / 2 + 0.15, 2.24, 0.03), 0.09)
+        for s in (-1, 1):
+            m.box(s * (w / 2 - 0.15), 0, 0.3, 0.12, 0.72, 0.55, "timber")
+        m.box(0, 0.12, 0.42, w - 0.4, 0.5, 0.05, "planks", tint=OLD)
+        m.box(0, 0.72, 0.3, w, 0.08, 0.75, "planks", skip="", tint=PALE)
+        with m.at(0, 0, 0.3):
+            goods(m, w - 0.2, 0.8, kind)
+
+
+def scales(m, x, z, y=0, h=1.5, turn=0):
+    """The great balance that everything is weighed on."""
+    with m.at(x, y, z, turn=turn):
+        m.tube((0, 0, 0), (0, 0.12, 0), 0.34, 0.3, 8, "ashlar", around=True, caps="b", tint=PALE)
+        m.beam((0, 0.1, 0), (0, h, 0), 0.1)
+        m.beam((-0.62, h - 0.05, 0), (0.62, h - 0.13, 0), 0.07, 0.09)
+        for s, top in ((-1, h - 0.05), (1, h - 0.13)):
+            for a in (0.4, 2.5, 4.6):
+                m.tube((s * 0.6, top, 0), (s * 0.6 + math.cos(a) * 0.24, top - 0.6, math.sin(a) * 0.24), 0.012, sides=3, mat="iron")
+            m.tube((s * 0.6, top - 0.68, 0), (s * 0.6, top - 0.6, 0), 0.14, 0.27, 9, "gold", caps="a")
+            m.disc((s * 0.6, top - 0.62, 0), (0, 1, 0), 0.25, 9, "gold", OLD)
+
+
+def hand_cart(m, x, z, turn=0):
+    with m.at(x, 0, z, turn=turn):
+        m.box(0, 0.55, 0, 1.0, 0.08, 1.7, "planks", skip="", tint=PALE)
+        for s in (-1, 1):
+            m.box(s * 0.48, 0.63, 0, 0.06, 0.32, 1.7, "planks", tint=OLD)
+            cart_wheel(m, s * 0.62, 0.48, -0.15, 0.48)
+            m.beam((s * 0.38, 0.58, 0.8), (s * 0.34, 0.8, 2.0), 0.07)
+        m.beam((-0.38, 0.8, 1.95), (0.38, 0.8, 1.95), 0.06)
+        for q, s in ((-0.5, 0.55), (0.05, 0.5), (0.5, 0.45)):
+            sack(m, 0.12 * (1 if q > 0 else -1), q, 0.63, s)
+
+
+@building
+def market_1(m):
+    stall(m, -2.9, -2.6, 14, "fruit")
+    stall(m, 0.4, -3.1, 0, "jars")
+    stall(m, 3.6, -1.9, -38, "cloth")
+    scales(m, 0.3, 0.3)
+    hand_cart(m, -3.8, 1.7, 62)
+    for x, z in ((2.4, 1.9), (2.9, 2.3), (2.3, 2.5)):
+        sack(m, x, z, turn=x * 40)
+    crate(m, 3.6, 1.5, s=0.65, turn=15)
+    barrel(m, 4.4, 0.9)
+    jar(m, -1.6, -1.2, h=0.8)
+    basket(m, -1.0, 2.6, r=0.32, tint=FRUIT[1])
+    basket(m, -0.3, 2.9, r=0.28, tint=FRUIT[2])
+    flag(m, -5.0, 0, -2.2, 3.7, 0.9)
+
+
+@building
+def market_2(m):
+    w, d, h = 9.6, 3.4, 2.7
+    m.box(0, -0.06, 0.2, 11.0, 0.12, 9.6, "cobble", tint=OLD)
+    with m.at(0, 0.06, -2.9):  # an open hall with a counter behind each arch
+        m.box(0, 0, 0, w + 0.4, 0.22, d + 0.4, "rubble", top="planks")
+        m.box(0, 0.22, -d / 2 + 0.12, w, h - 0.22, 0.24, "plaster", skip="d")
+        for s in (-1, 1):
+            m.box(s * (w / 2 - 0.12), 0.22, 0, 0.24, h - 0.22, d, "plaster", skip="d")
+            with m.at(s * w / 2, 0.22, 0, turn=s * 90):
+                frame(m, d, h - 0.22, [0], size=0.17)
+        for k in range(5):
+            x = -w / 2 + 0.12 + k * (w - 0.24) / 4
+            m.beam((x, 0.22, d / 2 - 0.12), (x, h, d / 2 - 0.12), 0.24, ends=False)
+            for s in (-1, 1):
+                if abs(x + s) < w / 2:
+                    m.beam((x, h - 0.75, d / 2 - 0.12), (x + s * 0.7, h - 0.08, d / 2 - 0.12), 0.13, ends=False)
+        m.beam((-w / 2 - 0.05, h - 0.1, d / 2 - 0.12), (w / 2 + 0.05, h - 0.1, d / 2 - 0.12), 0.24)
+        gable_wall(m, w, d, h, 1.7, "planks", along=UP)
+        gable_roof(m, w, d, h, 1.7, "shingles", over=0.45, side=0.35)
+        for k, kind in enumerate(("cloth", "iron", "jars", "fruit")):
+            x = -w / 2 + 0.12 + (k + 0.5) * (w - 0.24) / 4
+            m.box(x, 0.22, 0.95, 1.8, 0.75, 0.6, "planks", tint=PALE)
+            with m.at(x, 0.22, 0.95):
+                goods(m, 1.7, 0.75, kind)
+    stall(m, -3.9, 1.5, 52, "fruit")
+    stall(m, 4.0, 1.5, -52, "cloth")
+    scales(m, 0, 0.9, 0.06, 1.7)
+    hand_cart(m, 1.3, 3.5, -70)
+    for x, z in ((-1.7, 3.6), (-2.2, 3.9), (-1.6, 4.1)):
+        sack(m, x, z, 0.06, turn=x * 40)
+    barrel(m, 5.0, -0.5, 0.06)
+    crate(m, -5.0, -0.5, 0.06, 0.65, 12)
+    flag(m, -5.2, 0, 3.9, 4.0, 0.95)
+
+
+@building
+def market_3(m):
+    w, d, h = 10.2, 3.6, 3.3
+    m.box(0, -0.06, 0.1, 11.6, 0.18, 10.2, "ashlar", top="cobble", tint=PALE)
+    with m.at(0, 0.12, -3.0):  # a stone hall with a row of columns
+        m.box(0, 0, 0.15, w + 0.5, 0.25, d + 0.9, "ashlar", tint=PALE)
+        with m.at(0, 0, d / 2 + 0.6):
+            m.box(0, 0, 0.12, w + 0.5, 0.12, 0.3, "ashlar", skip="bd", tint=PALE)
+        m.box(0, 0.25, -d / 2 + 0.2, w, h - 0.25, 0.4, "ashlar", skip="d", tint=CREAM)
+        for s in (-1, 1):
+            m.box(s * (w / 2 - 0.2), 0.25, 0, 0.4, h - 0.25, d, "ashlar", skip="d", tint=CREAM)
+            with m.at(s * w / 2, 0.25, 0, turn=s * 90):
+                arch(m, 0, 0.9, 0.8, 1.6, "dark", 0.15, 0.08, sides=6)
+        for k in range(6):
+            column(m, -w / 2 + 0.3 + k * (w - 0.6) / 5, d / 2 - 0.2, 0.25, h - 0.65, 0.23, 10)
+        m.box(0, h - 0.4, d / 2 - 0.2, w, 0.4, 0.55, "ashlar", skip="", tint=PALE)
+        m.box(0, h - 0.28, d / 2 + 0.09, w * 0.98, 0.16, 0.03, "cloth", skip="b", team=True)
+        gable_wall(m, w, d, h, 1.6, "ashlar", CREAM)
+        gable_roof(m, w, d, h, 1.6, "tiles", over=0.45, side=0.3)
+        for k, kind in enumerate(("iron", "cloth", "fruit", "jars", "iron")):
+            x = -w / 2 + 0.3 + (k + 0.5) * (w - 0.6) / 5
+            m.box(x, 0.25, 0.7, 1.45, 0.78, 0.6, "ashlar", tint=PALE)
+            with m.at(x, 0.25, 0.7):
+                goods(m, 1.35, 0.78, kind)
+    for s, kinds in ((-1, ("fruit", "cloth")), (1, ("jars", "iron"))):
+        for k, kind in enumerate(kinds):
+            with m.at(0, 0.12, 0):
+                stall(m, s * 4.5, 0.75 + k * 2.9, -s * 90, kind, 2.4)
+    with m.at(0, 0.12, 1.4):  # the scales, on steps
+        m.tube((0, 0, 0), (0, 0.18, 0), 1.15, 1.15, 10, "ashlar", around=True, caps="b", tint=PALE)
+        m.tube((0, 0.18, 0), (0, 0.36, 0), 0.8, 0.8, 10, "ashlar", around=True, caps="b", tint=PALE)
+        scales(m, 0, 0, 0.36, 1.9)
+    hand_cart(m, -1.6, 4.0, 78)
+    for x, z in ((1.5, 3.9), (2.0, 4.2), (1.4, 4.5)):
+        sack(m, x, z, 0.12, turn=x * 40)
+    flag(m, -5.4, 0.1, 4.8, 4.6, 1.05)
+    flag(m, 5.4, 0.1, 4.8, 4.6, 1.05)
+
+
 # --- Siege workshop: a hall that is open in front, with a machine being built. Plot 14 x 12 m ----------
 
 def cart_wheel(m, x, y, z, r=0.5):

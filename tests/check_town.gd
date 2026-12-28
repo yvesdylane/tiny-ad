@@ -25,6 +25,7 @@ func run() -> void:
 	check_weapons()
 	check_small_things()
 	check_pen()
+	check_market()
 	check_books()
 	check_orders()
 	check_units()
@@ -58,6 +59,89 @@ func remove_animals(saved: Dictionary) -> void:
 		group[2] = []
 		if group[7][0] > 0: # the towns of monsters fell long ago
 			group[7] = [-1, 0.0, 0, 0, 0.0, false, true, []]
+
+
+## Changing the same resources again and again gives less and less, and time heals that.
+func check_market() -> void:
+	print("Market")
+	begin()
+	check("no market yet", town.exchange("wood", "stone") == "Needs a market")
+	check("it needs a better town centre", town.build("market", Vector3(40, 0, 40), 1, true) == "Needs a town centre of level 2")
+	raise_centre(2)
+	check("a market stands", raise_somewhere("market"))
+	var saved: Dictionary = town.save()
+	saved.land = { "wealth": 20000 } # room for everything
+	saved.stock = { "food": 5000, "wood": 5000, "stone": 5000, "iron": 5000, "leather": 5000 }
+	var restart := func(level := 1, stock := {}) -> void:
+		var copy := saved.duplicate(true)
+		copy.places[find_place_in(copy, "market")].level = level
+		copy.stock.merge(stock, true)
+		town.begin("village", copy)
+	restart.call()
+	check("not for itself", town.exchange("wood", "wood") != "")
+	var stone := deal("wood", "stone")
+	check("50 wood give %d stone" % stone, stone == 34)
+	check("and are gone", town.save().stock.wood == 4950)
+	var last := stone
+	for i in 6:
+		var now := deal("wood", "stone")
+		check("again: %d" % now, now <= last)
+		last = now
+	check("much less in the end", last < stone * 0.75)
+	check("other things are still at their price", deal("food", "leather") == 20)
+	var tired: Dictionary = town.save()
+	town.begin("village", tired)
+	check("a saved town has the same prices", town.save().price_shifts == tired.price_shifts and tired.price_shifts.size() == 4)
+	town.pass_days(3)
+	check("prices go back", deal("wood", "stone") > last)
+	town.pass_days(20)
+	check("until they are as before", deal("wood", "stone") == stone)
+
+	var falls := {}
+	for take: String in ["wood", "iron"]:
+		restart.call()
+		var first := deal("food", take)
+		for i in 5:
+			deal("food", take)
+		falls[take] = float(deal("food", take)) / first
+	check("iron gets dearer faster than wood: %s" % falls, falls.iron < falls.wood)
+	restart.call(3)
+	check("a better market gives more", deal("wood", "stone") > stone)
+
+	restart.call(1, { "wood": 40 })
+	check("only what you have", town.exchange("wood", "stone") == "Needs 10 more wood")
+	restart.call(1, { "stone": 30000 })
+	check("only what the stores can hold", town.exchange("wood", "stone").begins_with("The stores") and town.save().stock.wood == 5000)
+
+	var worth := { "food": 1.0, "wood": 1.0, "stone": 1.2, "iron": 1.6, "leather": 2.0 }
+	var profit := 0
+	seed(1)
+	for turn in 12: # nobody gets rich by going around in circles, whatever the order and the level
+		restart.call(3)
+		var names: Array = worth.keys()
+		for i in 60:
+			names.shuffle()
+			for k in 1 + randi() % 6:
+				town.exchange(names[0], names[1])
+		var stock: Dictionary = town.save().stock
+		var sum := 0.0
+		for name: String in worth:
+			sum += stock[name] * worth[name]
+		profit += 1 if sum > 5000 * 6.8 else 0
+	check("no profit from changing alone", profit == 0)
+
+
+func deal(give: String, take: String) -> int:
+	var before: int = town.save().stock[take]
+	town.exchange(give, take)
+	return town.save().stock[take] - before
+
+
+func find_place_in(saved: Dictionary, kind: String) -> int:
+	for i in saved.places.size():
+		if saved.places[i].kind == kind:
+			return i
+	return -1
 
 
 ## People in a unit take the classes of its line by themselves, whatever they work at.

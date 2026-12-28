@@ -808,6 +808,13 @@ int64_t Session::get_state() const {
 	for (const Place *place : selected.places) {
 		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->needs_work(), place->built, place->gone, (int)town->get_inside(place).size(), place->has_rally));
 	}
+	if (is_market_open()) { // its rates change with time
+		state.push_back(count_deals());
+		for (const char *name : RESOURCES) {
+			state.push_back(Math::round(town->get_price_shift(name)));
+			state.push_back(given == name ? 0 : town->get_exchange(given, name, count_deals()));
+		}
+	}
 	if (selected.source) {
 		state.append(selected.source->amount > 0);
 		state.append(selected.source->creature && selected.source->creature->is_alive());

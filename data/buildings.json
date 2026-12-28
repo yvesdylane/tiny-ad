@@ -29,7 +29,7 @@
 	},
 	"buildings": {
 		"town_centre": { "name": "Town centre", "health": 2500, "tab": 0, "once": true, "cost": { "wood": 100, "stone": 50 }, "info": "Recruits people, keeps the stock and opens more buildings. Room for 15 people, and for more at each level.", "about": "The heart of your town.", "room": [15, 30, 60], "territory": [60, 75, 94], "resistance": 2500, "recovery": 30, "plot": [28, 26],
-			"levels": [["Recruits new citizens, room for 15 people"], ["Recruits faster, room for 30 people. Opens the school", 200, 150, 15], ["Recruits even faster, room for 60 people", 500, 450, 40]] },
+			"levels": [["Recruits new citizens, room for 15 people"], ["Recruits faster, room for 30 people. Opens the school and the market", 200, 150, 15], ["Recruits even faster, room for 60 people", 500, 450, 40]] },
 		"house": { "name": "House", "health": 450, "tab": 0, "early": true, "cost": { "wood": 30 }, "info": "Room for 3 more people.", "about": "A home for your people.", "room": [3, 5, 8], "territory": [16], "plot": [16, 14],
 			"levels": [["Room for 3 people"], ["Room for 5 people", 60, 30, 5], ["Room for 8 people", 120, 100, 20]] },
 		"farm": { "name": "Farm", "tab": 0, "early": true, "task": "farm", "cost": { "wood": 50 }, "info": "Farmers bring their harvest here.", "territory": [20], "resistance": 300, "plot": [22, 20],
@@ -42,6 +42,8 @@
 			"levels": [["Keeps a small stock"], ["Keeps a bigger stock", 90, 40, 8], ["Keeps the biggest stock", 220, 180, 25]] },
 		"woodcutter": { "name": "Woodcutter", "tab": 0, "early": true, "cost": { "wood": 40 }, "info": "Woodcutters bring their logs here.", "territory": [20], "plot": [18, 15],
 			"levels": [["Keeps the logs"], ["Keeps more logs", 70, 30, 8], ["Keeps the most logs", 180, 120, 20]] },
+		"market": { "name": "Market", "health": 800, "tab": 0, "needs": { "town_centre": 2 }, "cost": { "wood": 100 }, "info": "Here you change a resource that you have for one that you lack. The more often you change the same one in a short time, the less you get for it.", "territory": [20], "plot": [28, 25],
+			"levels": [["Changes resources"], ["Better rates, which recover faster", 120, 60, 12], ["The best rates, which recover the fastest", 220, 200, 30]] },
 		"blacksmith": { "name": "Blacksmith", "health": 800, "tab": 0, "task": "forge", "cost": { "wood": 80, "stone": 40 }, "info": "The forge. It makes iron items, and 2 to 4 people work there.", "territory": [28], "plot": [18, 16],
 			"levels": [["Items to level 3, 2 smiths"], ["Items to level 4, 3 smiths", 120, 80, 12], ["Items to level 6, 4 smiths", 260, 220, 30]] },
 		"school": { "name": "School", "health": 800, "tab": 0, "task": "study", "needs": { "town_centre": 2 }, "cost": { "wood": 70, "stone": 20 }, "info": "Scholars study here.", "about": "People learn here for some time.", "places": [2, 4, 8], "territory": [34], "plot": [18, 16],

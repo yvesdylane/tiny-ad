@@ -118,6 +118,9 @@ private:
 	void commands(Control *panel);
 	void herd_buttons(Control *panel, Place *pen);
 	void machine_buttons(Control *panel, Place *workshop);
+	void market_buttons(Control *panel);
+	bool is_market_open() const;
+	int count_deals() const;
 	void building_buttons(Control *panel);
 	void class_buttons(Control *panel, int row);
 	void item_buttons(Control *panel, int row, Place *forge);
@@ -166,6 +169,7 @@ private:
 	uint64_t last_unit_time = 0;
 	bool menu_open = false, hidden = false;
 	int item_level = 1, build_level = 1;
+	String given = "food"; // at the market
 	int build_page = 0; // of the buttons for buildings
 	Control *map_marks = nullptr;
 

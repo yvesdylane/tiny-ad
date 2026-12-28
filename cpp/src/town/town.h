@@ -159,7 +159,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_units.cpp units and what they learn by themselves, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_land.cpp the land around it, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_market.cpp changing resources, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_land.cpp the land around it, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -269,6 +269,18 @@ public:
 	String find_missing_to_melt(const Item &item) const;
 	int get_iron_back(const Item &item) const;
 	void melt(const Item &item);
+
+	// The market
+	/// Of the best market that stands, or 0.
+	int get_market_level() const;
+	/// How far the price of a resource is from its usual one now, in percent. It falls when the player gives it, rises when they take it, and goes back with time.
+	double get_price_shift(const String &resource) const { return price_shifts.get(resource, 0); }
+	/// What comes back for as many deals, one after the other. Each one makes the next one worse.
+	int get_exchange(const String &give, const String &take, int deals = 1) const;
+	/// Why one deal is not possible now. Empty when it is.
+	String find_missing_to_exchange(const String &give, const String &take) const;
+	/// Gives one deal of a resource for another.
+	void exchange(const String &give, const String &take);
 
 	// Books
 	static Dictionary describe_book(const String &book);
@@ -554,6 +566,11 @@ private:
 	void show_progress(Place *place);
 	void use_up(Source *source);
 	void show_source(Source *source);
+
+	// town_market.cpp
+	int make_deal(Dictionary &shifts, const String &give, const String &take) const;
+	void recover_prices(double days);
+	Dictionary price_shifts; // resource: percent, only those that are not 0
 
 	// town_fights.cpp
 	enum Moment { NOTHING, BEGINS, LANDS }; // of a blow

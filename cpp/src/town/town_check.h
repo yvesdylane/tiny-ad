@@ -41,6 +41,8 @@ public:
 	String draw(const String &kind, const Vector3 &from, const Vector3 &to, bool finish);
 	/// Buys a young animal for a pen. Returns what is missing.
 	String raise(int place, const String &kind);
+	/// Changes one deal at the market. Returns what is missing.
+	String exchange(const String &give, const String &take);
 	void add_book(const String &book, const Vector3 &position);
 	/// Sends them all for the book that lies at a place. Only one goes.
 	void fetch(const PackedInt32Array &group, const Vector3 &position);
