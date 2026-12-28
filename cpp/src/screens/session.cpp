@@ -848,6 +848,21 @@ void Session::process(double delta) {
 	}
 }
 
+/// As in 0 A.D., the mouse shows what the selected people would bring from there.
+String Session::get_pointer() const {
+	if (selected.people.empty() || dragging || placement || get_aim() != NOTHING || game->is_mouse_on_panel()) {
+		return "";
+	}
+	const String task = find_task(hover);
+	if (task == "mine") {
+		return hover.source->kind == "iron_deposit" ? "iron" : "stone";
+	}
+	if (task == "farm") {
+		return hover.source ? "fruit" : "farm";
+	}
+	return task == "wood" ? "wood" : task == "hunt" || task == "herd" ? "meat" : "";
+}
+
 // What is drawn over the town
 
 void Session::show_goal(const Goal &where) {

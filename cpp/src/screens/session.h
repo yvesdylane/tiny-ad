@@ -20,6 +20,7 @@ public:
 	void build() override;
 	void draw_marks(Control *canvas) override;
 	void process(double delta) override;
+	String get_pointer() const override;
 	void closing() override { placement.reset(); }
 
 	void tap(const Vector2 &point) override;

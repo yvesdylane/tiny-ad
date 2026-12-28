@@ -17,7 +17,7 @@ struct Settings {
 	int quality = 1; // low, medium, high
 	int size = 125; // of the panels in a town, in percent
 	bool edges = true; // the mouse at an edge of the window moves the camera
-	bool full_screen = false;
+	bool full_screen = true;
 };
 
 /// The whole game: the town below, and one screen on top of it. Screens lie on
@@ -35,6 +35,8 @@ public:
 	Vector2 get_window_size() const { return get_viewport_rect().size; }
 	Vector2 get_mouse() const { return get_viewport()->get_mouse_position(); }
 	bool is_mouse_on_panel() const;
+	/// Shows one of the pictures in assets/ui/cursors as the mouse pointer, or the computer's own when there is no name.
+	void set_pointer(const String &name);
 
 	void open(Screen *screen);
 	void back();
@@ -85,6 +87,7 @@ private:
 	void draw_notices(Control *canvas) const;
 
 	Control *overlay = nullptr; // marks drawn over the town
+	String pointer; // the picture it has now
 	Control *hints = nullptr; // over everything
 	Control *content = nullptr;
 	std::vector<std::unique_ptr<Screen>> screens, closed;

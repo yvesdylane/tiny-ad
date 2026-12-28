@@ -115,6 +115,12 @@ Files used:
 - art/textures/ui/session/portraits/gaia/fauna_auroch.png
 - art/textures/ui/session/portraits/gaia/fauna_bear_brown.png
 - art/textures/ui/session/portraits/gaia/fauna_wolf.png
+- art/textures/cursors/action-gather-tree.png
+- art/textures/cursors/action-gather-rock.png
+- art/textures/cursors/action-gather-ore.png
+- art/textures/cursors/action-gather-fruit.png
+- art/textures/cursors/action-gather-grain.png
+- art/textures/cursors/action-gather-meat.png
 
 The bows in items.jpg are drawn by the same tool.
 
