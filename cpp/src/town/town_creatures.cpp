@@ -103,23 +103,24 @@ float Town::get_distance_to_buildings(const Vector3 &place) const {
 }
 
 /// Open ground near the town, but not in it, away from the other herds, and where people can come. On a round
-/// map only the first group of a kind keeps near, the others live anywhere.
+/// map only the first group of a kind keeps near, the others live anywhere, and dangerous ones far away.
 Vector3 Town::find_home(const CreatureKind &kind, bool anywhere) const {
 	const float reach = get_map_size() * get_wild("map_part");
 	Vector3 best = keep_on_map(Vector3(reach, 0, reach), get_wild("map_part"));
-	const float more = is_round() && kind.is_dangerous() ? 1.5 : 1; // there is room, so a young town is left in peace
+	const bool far = is_round() && kind.is_dangerous(); // a young town is left in peace
+	const float nearest = far ? get_wild("peace") : (double)kind.away[0], farthest = far ? nearest + 90 : (double)kind.away[1];
 	int least = 1 << 30;
 	for (int i = 0; i < 300 && least > 0; i++) {
 		const Vector3 spot = Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach));
 		const float away = is_on_map(spot, get_wild("map_part")) ? get_distance_to_buildings(spot) : 0;
-		if (away < kind.away[0] * more) {
+		if (away < nearest) {
 			continue;
 		}
 		if (kind.is_dangerous() && territory.has(spot)) {
 			continue;
 		}
 		// The fewer things are wrong with it, the better.
-		int wrong = away > kind.away[1] * more && !(anywhere && is_round()) ? 4 : 0;
+		int wrong = away > farthest && !(anywhere && is_round()) ? 4 : 0;
 		for (int k = 0; k < 8 && kind.is_dangerous(); k++) { // it would see those who walk along the border
 			wrong += territory.has(spot + Vector3(kind.sight + 3, 0, 0).rotated(UP, k * Math::TAU / 8)) ? 2 : 0;
 		}
@@ -700,15 +701,32 @@ void Town::react(Creature *creature, Fighter *by) {
 	}
 }
 
-/// The dead that nobody takes meat from lie there for a while.
+/// The dead lie there for a while, those with meat longer. People sink into the ground at the end.
 void Town::clear_bodies(double seconds) {
 	for (const std::unique_ptr<Creature> &creature : creatures) {
 		Source *source = creature->source;
-		if (!creature->is_alive() && source->amount > 0 && (creature->slain || Dictionary(Rules::get("nature")[source->kind])["task"] == Variant("fight")) && (creature->seconds -= seconds) <= 0) {
-			use_up(source);
-			if (creature->slain && source->days_to_grow > 0) {
-				source->days_to_grow = MIN(source->days_to_grow, (double)Rules::get("prey")["back_in"]);
-			}
+		if (creature->is_alive() || source->amount <= 0 || (creature->seconds -= seconds) > 0) {
+			continue;
+		}
+		const bool meat = !creature->slain && Dictionary(Rules::get("nature")[source->kind])["task"] != Variant("fight");
+		if (meat && (creature->seconds > get_wild("body_lies") - get_wild("meat_lies") || std::any_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->source == source; }))) {
+			continue; // someone can still take it
+		}
+		use_up(source);
+		if (creature->slain && source->days_to_grow > 0) {
+			source->days_to_grow = MIN(source->days_to_grow, (double)Rules::get("prey")["back_in"]);
+		}
+	}
+	const double sinks = 4; // seconds
+	for (const std::unique_ptr<Person> &person : dead) {
+		if (!person->node->is_visible()) {
+			continue;
+		}
+		person->seconds -= seconds;
+		if (person->seconds <= 0) {
+			person->node->set_visible(false);
+		} else if (person->seconds < sinks) {
+			person->node->set_position(person->get_position() - Vector3(0, seconds / sinks * 1.5, 0));
 		}
 	}
 }

@@ -21,6 +21,7 @@ func run() -> void:
 	check_even()
 	check_roaming()
 	check_border()
+	check_bodies()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -137,3 +138,21 @@ func check_border() -> void:
 	town.place_person(0, get_places("minotaur")[0] + Vector3(8, 0, 0))
 	town.pass_days(0.5)
 	check("who meets it outside is not", town.save().people.size() == people - 1)
+
+
+func check_bodies() -> void:
+	print("Bodies")
+	begin()
+	for number in town.save().people.size():
+		town.set_task([number], "idle")
+	town.add_herd("bear", 1, FAR)
+	town.hit("axe", 100000)
+	town.kill(0)
+	town.pass_days(0.5)
+	var seen: Dictionary = town.look()
+	check("at first they lie there", seen.bodies == 1 and seen.carcasses == 1)
+	town.pass_days(1.5)
+	seen = town.look()
+	check("a person's is gone after two days, the meat of a bear still lies there", seen.bodies == 0 and seen.carcasses == 1)
+	town.pass_days(4)
+	check("that is gone too after six days", town.look().carcasses == 0)

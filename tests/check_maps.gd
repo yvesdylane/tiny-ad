@@ -56,6 +56,7 @@ func check_map(map: String, start: String, rules: Dictionary, starts: Dictionary
 	var towns := {}
 	var outside := 0
 	var too_near := []
+	var near_ones := {}
 	for group: Array in saved.animals:
 		var list: Dictionary = towns if group[7][0] > 0 else groups
 		list[group[0]] = list.get(group[0], 0) + 1
@@ -63,7 +64,9 @@ func check_map(map: String, start: String, rules: Dictionary, starts: Dictionary
 		var least := 1e9
 		for place: Dictionary in saved.places:
 			least = minf(least, place.position.distance_to(group[1]))
-		if group[7][0] > 0 and least < 60 or group[0] in ["wolf", "bear", "orc"] and least < 40:
+		var name: String = group[0] + (" town" if group[7][0] > 0 else "")
+		near_ones[name] = roundi(minf(near_ones.get(name, 1e9), least))
+		if group[7][0] > 0 and least < 60 or group[0] in ["wolf", "bear", "orc", "rat", "spider", "griffin", "goblin", "centaur", "lizardfolk"] and group[7][0] == 0 and least < 145:
 			too_near.append("%s %.0f" % [group[0], least])
 	for thing: Array in saved.added:
 		outside += int(Vector2(thing[3].x, thing[3].z).length() > size * 0.475)
@@ -73,6 +76,7 @@ func check_map(map: String, start: String, rules: Dictionary, starts: Dictionary
 	check("herds and monsters: %s" % groups, rules.creatures.keys().all(func(kind: String) -> bool: return groups.get(kind, 0) == rules.creatures[kind]))
 	check("towns: %s" % towns, towns == wanted)
 	check("nothing lies beyond the edge: %d" % outside, outside == 0)
+	print("  nearest: ", near_ones)
 	check("nobody dangerous lives beside the town: %s" % [too_near], too_near.is_empty())
 
 	var walls: Array = saved.places.filter(func(place: Dictionary) -> bool: return place.kind in ["wall", "gate"])

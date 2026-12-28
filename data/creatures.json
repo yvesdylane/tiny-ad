@@ -80,7 +80,7 @@
 	"wild": {
 		"walk": 1.6, "run": 1.35, "tired": 0.45, "recover": 0.12, "avoid": 2.5, "rest": [4, 16], "look_every": 0.4,
 		"from_buildings": [20, 46], "between_herds": 26, "map_part": 0.47, "keep_off": 12,
-		"heal_after": 8, "heal": 0.02, "body_lies": 40, "flight_height": 6.5
+		"heal_after": 8, "heal": 0.02, "body_lies": 40, "meat_lies": 150, "peace": 150, "flight_height": 6.5
 	},
 	"hunting": { "hit": 6 },
 	"fighting_about": "The same rules for people and creatures. A blow does the damage of the weapon in items.json, times strength / damage_strength, times what the skill makes of it, times 100 / (100 + defence), and armour stops a part of the rest. damage: that of bare hands. share: how much of the damage of the bow a knife does, for archers whose enemy is too near. lands: the part of the blow after which it hits. block: how much more defence a shield of each level gives. People who are not brave run home when they are hurt; help comes from help_reach away until it is help_power times as strong. Out of a fight someone gets heal of their health back in a day, and those who rest much more.",

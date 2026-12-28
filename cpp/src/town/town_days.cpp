@@ -398,7 +398,8 @@ void Town::die(Person *person, const String &how) {
 	person->load_amount = 0;
 	clear_effects(person);
 	show_items(person);
-	person->node->set_animation("death"); // and lies there until the town is opened again
+	person->node->set_animation("death"); // and lies there for a while
+	person->seconds = Rules::get("wild")["body_lies"];
 	losses += (double)Rules::get("morale")["death"] * (1 - religion / 200);
 	const auto here = std::find_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() == person; });
 	dead.push_back(std::move(*here));

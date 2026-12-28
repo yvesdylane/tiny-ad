@@ -506,6 +506,12 @@ Dictionary TownCheck::look() const {
 		}
 	}
 	seen["creatures"] = enemies;
+	int bodies = 0;
+	for (const std::unique_ptr<Person> &person : town->dead) {
+		bodies += person->node->is_visible();
+	}
+	seen["bodies"] = bodies; // of people
+	seen["carcasses"] = (int)std::count_if(town->creatures.begin(), town->creatures.end(), [](const std::unique_ptr<Creature> &one) { return !one->is_alive() && one->source->amount > 0; });
 	Array towns;
 	for (const std::unique_ptr<CreatureGroup> &group : town->groups) {
 		if (group->stage != 0) {
