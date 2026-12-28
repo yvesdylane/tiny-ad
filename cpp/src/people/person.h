@@ -134,9 +134,11 @@ struct Person : Fighter {
 	/// How they fight with what they hold, or by hand: an entry of "weapons" in data/creatures.json.
 	Dictionary get_weapon() const;
 	/// What one blow or shot of theirs does to someone without defence.
-	double get_damage(const Dictionary &weapon) const;
+	double get_damage(const Dictionary &weapon) const { return get_damage(weapon, held); }
+	double get_damage(const Dictionary &weapon, const Item &item) const;
 	/// How far they hit or shoot with it. Better bows and more skill shoot farther.
-	double get_reach(const Dictionary &weapon) const;
+	double get_reach(const Dictionary &weapon) const { return get_reach(weapon, held); }
+	double get_reach(const Dictionary &weapon, const Item &item) const;
 	/// Whether they fight back when they are hurt, and help others. The rest run home.
 	bool is_brave() const;
 	bool is_soldier() const;

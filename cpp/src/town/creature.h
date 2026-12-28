@@ -35,6 +35,10 @@ struct CreatureGroup {
 	double raid_seconds = 0;
 	int kills = 0; // people whom a raid killed
 	double sated = 0; // seconds in which they hunt no other creatures
+	bool found = false; // they know where the player's town is, and can come
+	bool scouting = false; // some of them search for it
+	int next_scout = 0; // the day
+	PackedVector3Array seen; // where their scouts have been
 	bool roams = false; // the town was told that it left its lair
 
 	bool is_friend() const { return loyalty > 0; }
@@ -45,7 +49,7 @@ struct CreatureGroup {
 
 /// An animal or monster around the town. Its meat is a Source, which can be taken once it is dead.
 struct Creature : Fighter {
-	enum Stage { GRAZING, WALKING, FLEEING, WARNING, FIGHTING, RAIDING, DEAD };
+	enum Stage { GRAZING, WALKING, FLEEING, WARNING, FIGHTING, RAIDING, SCOUTING, DEAD };
 
 	CreatureModel *node = nullptr;
 	Source *source = nullptr;
@@ -75,6 +79,9 @@ struct Creature : Fighter {
 	double duel = 0; // seconds that it has fought another creature
 	double unhurt = 0; // seconds since someone hit it
 	bool slain = false; // by another creature
+	PackedVector3Array tour; // where it has been as a scout
+	double away = 0; // seconds that it has been one
+	bool news = false, returns = false; // it saw the town, and it is on its way home
 	std::vector<double> waits; // seconds until it can use each of its abilities again
 
 	static constexpr double CHIEF[4] = { 3, 1.5, 1, 1.3 }; // how much more a chief has of each stat

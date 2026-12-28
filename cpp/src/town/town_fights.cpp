@@ -252,7 +252,7 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 std::vector<Creature *> Town::find_enemies(const Vector3 &near, float reach) const {
 	std::vector<Creature *> found;
 	for (const std::unique_ptr<Creature> &creature : creatures) {
-		const bool fights = is_attacker(creature.get()) || (creature->stage == Creature::RAIDING && creature->group->base);
+		const bool fights = is_attacker(creature.get()) || (creature->stage == Creature::RAIDING && creature->group->base) || creature->stage == Creature::SCOUTING;
 		if (creature->group->is_friend() || creature->group->leaves) {
 			continue;
 		}
@@ -496,7 +496,10 @@ void Town::call_help(const Vector3 &place, Creature *creature) {
 	const double reach = rules[dares ? "guard_sight" : "help_reach"];
 	double danger = 0, help = 0;
 	for (const std::unique_ptr<Creature> &other : creatures) {
-		if (other->group == creature->group && other->is_alive() && (creature->group->stage <= 0 || other->stage == Creature::FIGHTING)) {
+		if (creature->stage == Creature::SCOUTING && other.get() != creature) {
+			continue; // it is alone
+		}
+		if (other->group == creature->group && other->is_alive() && (other.get() == creature || creature->group->stage <= 0 || other->stage == Creature::FIGHTING)) {
 			danger += get_power(other.get());
 		}
 	}
@@ -538,7 +541,7 @@ void Town::look_for_enemies() {
 		}
 		const Vector3 here = person->get_position();
 		for (Creature *creature : find_enemies(here, rules["guard_sight"])) {
-			if (!is_attacker(creature) && (person->task != "patrol" || !territory.has(creature->get_position()))) {
+			if (!is_attacker(creature) && (person->task != "patrol" || (creature->stage != Creature::SCOUTING && !territory.has(creature->get_position())))) {
 				continue; // nobody goes out to look for them
 			}
 			if (creature->kind->is_boss() && !territory.has(creature->get_position())) {

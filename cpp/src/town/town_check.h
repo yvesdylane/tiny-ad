@@ -14,6 +14,7 @@ class TownCheck : public Node3D {
 public:
 	void begin(const String &start, const Dictionary &saved, const Dictionary &choice);
 	Dictionary save() const;
+	bool is_known(const Vector3 &place) const;
 	void pass_days(double days);
 
 	void set_field(const String &field, int level, double percent);
@@ -60,6 +61,8 @@ public:
 	bool can_walk(const Vector3 &from, const Vector3 &to);
 	/// Puts a herd somewhere, that does what it wants.
 	void add_herd(const String &kind, int count, const Vector3 &position);
+	/// Kills those who search for the town.
+	void kill_scouts();
 	/// Lets the first living one of a kind go for the first living one of another.
 	void set_on(const String &kind, const String &other);
 	/// Lets a stone giant throw a rock at someone.

@@ -27,6 +27,8 @@ public:
 	/// Runs every frame while the screen is open, with the seconds since the last one.
 	virtual void process(double delta) {}
 	virtual void closing() {}
+	/// The picture of the mouse pointer now, or nothing for the usual arrow.
+	virtual String get_pointer() const { return ""; }
 
 	// The mouse on the town: a click of the left button, or a move while it is held down.
 	virtual void tap(const Vector2 &point) {}

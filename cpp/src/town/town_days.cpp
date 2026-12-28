@@ -138,6 +138,9 @@ void Town::learn(Person *person, double days) {
 	if (has_nothing_to_do(person)) {
 		return; // nothing to learn from an empty anvil
 	}
+	if (person->task == "man" && person->place && Dictionary(Rules::get_building(person->place->node->get_kind()).get("shoots", Dictionary())).has("own")) {
+		return; // only their shots teach them something
+	}
 	if (person->enemy && !stalks(person)) { // a real fight teaches the weapon
 		const Dictionary weapon = person->get_weapon();
 		String news;
@@ -324,6 +327,7 @@ void Town::find_deposits() {
 		Source *source = add_nature(kind, 1, spot, random->randf_range(0, Math::TAU));
 		source->amount = source->full = rules["amount"];
 		show_source(source);
+		exploration.explore(spot, Dictionary(Rules::get("sight"))["found"]);
 		paths_changed = map_changed = true;
 		tell(kind == "iron_deposit" ? "Miners found a small iron deposit" : "Miners found a small stone deposit");
 		return;
@@ -398,7 +402,8 @@ void Town::die(Person *person, const String &how) {
 	person->load_amount = 0;
 	clear_effects(person);
 	show_items(person);
-	person->node->set_animation("death"); // and lies there until the town is opened again
+	person->node->set_animation("death"); // and lies there for a while
+	person->seconds = Rules::get("wild")["body_lies"];
 	losses += (double)Rules::get("morale")["death"] * (1 - religion / 200);
 	const auto here = std::find_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() == person; });
 	dead.push_back(std::move(*here));

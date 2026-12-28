@@ -4,12 +4,14 @@
 #include "models/world_model.h"
 #include "people/person.h"
 #include "town/creature.h"
+#include "town/exploration.h"
 #include "town/territory.h"
 #include "world/town_paths.h"
 
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/random_number_generator.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/sub_viewport.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 
@@ -159,7 +161,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_units.cpp units and what they learn by themselves, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_market.cpp changing resources, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_land.cpp the land around it, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_market.cpp changing resources, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_sight.cpp what is known of the map, town_land.cpp the land around it, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -391,6 +393,8 @@ public:
 	double get_damage(const Person *person, const Dictionary &weapon) const;
 	double get_armour(const Person *person) const;
 	int count_archers(const Place *place) const;
+	/// The tower whose arrows already protect this place, so that no other one of its kind can stand there. Or nullptr.
+	const Place *find_guard_tower(const String &kind, const Vector3 &position, const Place *except = nullptr) const;
 	// Siege machines. They are places too, but can go somewhere when their crew is there.
 	static bool is_machine(const Place *place);
 	/// Why a workshop can't make this one. Empty when it can.
@@ -484,8 +488,19 @@ public:
 	float get_map_size() const { return start["map_size"]; }
 	/// The maps that can be chosen are round. The small one of older stories is square.
 	bool is_round() const { return land.has("map"); }
+	/// Where the town began. The map lies around 0, and the town may be anywhere on it.
+	Vector3 get_beginning() const { return land.get("begin", Vector3()); }
+	/// The open place in front of the first town centre.
+	Vector3 get_square() const { return get_beginning() + Vector3(0, 0, -14); }
 	bool is_on_map(const Vector3 &place, float share = 0.47) const;
 	Vector3 keep_on_map(const Vector3 &place, float share) const;
+
+	/// Whether the player knows a place. What nobody has seen yet is dark.
+	bool is_known(const Vector3 &place) const { return exploration.is_known(place); }
+	/// The darkness, for the camera of the player.
+	MeshInstance3D *make_darkness();
+	static uint32_t get_seen_layers();
+	Ref<ShaderMaterial> make_map_darkness();
 
 protected:
 	static void _bind_methods() {}
@@ -630,6 +645,15 @@ private:
 	void show_loot(Creature *creature);
 	void take_back(Creature *creature);
 	void begin_raids();
+	bool is_raider(const CreatureGroup *group) const;
+	bool can_see_town(const Vector3 &place, float sight) const;
+	void learn_of_town(CreatureGroup *group);
+	void send_scout(Creature *creature);
+	void plan_scouts();
+	std::vector<Vector3> find_unseen(const Creature *creature) const;
+	void look_at_scouts();
+	void turn_back(Creature *creature);
+	void scout(Creature *creature, double delta);
 	void raid(Creature *creature, double delta);
 	void end_raids();
 	void show_lair(CreatureGroup *group);
@@ -723,6 +747,8 @@ private:
 	Creature *find_target(const Place *place, double least, double most, bool strongest) const;
 	Fighter *find_stone_target(const Place *place, double least, double most) const;
 	void advance_towers(double delta);
+	bool shoot_together(Place *place, const std::vector<Person *> &inside, const Vector3 &top, double foot);
+	void practise_shot(Person *person, double seconds);
 	void advance_defence(double delta);
 
 	// town_machines.cpp
@@ -755,6 +781,12 @@ private:
 	int choose_border_stop(const Person *person, const std::vector<Vector3> &route) const;
 	bool walk_border(Person *person);
 	bool is_close_behind(const Person *person) const;
+
+	// town_sight.cpp
+	void find_own_ground();
+	void update_sight();
+	void show_seen();
+	void advance_sight(double delta);
 
 	// town_items.cpp
 	void add_item(const Item &item, int count = 1);
@@ -822,6 +854,9 @@ private:
 	double quiet = 0, defence_looked = 0; // seconds without attackers, and since find_attackers()
 	Territory territory;
 	MeshInstance3D *border = nullptr;
+	Exploration exploration;
+	std::vector<int> own_ground; // the squares of that inside the border
+	double sight_age = 0; // seconds since update_sight()
 	bool paths_changed = true, changed = false, map_changed = false;
 	double slice = 0; // seconds since pass_time()
 	double paved_share = 0;

@@ -9,7 +9,6 @@ using namespace godot;
 namespace {
 
 const double SLICE = 0.5; // seconds between two looks at slow things, such as learning
-const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 const Vector3 UP = Vector3(0, 1, 0);
 const float ROOM = 2.6; // between people who stand
 const float STUMP_TIME = 0.3; // the part of its growing time that a felled tree is a stump
@@ -62,6 +61,7 @@ bool Town::advance(double delta) {
 	advance_recruits(delta);
 	advance_defence(delta);
 	advance_machines(delta);
+	advance_sight(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
 		open_gates();
@@ -285,7 +285,7 @@ void Town::decide(Person *person) {
 		stop_reading(person);
 	}
 	if (person->refusing) {
-		walk(person, SQUARE + Vector3(3, 0, 0).rotated(UP, random->randf_range(0, Math::TAU)));
+		walk(person, get_square() + Vector3(3, 0, 0).rotated(UP, random->randf_range(0, Math::TAU)));
 	} else if (Place *shelf = person->at_once || person->book.is_empty() ? nullptr : find_book_place(person->node->get_position())) {
 		person->delivering = true;
 		person->store = shelf;
@@ -332,7 +332,9 @@ void Town::decide_work(Person *person, const Place *was_in) {
 	if (collecting.has("from")) { // something in nature
 		person->source = find_source(person, collecting["from"]);
 		if (!person->source) {
-			wait(person, collecting["trouble"]);
+			const Array kinds = collecting["from"];
+			const bool more = std::any_of(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return source->amount > 0 && kinds.has(source->kind) && !is_known(source->node->get_position()); });
+			wait(person, more ? "No more " + String(collecting["resource"]) + " in the places you know. Explore the map" : String(collecting["trouble"]));
 			return;
 		}
 		person->last_used = person->source;
@@ -535,10 +537,10 @@ Source *Town::find_source(const Person *person, const Array &kinds) const {
 			continue;
 		}
 		const Vector3 place = source->node->get_position();
-		if (source.get() != chosen && MAX(Math::abs(place.x), Math::abs(place.z)) > reach) {
+		if (source.get() != chosen && (MAX(Math::abs(place.x), Math::abs(place.z)) > reach || !is_known(place))) {
 			continue;
 		}
-		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.length())) * random->randf_range(1, 1.12);
+		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.distance_to(get_beginning()))) * random->randf_range(1, 1.12);
 		if (away > 0 && !(chosen && find_ruler(here)) && find_ruler(place)) {
 			continue; // nobody goes there without being told
 		}
@@ -644,7 +646,7 @@ void Town::arrive(Person *person) {
 	if (person->refusing) { // they quarrel until the day ends
 		person->stage = Person::RESTING;
 		person->seconds = 12;
-		person->facing = SQUARE;
+		person->facing = get_square();
 		person->node->set_animation(random->randi() % 2 ? "quarrel" : "idle");
 	} else if (person->school_days > 0) {
 		person->stage = Person::WORKING;

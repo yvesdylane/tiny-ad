@@ -10,7 +10,6 @@ using namespace godot;
 namespace {
 
 const Vector3 UP = Vector3(0, 1, 0);
-const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 
 Dictionary get_rules() {
 	return Rules::get("monster_towns");
@@ -132,8 +131,7 @@ void Town::found_monster_town(const String &people, int stage) {
 	group->kind = kind.id;
 	group->home = home;
 	group->stage = stage;
-	const Vector3 way = SQUARE - home; // the gate looks towards the player's town
-	group->turn = Math::atan2(way.x, way.z);
+	group->turn = random->randf_range(0, Math::TAU); // they don't know where the player's town is
 	show_lair(group);
 	build_monster_town(group);
 	find_paths();
@@ -263,6 +261,7 @@ void Town::grow_monster_towns() {
 			const int near = std::count_if(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->built && !place->node->is_line() && place->node->get_position().distance_to(group->home) < get_town_size(group->stage) + (double)people["near"]; });
 			group->anger = near == 0 ? MAX(group->anger - 1, 0) : group->anger + near;
 			if (near > 0) {
+				group->found = true;
 				tell("Your buildings near the marsh make the " + (String)people["plural"] + " angry", "angry " + group->kind);
 			}
 		}
@@ -275,7 +274,7 @@ void Town::grow_monster_towns() {
 		}
 		const bool angry = !people.has("angry_at") || group->anger >= (int)people["angry_at"];
 		const bool worth = raid["wants"] != Variant("food") || (int)stock["food"] >= (int)raid["if"];
-		if (day >= group->next_raid && angry && worth) {
+		if (group->found && day >= group->next_raid && angry && worth) {
 			group->next_raid = day + (int)raid["every"] + random->randi_range(0, 2);
 			group->anger = 0;
 			send_raid(group);

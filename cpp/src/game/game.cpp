@@ -106,7 +106,9 @@ void Game::show_town(Town *value) {
 		camera = memnew(TownCamera);
 		camera->set_reach(town->get_map_size() * (town->is_round() ? 0.47 : 0.42), town->is_round());
 		const Array view = town->start["view"];
-		camera->set_view(Vector3(view[0], 0, view[1]), view[2]);
+		camera->set_view(town->get_beginning() + Vector3(view[0], 0, view[1]), view[2]);
+		camera->add_child(town->make_darkness());
+		camera->set_cull_mask(Town::get_seen_layers());
 		town->add_child(camera);
 		camera->make_current();
 	}
@@ -199,6 +201,16 @@ bool Game::is_mouse_on_panel() const {
 	return get_viewport()->gui_get_hovered_control() != nullptr;
 }
 
+void Game::set_pointer(const String &name) {
+	if (pointer == name) {
+		return;
+	}
+	pointer = name;
+	// All pictures point with their upper left corner.
+	const Ref<Texture2D> picture = name.is_empty() ? Ref<Texture2D>() : ui::load_texture("res://assets/ui/cursors/" + name + ".png");
+	Input::get_singleton()->set_custom_mouse_cursor(picture, Input::CURSOR_ARROW, Vector2());
+}
+
 void Game::set_paused(bool value) {
 	paused = value;
 	refresh();
@@ -223,7 +235,7 @@ void Game::change_settings(const Settings &value) {
 	file->set_value("sound", "sounds", settings.sounds);
 	file->set_value("picture", "quality", settings.quality);
 	file->set_value("picture", "size", settings.size);
-	file->set_value("picture", "full_screen", settings.full_screen);
+	file->set_value("picture", "in_window", !settings.full_screen);
 	file->set_value("mouse", "edges", settings.edges);
 	file->save(SETTINGS_FILE);
 }
@@ -387,7 +399,7 @@ void Game::_notification(int what) {
 		settings.sounds = file->get_value("sound", "sounds", settings.sounds);
 		settings.quality = file->get_value("picture", "quality", settings.quality);
 		settings.size = file->get_value("picture", "size", settings.size);
-		settings.full_screen = file->get_value("picture", "full_screen", settings.full_screen);
+		settings.full_screen = !(bool)file->get_value("picture", "in_window", !settings.full_screen);
 		settings.edges = file->get_value("mouse", "edges", settings.edges);
 		apply_settings();
 		get_tree()->set_quit_on_go_back(false);
@@ -415,6 +427,7 @@ void Game::_notification(int what) {
 			pass_time(delta);
 		}
 		screens.back()->process(real_delta);
+		set_pointer(screens.back()->get_pointer());
 		if (needs_update && !Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) {
 			needs_refresh = true;
 		}
@@ -441,6 +454,7 @@ void Game::_notification(int what) {
 	} else if (what == NOTIFICATION_WM_CLOSE_REQUEST || what == NOTIFICATION_APPLICATION_PAUSED) { // phones stop a game without asking
 		save_story();
 	} else if (what == NOTIFICATION_PREDELETE) {
+		set_pointer("");
 		if (story && story != town) {
 			memdelete(story);
 		}

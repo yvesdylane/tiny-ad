@@ -55,6 +55,10 @@ Dictionary TownCheck::save() const {
 	return town->save();
 }
 
+bool TownCheck::is_known(const Vector3 &place) const {
+	return town->is_known(place);
+}
+
 void TownCheck::pass_days(double days) {
 	for (double left = days * (double)Rules::data()["day_seconds"]; left > 0; left -= STEP) {
 		town->advance(STEP);
@@ -268,6 +272,16 @@ void TownCheck::add_herd(const String &kind, int count, const Vector3 &position)
 	}
 }
 
+void TownCheck::kill_scouts() {
+	Hit hit;
+	hit.points = 1e6;
+	for (const std::unique_ptr<Creature> &one : town->creatures) {
+		if (one->stage == Creature::SCOUTING) {
+			town->hurt(one.get(), hit, nullptr);
+		}
+	}
+}
+
 void TownCheck::set_on(const String &kind, const String &other) {
 	Creature *first = nullptr, *second = nullptr;
 	for (const std::unique_ptr<Creature> &one : town->creatures) {
@@ -431,6 +445,12 @@ Dictionary TownCheck::look() const {
 	Dictionary seen;
 	seen["effects"] = town->effects;
 	seen["general"] = town->general_level;
+	seen["known"] = town->exploration.get_known_share();
+	int visible = 0;
+	for (const std::unique_ptr<Creature> &creature : town->creatures) {
+		visible += creature->is_alive() && creature->node->is_visible();
+	}
+	seen["in_view"] = Array::make(visible, (int)town->creatures.size()); // creatures, and how many there are
 	seen["paved"] = town->paved_share;
 	seen["decorations"] = town->get_morale_part("decorations");
 	seen["speed"] = town->get_speed(town->people[0].get());
@@ -492,6 +512,12 @@ Dictionary TownCheck::look() const {
 		}
 	}
 	seen["creatures"] = enemies;
+	int bodies = 0;
+	for (const std::unique_ptr<Person> &person : town->dead) {
+		bodies += person->node->is_visible();
+	}
+	seen["bodies"] = bodies; // of people
+	seen["carcasses"] = (int)std::count_if(town->creatures.begin(), town->creatures.end(), [](const std::unique_ptr<Creature> &one) { return !one->is_alive() && one->source->amount > 0; });
 	Array towns;
 	for (const std::unique_ptr<CreatureGroup> &group : town->groups) {
 		if (group->stage != 0) {
@@ -501,6 +527,8 @@ Dictionary TownCheck::look() const {
 			entry["home"] = group->home;
 			entry["loyalty"] = group->loyalty;
 			entry["hoard"] = group->hoard;
+			entry["found"] = group->found; // whether they know the town
+			entry["seen"] = (int)group->seen.size();
 			entry["alive"] = town->count_alive(group.get());
 			entry["chief"] = town->find_chief(group.get()) != nullptr;
 			entry["away"] = (int)std::count_if(town->creatures.begin(), town->creatures.end(), [&](const std::unique_ptr<Creature> &creature) { return creature->group->base == group.get() && creature->is_alive(); });
@@ -528,6 +556,7 @@ Dictionary TownCheck::look() const {
 void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin", "start", "saved", "choice"), &TownCheck::begin, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("save"), &TownCheck::save);
+	ClassDB::bind_method(D_METHOD("is_known", "place"), &TownCheck::is_known);
 	ClassDB::bind_method(D_METHOD("pass_days", "days"), &TownCheck::pass_days);
 	ClassDB::bind_method(D_METHOD("set_field", "field", "level", "percent"), &TownCheck::set_field);
 	ClassDB::bind_method(D_METHOD("raise_field", "field", "points"), &TownCheck::raise_field);
@@ -559,6 +588,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
 	ClassDB::bind_method(D_METHOD("is_mine", "position"), &TownCheck::is_mine);
 	ClassDB::bind_method(D_METHOD("add_herd", "kind", "count", "position"), &TownCheck::add_herd);
+	ClassDB::bind_method(D_METHOD("kill_scouts"), &TownCheck::kill_scouts);
 	ClassDB::bind_method(D_METHOD("set_on", "kind", "other"), &TownCheck::set_on);
 	ClassDB::bind_method(D_METHOD("throw_rock", "victim"), &TownCheck::throw_rock);
 	ClassDB::bind_method(D_METHOD("add_monster_town", "kind", "stage", "position"), &TownCheck::add_monster_town);

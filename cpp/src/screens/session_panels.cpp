@@ -283,6 +283,7 @@ void Session::small_map(Control *parent, const Rect2 &rect) {
 	Control *disc = ui::drawing(panel, inside, [SIZE](Control *c) { c->draw_circle(Vector2(SIZE, SIZE) / 2, SIZE / 2 - 1, Color(0.4, 0.45, 0.26)); });
 	disc->set_clip_children_mode(CanvasItem::CLIP_CHILDREN_AND_DRAW);
 	ui::image(disc, game->town->get_map(), Rect2(0, 0, SIZE, SIZE));
+	ui::drawing(disc, Rect2(0, 0, SIZE, SIZE), [this, SIZE](Control *c) { c->draw_texture_rect(game->town->get_map(), Rect2(0, 0, SIZE, SIZE), false); })->set_material(game->town->make_map_darkness());
 	map_marks = ui::drawing(disc, Rect2(0, 0, SIZE, SIZE), [this](Control *c) { draw_map_marks(c); });
 	ui::image(panel, ui::hud_picture("map_ring"), Rect2(3, 5, 194, 194));
 
@@ -345,9 +346,8 @@ void Session::draw_map_marks(Control *canvas) const {
 		canvas->draw_polyline(points, Color::hex(0x6F9BFFFF), 1.5, true);
 	}
 	const bool sees_all = game->town->get_effect("see_animals") > 0;
-	const auto is_seen = [&](const Vector3 &place) { return sees_all || std::any_of(game->town->people.begin(), game->town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->node->get_position().distance_to(place) < 30; }); };
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // where it is better not to go
-		if (creature->is_alive() && creature->kind->is_boss()) {
+		if (creature->is_alive() && creature->kind->is_boss() && game->town->is_known(creature->group->home)) {
 			const Vector2 middle = spot(creature->group->home);
 			canvas->draw_arc(middle, middle.distance_to(spot(creature->group->home + Vector3(creature->kind->area, 0, 0))), 0, Math::TAU, 32, Color::hex(0xE02A20C0), 1.2, true);
 		}
@@ -361,7 +361,7 @@ void Session::draw_map_marks(Control *canvas) const {
 		}
 	}
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // in the colour that they have in 0 A.D.
-		if (creature->source->amount > 0 && is_seen(creature->node->get_position())) {
+		if (creature->source->amount > 0 && (creature->node->is_visible() || (sees_all && game->town->is_known(creature->node->get_position())))) {
 			const bool dangerous = creature->is_alive() && !creature->group->is_friend() && (creature->kind->is_dangerous() || creature->stage == Creature::FIGHTING);
 			canvas->draw_circle(spot(creature->node->get_position()), dangerous ? 1.8 : 1.3, Color::hex(dangerous ? 0xE02A20FF : 0xE3828DFF));
 		}
@@ -637,15 +637,18 @@ void Session::place_details(Control *panel, Place *place) {
 			return { "Siege machine", KEY_NONE, about, {}, town->count_crew(place) < Town::get_least_crew(place) ? "Select people and right click it, to give it a crew" : "", vformat("Right click the ground to send it there, or an enemy to shoot at. It reaches %d far.", (int)town->get_tower_reach(place)) };
 		});
 	} else if (rules.has("shoots") && place->built) {
-		const bool bolts = Dictionary(rules["shoots"]).has("hit"), stones = Dictionary(rules["shoots"]).has("weapon");
-		const auto get_text = [town, place, bolts]() -> String {
+		const bool bolts = Dictionary(rules["shoots"]).has("hit"), stones = Dictionary(rules["shoots"]).has("weapon"), own = Dictionary(rules["shoots"]).has("own");
+		const auto get_text = [town, place, bolts, own]() -> String {
 			const int archers = town->count_archers(place), inside = town->get_inside(place).size();
 			const int needed = Dictionary(Rules::get_building(place->node->get_kind())["shoots"]).get("people", 1);
+			if (own) {
+				return inside == 0 ? String("1 arrow") : itos(inside + 1) + " arrows";
+			}
 			return bolts ? (inside >= needed ? String("Ready to shoot") : vformat("Needs %d people", needed)) : archers == 1 ? String("1 archer") : itos(archers) + " archers";
 		};
 		keep(ui::text(panel, get_text(), Rect2(105, 76, 115, 16), 14), get_text);
-		ui::hint(ui::group(panel, Rect2(105, 74, 115, 20)), [town, place, bolts, stones]() -> ui::Hint {
-			return { "Shooting", KEY_NONE, stones ? String("It throws stones at great monsters and at buildings of enemies, but not at what is close.") : bolts ? String("Its great bow shoots at the strongest enemy it sees, but not at one who is close.") : String("Everyone inside who has a bow shoots, with their own strength and skill. Nobody can hit them there."), {}, "", vformat("It reaches %d far, which the circle on the ground shows. Select people and right click it to send them in.", (int)town->get_tower_reach(place)) };
+		ui::hint(ui::group(panel, Rect2(105, 74, 115, 20)), [town, place, bolts, stones, own]() -> ui::Hint {
+			return { "Shooting", KEY_NONE, stones ? String("It throws stones at great monsters and at buildings of enemies, but not at what is close.") : bolts ? String("Its great bow shoots at the strongest enemy it sees, but not at one who is close.") : own ? String("It shoots one arrow by itself, and one more for everyone inside, all at once. Theirs are stronger with more strength and archery skill, and with a good bow. They learn archery while they shoot. Nobody can hit them there.") : String("Everyone inside who has a bow shoots, with their own strength and skill. Nobody can hit them there."), {}, "", vformat("It reaches %d far, which the circle on the ground shows. Select people and right click it to send them in.", (int)town->get_tower_reach(place)) };
 		});
 	} else if (kind == "gate" && place->built) {
 		const auto get_text = [place] { return String(place->shut ? "Closed" : "Open"); };

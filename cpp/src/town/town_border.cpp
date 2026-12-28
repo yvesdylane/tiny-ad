@@ -45,6 +45,7 @@ void Town::update_territory() {
 	for (const auto &[person, share] : walkers) { // they stay on their side
 		person->border_next = share * territory.get_route(person->border_part).size();
 	}
+	find_own_ground();
 	show_border();
 
 	double paved = 0;

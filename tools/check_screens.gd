@@ -130,16 +130,17 @@ func see(kind: String) -> void:
 	if not nodes:
 		printerr("There is no ", kind)
 		return
-	nodes.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.length() < b.global_position.length())
-	var place := nodes[kind.get_slice(":", 1).to_int() if ":" in kind else 0].global_position
 	var starts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/starts.json")).starts
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED) # the game saves
 	var story: Dictionary = FileAccess.open("user://story.save", FileAccess.READ).get_var()
+	var begin: Vector3 = story.get("land", {}).get("begin", Vector3.ZERO)
+	nodes.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(begin) < b.global_position.distance_to(begin))
+	var place := nodes[kind.get_slice(":", 1).to_int() if ":" in kind else 0].global_position
 	var middle := Vector2.ZERO
 	for control: Control in root.find_children("*", "Control", true, false):
 		if control.size == Vector2(184, 184) and control.is_visible_in_tree():
 			middle = control.global_position + control.size / 2
-	var point: Vector2 = middle - Vector2(place.x, place.z) * 184 / story.get("land", {}).get("size", starts[story.start].map_size)
+	var point: Vector2 = middle - Vector2(place.x, place.z) * 184 / story.get("land", {}).get("size", starts[story.start].get("map_size", 0))
 	await click("%f,%f" % [point.x, point.y])
 	await wait(1)
 

@@ -181,6 +181,7 @@ Dictionary Town::save() const {
 	saved["known"] = known.duplicate();
 	saved["secrets"] = placed_secrets.duplicate();
 	saved["animals"] = save_creatures();
+	saved["explored"] = exploration.save();
 	return saved;
 }
 
@@ -208,7 +209,7 @@ Array Town::save_creatures() const {
 				built.push_back(dwelling->health);
 			}
 		}
-		const Array town = Array::make(group->stage, group->turn, group->grows, group->anger, group->loyalty, group->leaves, group->noticed, built);
+		const Array town = Array::make(group->stage, group->turn, group->grows, group->anger, group->loyalty, group->leaves, group->noticed, built, group->found, group->seen);
 		list.push_back(Array::make(group->kind, group->home, members, group->hoard, group->next_raid, group->cut, group->revenge, town));
 	}
 	return list;
@@ -230,6 +231,7 @@ void Town::restore_creatures(const Dictionary &saved) {
 		if (entry.size() > 3) {
 			group->hoard = entry[3];
 			group->next_raid = entry[4];
+			group->found = group->next_raid > 0;
 		}
 		if (entry.size() > 6) {
 			group->cut = entry[5];
@@ -244,6 +246,10 @@ void Town::restore_creatures(const Dictionary &saved) {
 			group->loyalty = town[4];
 			group->leaves = town[5];
 			group->noticed = town[6];
+			group->found = town.size() > 8 ? (bool)town[8] : group->next_raid > 0; // in older stories they always knew
+			if (town.size() > 9) {
+				group->seen = town[9];
+			}
 			if (group->stage > 0) {
 				build_monster_town(group);
 				const size_t first = dwellings.size() - MIN((int)dwellings.size(), (int)built.size());

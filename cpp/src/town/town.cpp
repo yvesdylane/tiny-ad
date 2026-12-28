@@ -118,6 +118,9 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 		automatic_rations[i] = Array(automatic[i])[2];
 	}
 
+	exploration.begin(get_map_size());
+	exploration.restore(saved.get("explored", PackedByteArray()));
+
 	const Ref<PackedScene> scene = ResourceLoader::get_singleton()->load(start["scene"]);
 	ERR_FAIL_COND(scene.is_null());
 	world = Object::cast_to<Node3D>(scene->instantiate());
@@ -129,7 +132,16 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 	const Array list = start["people_list"];
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
-		if (NatureObject *nature = Object::cast_to<NatureObject>(nodes[i])) {
+		Node3D *node = Object::cast_to<Node3D>(nodes[i]);
+		if (Object::cast_to<WorldModel>(node) || Object::cast_to<Citizen>(node)) {
+			node->set_position(node->get_position() + get_beginning());
+			if (is_round() && !is_on_map(node->get_position())) { // the town lies near the edge
+				world->remove_child(node);
+				memdelete(node);
+				continue;
+			}
+		}
+		if (NatureObject *nature = Object::cast_to<NatureObject>(node)) {
 			add_source(nature);
 			continue;
 		}
@@ -182,6 +194,7 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 	add_groups(false);
 	add_ruins(saved.has("ruins") ? 0 : -1); // also in older stories
 	update_morale();
+	update_sight();
 	show_ground();
 	show_map();
 }
@@ -1181,6 +1194,9 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 	const String line = Building::get_line(kind);
 	const bool wall = line == "wall", drawn = !line.is_empty(), paves = kind == "pavement";
 	const float apart = Rules::get_building(kind).get("apart", 0); // from other towers
+	if (find_guard_tower(kind, position, except)) {
+		return false;
+	}
 	Vector2 mine[4], within[4], theirs[4], plot = ::get_plot(kind);
 	Vector3 ends[2], other_ends[2];
 	if (drawn) {
@@ -1644,7 +1660,7 @@ void Town::show_ground() {
 	ERR_FAIL_NULL(ground);
 	const float reach = get_map_size() * 1.2;
 	const int side = Math::ceil(reach / WORN_DETAIL);
-	const Vector2 square = Vector2(0, -14); // in front of the town centre
+	const Vector2 square = flat(get_square());
 	PackedByteArray mask;
 	mask.resize(side * side);
 	mask.fill(0);
@@ -1665,7 +1681,7 @@ void Town::show_ground() {
 	const auto wear_spot = [&](const Vector2 &center, float most, float inner, float outer) {
 		wear(Rect2(center, Vector2()).grow(outer), [&](const Vector2 &point) { return most * (1.0f - Math::smoothstep(inner, outer, point.distance_to(center))); });
 	};
-	wear_path(square, Vector2(0, -reach / 2), 1, 1.5, 5, Rect2(-reach / 2, -reach / 2, reach, reach));
+	wear_path(square, Vector2(square.x, -reach / 2), 1, 1.5, 5, Rect2(-reach / 2, -reach / 2, reach, reach));
 	wear_spot(square, 1, 5, 13);
 	for (const std::unique_ptr<Place> &place : places) {
 		const String kind = place->node->get_kind();
@@ -1709,7 +1725,7 @@ void Town::show_map() {
 		camera->set_orthogonal(get_map_size(), 1, 300);
 		camera->set_position(Vector3(0, 200, 0));
 		camera->set_rotation(Vector3(-Math::PI / 2, Math::PI, 0)); // the same way up as the game's camera
-		camera->set_cull_mask(1); // without the border, which is drawn over it
+		camera->set_cull_mask(1 | 4); // also what is unknown yet, but without the border, which is drawn over it
 		map->add_child(camera);
 	}
 	map->set_update_mode(SubViewport::UPDATE_ONCE);

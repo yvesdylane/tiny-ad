@@ -152,6 +152,9 @@ String BuildingPlacement::get_advice() const {
 		return trouble.is_empty() ? vformat("Moving it costs %s. It stays closed until builders set it up again", describe(get_cost())) : trouble;
 	}
 	if (!Building::is_gate(kind) && kind != "wall_tower") {
+		if (town->find_guard_tower(kind, ghost->get_position())) {
+			return find_trouble();
+		}
 		const bool outside = kind != "town_centre" && !Rules::get_building(kind).has("small") && is_outside(ghost->get_position());
 		return outside ? "Outside your border it is easier to capture. Click to build here" : "Click to build here. Drag to turn it, hold Shift to build more";
 	}
@@ -173,11 +176,17 @@ String BuildingPlacement::find_trouble() const {
 	if (moved && (moved->gone || !town->find_missing_to_move(moved).is_empty())) {
 		return "It can't be moved now";
 	}
+	if (!town->is_known(ghost->get_position())) {
+		return "Nobody has been there yet. Explore it first";
+	}
+	if (town->find_guard_tower(kind, ghost->get_position(), moved)) {
+		return "Another watchtower already protects this place. Build it outside its circle";
+	}
 	return free ? town->find_missing(get_cost()) : String("Something is in the way there");
 }
 
 void BuildingPlacement::update() {
-	free = town->is_free(kind, ghost->get_position(), ghost->get_rotation().y, ghost->get_length(), moved);
+	free = town->is_known(ghost->get_position()) && town->is_free(kind, ghost->get_position(), ghost->get_rotation().y, ghost->get_length(), moved);
 	show_free(floor, free);
 }
 
@@ -252,7 +261,7 @@ void WallPlacement::update() {
 		ghost.node->set_length(piece.length);
 		ghost.node->set_position(piece.place);
 		ghost.node->set_rotation(Vector3(0, piece.turn, 0));
-		const bool fits = town->is_free(kind, piece.place, piece.turn, piece.length);
+		const bool fits = town->is_known(piece.place) && town->is_free(kind, piece.place, piece.turn, piece.length);
 		show_free(ghost.floor, fits);
 		free = free && fits;
 	}
@@ -265,6 +274,9 @@ void WallPlacement::update() {
 String WallPlacement::find_trouble() const {
 	if (pieces.empty()) {
 		return "Make it a bit longer";
+	}
+	if (std::any_of(pieces.begin(), pieces.end(), [this](const WallPiece &piece) { return !town->is_known(piece.place); })) {
+		return "Nobody has been there yet. Explore it first";
 	}
 	if (!free) {
 		return "Something is in the way of the " + kind;

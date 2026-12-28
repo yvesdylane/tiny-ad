@@ -319,7 +319,7 @@ void Town::begin_raids() {
 	for (const std::unique_ptr<CreatureGroup> &one : groups) {
 		CreatureGroup *group = one.get();
 		const CreatureKind &kind = CreatureKind::find(group->kind);
-		if (kind.raid_every <= 0 || group->raids) {
+		if (kind.raid_every <= 0 || group->raids || !group->found) {
 			continue;
 		}
 		if (group->next_raid == 0) {
