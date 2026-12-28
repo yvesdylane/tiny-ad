@@ -27,6 +27,8 @@ func run() -> void:
 	check_pen()
 	check_books()
 	check_orders()
+	check_units()
+	check_auto_school()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -56,6 +58,109 @@ func remove_animals(saved: Dictionary) -> void:
 		group[2] = []
 		if group[7][0] > 0: # the towns of monsters fell long ago
 			group[7] = [-1, 0.0, 0, 0, 0.0, false, true, []]
+
+
+## People in a unit take the classes of its line by themselves, whatever they work at.
+func check_units() -> void:
+	print("Units")
+	begin()
+	raise_centre(2)
+	var swords := town.form_unit("Swords", [0, 1])
+	var saved: Dictionary = town.save()
+	check("idle people begin to train: %s" % saved.people[0].task, saved.people[0].task == "patrol" and saved.people[0].trains)
+	town.set_task([0, 1], "wood")
+	town.set_person(0, { "skills": { "axe": [2, 0.0] } })
+	town.set_person(3, { "skills": { "axe": [2, 0.0] } })
+	town.set_task([3], "wood")
+	town.pass_days(0.1)
+	check("who cuts wood in a sword unit doesn't become a woodcutter", town.save().people[0].name == "Citizen")
+	check("nor does someone without a unit", town.save().people[3].name == "Citizen")
+	town.set_person(0, { "skills": { "guarding": [2, 0.0] } })
+	town.pass_days(0.1)
+	saved = town.save()
+	check("with guarding 2 they become a footman, and go on cutting wood", saved.people[0].name == "Footman" and saved.people[0].task == "wood")
+	check("a barracks stands", raise_somewhere("barracks"))
+	saved = town.save()
+	saved.items.sword = [2, 2, 2, 2, 2, 2]
+	town.begin("village", saved)
+	town.set_person(0, { "stats": [100, 100, 100, 100] })
+	town.train([0, 1])
+	saved = town.save()
+	check("train: the footman the sword, the citizen patrols: %s, %s" % [saved.people[0].task, saved.people[1].task], saved.people[0].task == "train_sword" and saved.people[1].task == "patrol")
+	town.set_person(1, { "skills": { "guarding": [2, 0.0] }, "stats": [100, 100, 100, 100] })
+	town.pass_days(0.1)
+	saved = town.save()
+	check("after patrol comes the sword", saved.people[1].name == "Footman" and saved.people[1].task == "train_sword")
+	town.set_person(1, { "skills": { "sword": [5, 0.0] } })
+	town.pass_days(0.1)
+	check("and then the class of swordsman", town.save().people[1].name == "Swordsman")
+
+	town.join([3], swords)
+	check("a person is in one unit, which is saved", town.save().people[3].unit == swords and town.save().units[swords][0] == "Swords")
+	var axes := town.form_unit("Woodcutters", [3])
+	town.pass_days(0.1)
+	check("in a woodcutter unit they become a woodcutter", town.save().people[3].name == "Woodcutter")
+	town.set_person(3, { "skills": { "axe": [5, 0.0] } })
+	town.pass_days(0.1)
+	check("and stay one", town.save().people[3].name == "Woodcutter")
+	town.set_path(axes, 1)
+	check("until the unit should go on", town.save().people[3].name == "Heavy axe soldier")
+	town.set_field("building", 2, 0)
+	town.set_field("hunting", 2, 0)
+	check("an archery range stands", raise_somewhere("archery_range"))
+	town.set_person(0, { "skills": { "archery": [5, 0.0] } })
+	town.form_unit("Hunters", [0])
+	check("a footman among the hunters becomes an archer: %s" % town.save().people[0].name, town.save().people[0].name == "Archer")
+	saved = town.save()
+	town.begin("village", saved)
+	check("a saved town has the same units", town.save().units == saved.units and town.save().people[0].unit == saved.people[0].unit)
+	town.leave_units([3])
+	check("an empty unit is gone", town.save().units.size() == saved.units.size() - 1)
+	town.kill(0)
+	check("also when the last one died", town.save().units.size() == saved.units.size() - 2)
+
+
+func raise_somewhere(kind: String) -> bool:
+	for i in 60: # farther and farther from the middle, until nothing is in the way
+		if town.build(kind, Vector3(30 + 1.5 * i, 0, 0).rotated(Vector3.UP, i * 2.4), 1, true).is_empty():
+			return true
+	return false
+
+
+## When a field waits for someone to study, one of at least three goes, and comes back.
+func check_auto_school() -> void:
+	print("School by themselves")
+	begin()
+	raise_centre(2)
+	town.build("school", Vector3(40, 0, 40), 1, true)
+	for i in 3:
+		town.set_person(i, { "name": "Woodcutter", "skills": { "axe": [7 - i, 0.0] } })
+	town.set_person(2, { "skills": { "axe": [4, 0.0] } })
+	town.set_task([2, 3, 4], "idle")
+	town.set_task([0, 1], "wood")
+	town.set_field("woodcutting", 2, 100)
+	town.pass_days(0.1)
+	check("nobody of two goes", at_school().is_empty())
+	town.set_task([2], "wood")
+	town.set_auto_school("woodcutting", false)
+	town.pass_days(0.1)
+	check("nor when the player doesn't want it", at_school().is_empty())
+	town.set_auto_school("woodcutting", true)
+	town.pass_days(0.1)
+	check("of three, the least skilled who is good enough: %s" % [at_school()], at_school() == [1])
+	town.call_back(1)
+	town.pass_days(1)
+	check("nobody goes just after the player called them back", at_school().is_empty())
+	town.pass_days(3)
+	check("but some days later", at_school() == [1])
+	town.pass_days(14)
+	var saved: Dictionary = town.save()
+	check("then the level opens, and they cut wood again: level %d" % saved.fields.woodcutting[0], saved.fields.woodcutting[0] == 3 and at_school().is_empty() and saved.people[1].task == "wood")
+
+
+func at_school() -> Array:
+	var people: Array = town.save().people
+	return range(people.size()).filter(func(i: int) -> bool: return people[i].school_days > 0)
 
 
 ## Whoever gets an order leaves everything for it, also with a load in their arms.

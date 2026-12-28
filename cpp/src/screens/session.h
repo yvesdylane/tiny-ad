@@ -14,7 +14,7 @@ namespace godot {
 /// select, right click to give orders, and the panel at the bottom has all the rest.
 ///
 /// session.cpp has the mouse, the keys and what is drawn over the town, session_panels.cpp
-/// the panels.
+/// the panels, session_units.cpp the tree of units.
 class Session : public Screen {
 public:
 	void build() override;
@@ -60,6 +60,7 @@ private:
 	void choose(const Selection &touched);
 	void select_alike(const Selection &like);
 	void select_idle(bool all, bool soldiers = false);
+	Selection get_group(int number) const;
 	void use_group(int number, bool save, bool add);
 	void show_selection();
 	Rect2 get_box() const;
@@ -127,11 +128,23 @@ private:
 	void value_row(Control *panel, float y, const std::function<String()> &name, const std::function<String()> &value, const Color &color, const std::function<float()> &share);
 	void names(Control *panel, const String &first, const std::function<String()> &second, const String &band);
 	Place *get_forge() const;
+
+	// session_units.cpp
+	void unit_tree(Control *parent);
+	void unit_details(Control *panel, const Rect2 &area);
+	ui::Hint describe_unit(const Unit *unit) const;
+	std::vector<Person *> get_present(const Unit *unit) const;
+	std::vector<Unit *> get_chosen_units() const;
+	bool are_only_units() const;
+	void toggle_units(const std::vector<Unit *> &units);
+	void click_unit(Unit *unit);
+	void join_unit(Unit *unit);
+
 	std::vector<Dictionary> get_recruits() const;
 	String find_recruit_lock(const Dictionary &kind) const;
 
 	Selection selected, before; // before: the people selected when a first click took them away
-	Selection groups[10];
+	Selection groups[10]; // beside the units, which know their own number
 	Aim aim = NOTHING;
 	bool aim_kept = false; // for more stops of a patrol, until Shift is let go
 	std::unique_ptr<Placement> placement;
@@ -148,6 +161,9 @@ private:
 	Vector3 camera_places[4];
 	bool has_camera_place[4] = {};
 	size_t next_idle = 0;
+	bool tree_open = false;
+	const Unit *last_unit = nullptr; // that was clicked
+	uint64_t last_unit_time = 0;
 	bool menu_open = false, hidden = false;
 	int item_level = 1, build_level = 1;
 	int build_page = 0; // of the buttons for buildings

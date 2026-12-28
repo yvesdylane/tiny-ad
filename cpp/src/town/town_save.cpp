@@ -55,7 +55,15 @@ Dictionary Town::save() const {
 	saved["generous_days"] = generous_days;
 	saved["hungry_days"] = hungry_days;
 
+	saved["stays_from_school"] = stays_from_school.duplicate();
+	saved["called_back"] = called_back.duplicate();
+
 	Array list;
+	for (const std::unique_ptr<Unit> &unit : units) {
+		list.push_back(Array::make(unit->line, unit->number, unit->path, unit->key));
+	}
+	saved["units"] = list;
+	list = Array();
 	for (const std::unique_ptr<Person> &person : people) {
 		Dictionary entry;
 		entry["position"] = person->node->get_position();
@@ -80,6 +88,9 @@ Dictionary Town::save() const {
 		entry["skills"] = person->skills.duplicate(true);
 		entry["traits"] = person->traits;
 		entry["school_days"] = person->school_days;
+		entry["sent"] = person->sent;
+		entry["unit"] = find_number(units, person->unit);
+		entry["trains"] = person->trains;
 		entry["refusing"] = person->refusing;
 		entry["held"] = person->held.save();
 		entry["book"] = person->book;
@@ -349,6 +360,14 @@ void Town::restore(const Dictionary &saved) {
 		const auto here = std::find_if(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return String(source->node->get_name()) == name; });
 		return here == sources.end() ? nullptr : here->get();
 	};
+	stays_from_school = Dictionary(saved.get("stays_from_school", Dictionary())).duplicate();
+	called_back = Dictionary(saved.get("called_back", Dictionary())).duplicate();
+	list = saved.get("units", Array());
+	for (int i = 0; i < list.size(); i++) {
+		const Array entry = list[i];
+		units.push_back(std::make_unique<Unit>());
+		*units.back() = { entry[0], entry[1], entry[2], entry[3] };
+	}
 	list = saved.get("people", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Dictionary entry = list[i];
@@ -368,6 +387,9 @@ void Town::restore(const Dictionary &saved) {
 		}
 		person->home = entry["home"];
 		person->school_days = entry["school_days"];
+		person->sent = entry.get("sent", false);
+		person->unit = get_numbered(units, entry.get("unit", -1));
+		person->trains = entry.get("trains", false);
 		person->refusing = entry["refusing"];
 		if (entry.has("level")) {
 			person->level = entry["level"];

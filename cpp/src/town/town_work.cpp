@@ -281,6 +281,7 @@ void Town::decide(Person *person) {
 			return;
 		}
 		person->school_days = 0;
+		person->sent = false;
 		stop_reading(person);
 	}
 	if (person->refusing) {

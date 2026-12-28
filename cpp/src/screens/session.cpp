@@ -187,15 +187,31 @@ void Session::select_idle(bool all, bool soldiers) {
 	}
 }
 
-void Session::use_group(int number, bool save, bool add) {
-	Selection &group = groups[number];
+/// Everyone that a number calls: a group, or units.
+Session::Selection Session::get_group(int number) const {
+	Selection group = groups[number];
 	group.forget_gone();
+	for (const std::unique_ptr<Unit> &unit : game->town->units) {
+		if (unit->key == number) {
+			Selection members;
+			members.people = get_present(unit.get());
+			group.add(members);
+		}
+	}
+	return group;
+}
+
+/// Whole units keep the number, also in the saved town. Anything else is a group for now.
+void Session::use_group(int number, bool save, bool add) {
 	if (save) {
-		group = selected;
-		group.source = nullptr;
+		const bool units = are_only_units();
+		game->town->set_key(units ? get_chosen_units() : std::vector<Unit *>(), number);
+		groups[number] = units ? Selection() : selected;
+		groups[number].source = nullptr;
 		game->refresh();
 		return;
 	}
+	const Selection group = get_group(number);
 	if (group.is_empty()) {
 		return;
 	}
@@ -418,7 +434,7 @@ String Session::find_training(const Person *person, const Place *place) const {
 		if (person->task == String(order[i]) || Dictionary(work.get("items", Dictionary())).has(person->held.kind)) {
 			return order[i];
 		}
-		if (possible.is_empty() && advice::find_task_lock(game->town, order[i]).is_empty() && Town::find_weakness(person, order[i]).is_empty()) {
+		if (possible.is_empty() && game->town->find_task_lock(order[i]).is_empty() && Town::find_weakness(person, order[i]).is_empty()) {
 			possible = order[i];
 		}
 	}
@@ -637,6 +653,10 @@ bool Session::press(const Ref<InputEventKey> &event) {
 				placement->turn(key == KEY_BRACKETLEFT ? Math::PI / 8 : -Math::PI / 8);
 			}
 			break;
+		case KEY_L:
+			tree_open = !tree_open;
+			game->refresh();
+			break;
 		case KEY_F10:
 			menu_open = !menu_open;
 			game->refresh();
@@ -771,11 +791,19 @@ void Session::leave() {
 int64_t Session::get_state() const {
 	const Town *town = game->town;
 	Array state = Array::make(town->stock.hash(), town->items.hash(), town->count_people(), town->get_room(), (int)town->orders.size(), (int)town->recruits.size(), town->get_idle().size(), town->general_level, town->get_field_level("building"), town->get_field_level("smithing"), town->has_building("blacksmith"));
+	for (const std::unique_ptr<Unit> &unit : town->units) {
+		if (tree_open || unit->key >= 0) {
+			state.append_array(Array::make(unit->line, unit->number, unit->path, unit->key));
+			for (const Person *person : town->get_members(unit.get())) {
+				state.append_array(Array::make(person->title, person->school_days > 0));
+			}
+		}
+	}
 	for (const Person *person : selected.people) {
 		if (selected.people.size() == 1) {
 			state.append_array(Array::make(person->held.kind, person->held.level, person->level, person->load, person->stats[0] + person->stats[1] + person->stats[2] + person->stats[3]));
 		}
-		state.append_array(Array::make(person->title, person->task, person->ready, person->school_days > 0, person->gone));
+		state.append_array(Array::make(person->title, person->task, person->ready, person->trains, person->school_days > 0, person->gone));
 	}
 	for (const Place *place : selected.places) {
 		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->needs_work(), place->built, place->gone, (int)town->get_inside(place).size(), place->has_rally));

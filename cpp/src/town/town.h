@@ -127,6 +127,17 @@ struct Recruit {
 	float get_progress() const { return 1 - seconds_left / seconds; }
 };
 
+/// People who belong together, saved with the town. The line says what they become, and never what they do.
+struct Unit {
+	String line; // a key of "unit_lines" in the rules
+	int number = 1; // in its line
+	int path = 0; // which of the paths of the line they follow
+	int key = -1; // the number that calls them, or -1
+
+	String get_name() const; // such as "Swords 2"
+	static Array get_paths(const String &line);
+};
+
 /// How hard it is to take a building.
 struct Resistance {
 	int points = 0;
@@ -146,7 +157,7 @@ struct Notice {
 /// tasks. All numbers are in the files of data/.
 ///
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
-/// to second, town_days.cpp food, morale and learning, town_technology.cpp
+/// to second, town_days.cpp food, morale and learning, town_units.cpp units and what they learn by themselves, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
 /// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_land.cpp the land around it, town_save.cpp the saved file.
 class Town : public Node3D {
@@ -191,6 +202,8 @@ public:
 	/// Such as "Orc village".
 	static String get_town_name(const CreatureGroup *group);
 	std::vector<std::unique_ptr<Recruit>> recruits;
+	std::vector<std::unique_ptr<Unit>> units, disbanded;
+	Dictionary stays_from_school; // the fields for which nobody goes by themselves. See set_auto_school().
 	Array books; // that wait to be read
 	Array placed_secrets; // the secret books that the map got
 	Dictionary known; // the secret books that were read
@@ -296,8 +309,26 @@ public:
 	/// How many points someone adds to a field in a day at school.
 	double get_school_points(const Person *person, const String &field) const;
 	double get_school_speed(const Person *person) const;
-	void send_to_school(Person *person, int days);
+	void send_to_school(Person *person, double days);
 	void call_back(Person *person);
+
+	// Units
+	std::vector<Person *> get_members(const Unit *unit) const;
+	/// Makes a unit of these people. Those who are idle begin to train for it.
+	Unit *form_unit(const String &line, const std::vector<Person *> &group);
+	void join(const std::vector<Person *> &group, Unit *unit);
+	void leave_units(const std::vector<Person *> &group);
+	void set_path(Unit *unit, int path);
+	/// The units that this number calls from now on, instead of others.
+	void set_key(const std::vector<Unit *> &chosen, int key);
+	/// Those who are in units practise what they lack for their next class, until they get another task.
+	void train(const std::vector<Person *> &group);
+	/// Whether someone goes to school by themselves when a field waits for it.
+	void set_auto_school(const String &field, bool goes);
+	/// The class that someone takes next by themselves. Empty when they stay what they are.
+	String find_next_class(const Person *person) const;
+	/// Why nobody can do a task now, such as "Needs a barracks". Empty when they can.
+	String find_task_lock(const String &task) const;
 
 	/// What is missing to pay for this, such as "Needs 10 more wood". Empty when there is enough.
 	String find_missing(const Dictionary &cost) const;
@@ -739,6 +770,18 @@ private:
 	void update_morale();
 	void die(Person *person, const String &how);
 
+	// town_units.cpp
+	void forget_empty_units();
+	String find_practice(const Person *person) const;
+	void practise(const std::vector<Person *> &group, bool told_by_player);
+	void take_classes();
+	int count_field_workers(const String &field) const;
+	bool is_studied(const String &field) const;
+	Person *find_student(const String &field) const;
+	void send_students();
+	void leave_school(Person *person);
+	void look_after_units();
+
 	// town_technology.cpp
 	void update_technology();
 	void pass_levels(const String &field);
@@ -773,6 +816,7 @@ private:
 	double eaten = 0; // part of a food not yet taken from the stock
 	double food_part = 0, losses = 0; // of morale
 	double fame = 0; // morale for the great monsters that the town beat
+	Dictionary called_back; // field: the day someone was called back from school, who went by themselves
 	Dictionary told; // the day something was last told
 	Dictionary effects; // of what technology opened
 };

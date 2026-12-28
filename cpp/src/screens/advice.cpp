@@ -46,15 +46,6 @@ std::vector<String> get_buildings(const Town *town) {
 	return list;
 }
 
-String find_task_lock(const Town *town, const String &task) {
-	const Dictionary work = Rules::get_task(task);
-	if (work.has("needs") && !town->has_building(work["needs"])) {
-		return work["locked"];
-	}
-	const bool trains = Dictionary(Rules::get("activities")[work.get("activity", "")]).get("training", false);
-	return !trains || !work.has("items") || town->has_item_for(task) ? String() : vformat("Needs %s. Order one at the forge", Person::with_article(get_item_name(work)));
-}
-
 String describe_fit(const Town *town, const std::vector<Person *> &people, const String &task, bool &bad) {
 	const Dictionary work = Rules::get_task(task);
 	const String activity = work["activity"];

@@ -83,6 +83,7 @@ void Session::build() {
 	}
 	small_map(all, Rect2(left, window.y - 204, 200, 204));
 	group_buttons(all);
+	unit_tree(all);
 	top_bar(all);
 
 	static const char *ASKS[] = { "", "Click a place or your border, or draw a box over a part of the border", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up", "Click an animal or monster to attack, or draw a box over a group" };
@@ -252,7 +253,7 @@ void Session::group_buttons(Control *parent) {
 	int shown = 0;
 	for (int i = 0; i < 10; i++) {
 		const int number = (i + 1) % 10; // the 0 comes last, as on the keyboard
-		const Selection &group = groups[number];
+		const Selection group = get_group(number);
 		if (group.is_empty()) {
 			continue;
 		}
@@ -426,7 +427,7 @@ void Session::left_panel(Control *panel) {
 	for (int i = 0; i < 15 && i < work.size() + trainings.size(); i++) {
 		const String task = i < work.size() ? work[i] : trainings[i - work.size()];
 		const Dictionary rules = Rules::get_task(task);
-		const String lock = advice::find_task_lock(town, task);
+		const String lock = town->find_task_lock(task);
 		ui::IconButton button;
 		button.picture = ui::icon(rules["icon"]);
 		button.state = lock.is_empty() ? ui::IconButton::READY : ui::IconButton::LOCKED;
@@ -443,7 +444,7 @@ void Session::left_panel(Control *panel) {
 		};
 		button.hint = [town, people, task, rules]() -> ui::Hint {
 			bool bad = false;
-			const String lock = advice::find_task_lock(town, task), fit = lock.is_empty() ? advice::describe_fit(town, people, task, bad) : String();
+			const String lock = town->find_task_lock(task), fit = lock.is_empty() ? advice::describe_fit(town, people, task, bad) : String();
 			const int busy = town->count_working(task);
 			return { rules["name"], KEY_NONE, rules["hint"], {}, bad ? fit : lock, (bad || fit.is_empty() ? String() : fit + String(". ")) + (busy > 0 ? get_people_text(busy) + (busy == 1 ? " does" : " do") + " this now." : String()) };
 		};
@@ -509,7 +510,7 @@ void Session::person_details(Control *panel, Person *person) {
 	ui::framed(panel, town->get_portrait(person), Rect2(5, 5, 94, 94));
 	keep(ui::bar(panel, Rect2(9, 10, 4, 84), EXPERIENCE, EMPTY, [person] { return person->is_at_highest_level() ? 1.0f : (float)person->get_level_percent() / 100; }, true));
 	ui::hint(ui::group(panel, Rect2(5, 5, 94, 94)), [person]() -> ui::Hint {
-		return { "Level " + itos(person->level), KEY_NONE, person->is_at_highest_level() ? String("The highest one. Their stats are final but for a few points.") : vformat("%d%% of the way to level %d.", (int)person->get_level_percent(), person->level + 1) };
+		return { "Level " + itos(person->level) + (person->unit ? ", " + person->unit->get_name() : String()), KEY_NONE, person->is_at_highest_level() ? String("The highest one. Their stats are final but for a few points.") : vformat("%d%% of the way to level %d.", (int)person->get_level_percent(), person->level + 1) };
 	});
 	ui::shade(panel, Rect2(17, 9, 18, 18), Color(0, 0, 0, 0.7));
 	ui::text(panel, itos(person->level), Rect2(17, 9, 18, 18), 15, ui::SELECTED, ui::HEAVY, ui::CENTER);

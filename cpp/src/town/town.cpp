@@ -423,6 +423,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		if (person->gone) {
 			continue;
 		}
+		leave_school(person);
 		if (person->task != task) {
 			person->keeps_item = false;
 		}
@@ -443,7 +444,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->patrol_stops.clear();
 		person->border_next = -1;
 		person->earlier_task = "";
-		person->school_days = 0;
+		person->trains = false;
 		stop_reading(person);
 		person->home = person->node->get_position();
 		person->breaks_off = person->enemy || person->runs;
@@ -490,13 +491,14 @@ struct Earlier {
 	String task;
 	Source *source;
 	Place *place;
+	bool trains;
 };
 
 Earlier remember(const Person *person) {
 	if (person->task == "build" || person->task == "forge" || person->task == "fetch" || person->guarded || !person->patrol_stops.empty()) {
-		return { person->earlier_task, person->earlier_source, person->earlier_place };
+		return { person->earlier_task, person->earlier_source, person->earlier_place, person->trains };
 	}
-	return { person->task, person->chosen_source, person->chosen_place };
+	return { person->task, person->chosen_source, person->chosen_place, person->trains };
 }
 
 } // namespace
@@ -518,6 +520,7 @@ void Town::begin_task(const std::vector<Person *> &group, const String &task, So
 		group[i]->earlier_task = earlier[i].task;
 		group[i]->earlier_source = earlier[i].source;
 		group[i]->earlier_place = earlier[i].place;
+		group[i]->trains = earlier[i].trains;
 	}
 }
 
@@ -553,8 +556,9 @@ bool Town::go_back(Person *person) {
 	if (person->earlier_task.is_empty()) {
 		return false;
 	}
-	const Earlier earlier = { person->earlier_task, person->earlier_source, person->earlier_place };
+	const Earlier earlier = { person->earlier_task, person->earlier_source, person->earlier_place, person->trains };
 	assign({ person }, earlier.task, earlier.source, earlier.place);
+	person->trains = earlier.trains;
 	start_work({ person });
 	return true;
 }
@@ -742,7 +746,7 @@ void Town::gather(const std::vector<Person *> &group, const Vector3 &goal) {
 	std::vector<Vector3> taken = get_taken_places(group);
 	for (Person *person : group) {
 		if (!person->refusing && !person->gone) {
-			person->school_days = 0;
+			leave_school(person);
 			stop_reading(person);
 			person->steps.clear();
 			gather(person, find_room(goal, taken));

@@ -14,8 +14,6 @@ int get_level(const Town *town, const String &kind, int wanted);
 /// All that can be built, now or later, in the order of the rules.
 std::vector<String> get_buildings(const Town *town);
 
-/// Why a task is not possible yet.
-String find_task_lock(const Town *town, const String &task);
 /// How an activity suits these people. bad is set when it is a warning.
 String describe_fit(const Town *town, const std::vector<Person *> &people, const String &task, bool &bad);
 

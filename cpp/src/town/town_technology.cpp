@@ -141,6 +141,9 @@ void Town::pass_levels(const String &field) {
 }
 
 void Town::tell_of_wall(const String &field) {
+	if (is_studied(field) || find_student(field)) {
+		return;
+	}
 	const Dictionary wall = get_wall(get_field_level(field) + 1), rules = Rules::get("fields")[field];
 	if (!wall.is_empty() && get_study_left(field) > 0) {
 		tell(vformat("%s is ready for level %d, but %s of skill %d must study at school", rules["name"], get_field_level(field) + 1, rules["who"], wall["skill"]), "wall " + field);

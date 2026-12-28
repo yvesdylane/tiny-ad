@@ -17,6 +17,7 @@ namespace godot {
 struct Place;
 struct Source;
 struct Order;
+struct Unit;
 
 /// Someone who lives in the town.
 ///
@@ -39,6 +40,9 @@ struct Person : Fighter {
 	Dictionary learnt; // skill of a class: that class
 	String traits;
 	double school_days = 0; // more than 0 while at school
+	bool sent = false; // to school, but not by the player
+	Unit *unit = nullptr; // that they belong to
+	bool trains = false; // for the next class of their unit, one skill after the other
 	String book; // that they carry home
 	String reads; // the book they read at school
 	Item held, worn, armour; // in the hands, on the back and on the body

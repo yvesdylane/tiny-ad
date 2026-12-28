@@ -27,6 +27,14 @@ public:
 	void gather(const PackedInt32Array &group, const Vector3 &goal);
 	void patrol(const PackedInt32Array &group, const Vector3 &goal);
 	void send_to_school(int number, int days);
+	void call_back(int number);
+	/// Makes a unit, and returns its place in the list of the saved town.
+	int form_unit(const String &line, const PackedInt32Array &group);
+	void join(const PackedInt32Array &group, int unit);
+	void leave_units(const PackedInt32Array &group);
+	void set_path(int unit, int path);
+	void train(const PackedInt32Array &group);
+	void set_auto_school(const String &field, bool goes);
 	/// Returns what is missing, or nothing when it stands now, finished at once.
 	String build(const String &kind, const Vector3 &position, int level, bool finish);
 	/// The same for a wall, fence or pavement.

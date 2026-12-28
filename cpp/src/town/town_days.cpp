@@ -24,6 +24,7 @@ void Town::pass_time(double seconds) {
 		learn(person, days);
 	}
 	raise_fields_by_work(days);
+	look_after_units();
 	grow_animals(days);
 	for (const std::unique_ptr<Source> &source : sources) {
 		if (source->days_to_grow > 0) {
@@ -119,6 +120,7 @@ void Town::learn(Person *person, double days) {
 		}
 		if ((person->school_days -= lessons) <= 0) {
 			person->school_days = 0;
+			person->sent = false;
 			if (reads) {
 				finish_book(person);
 			} else {
@@ -179,7 +181,8 @@ void Town::learn(Person *person, double days) {
 	}
 }
 
-void Town::send_to_school(Person *person, int days) {
+void Town::send_to_school(Person *person, double days) {
+	person->sent = false;
 	person->school_days = days;
 	person->gathering = false;
 	person->keeps_item = false;
@@ -189,7 +192,7 @@ void Town::send_to_school(Person *person, int days) {
 
 void Town::call_back(Person *person) {
 	stop_reading(person);
-	person->school_days = 0;
+	leave_school(person);
 	share_items();
 	decide(person);
 }
@@ -221,9 +224,12 @@ String Town::find_missing_for(const Person *person, const PersonClass &next) con
 	return String(" and ").join(missing);
 }
 
-/// Whether they can take a new class now. The map asks every frame, so it is remembered.
+/// Whether they can take a new class now, when the player says so. The map asks every frame, so it is remembered.
 void Town::update_ready(Person *person) {
 	person->ready = false;
+	if (person->unit) {
+		return; // they do it by themselves
+	}
 	for (const PersonClass &next : PersonClass::get_after(person->title)) {
 		person->ready = person->ready || (person->has_skills_for(next) && find_missing_for(person, next).is_empty());
 	}
@@ -375,6 +381,7 @@ void Town::begin_day() {
 void Town::die(Person *person, const String &how) {
 	tell(how);
 	person->gone = true;
+	person->unit = nullptr;
 	person->health = 0;
 	person->enemy = nullptr;
 	set_inside(person, false);
@@ -395,6 +402,7 @@ void Town::die(Person *person, const String &how) {
 	const auto here = std::find_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() == person; });
 	dead.push_back(std::move(*here));
 	people.erase(here);
+	forget_empty_units();
 	update_morale();
 	changed = true;
 }

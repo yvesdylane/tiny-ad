@@ -110,6 +110,35 @@ void TownCheck::send_to_school(int number, int days) {
 	town->send_to_school(town->people[number].get(), days);
 }
 
+void TownCheck::call_back(int number) {
+	town->call_back(town->people[number].get());
+}
+
+int TownCheck::form_unit(const String &line, const PackedInt32Array &group) {
+	town->form_unit(line, find(town, group));
+	return town->units.size() - 1;
+}
+
+void TownCheck::join(const PackedInt32Array &group, int unit) {
+	town->join(find(town, group), town->units[unit].get());
+}
+
+void TownCheck::leave_units(const PackedInt32Array &group) {
+	town->leave_units(find(town, group));
+}
+
+void TownCheck::set_path(int unit, int path) {
+	town->set_path(town->units[unit].get(), path);
+}
+
+void TownCheck::train(const PackedInt32Array &group) {
+	town->train(find(town, group));
+}
+
+void TownCheck::set_auto_school(const String &field, bool goes) {
+	town->set_auto_school(field, goes);
+}
+
 String TownCheck::build(const String &kind, const Vector3 &position, int level, bool finish) {
 	String missing = town->is_known(kind) ? town->find_missing_level(Rules::get_building(kind).get("needs", Dictionary())) : String("Unknown");
 	missing = missing.is_empty() ? town->find_level_lock(kind, level) : missing;
@@ -503,6 +532,13 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("gather", "group", "goal"), &TownCheck::gather);
 	ClassDB::bind_method(D_METHOD("patrol", "group", "goal"), &TownCheck::patrol);
 	ClassDB::bind_method(D_METHOD("send_to_school", "number", "days"), &TownCheck::send_to_school);
+	ClassDB::bind_method(D_METHOD("call_back", "number"), &TownCheck::call_back);
+	ClassDB::bind_method(D_METHOD("form_unit", "line", "group"), &TownCheck::form_unit);
+	ClassDB::bind_method(D_METHOD("join", "group", "unit"), &TownCheck::join);
+	ClassDB::bind_method(D_METHOD("leave_units", "group"), &TownCheck::leave_units);
+	ClassDB::bind_method(D_METHOD("set_path", "unit", "path"), &TownCheck::set_path);
+	ClassDB::bind_method(D_METHOD("train", "group"), &TownCheck::train);
+	ClassDB::bind_method(D_METHOD("set_auto_school", "field", "goes"), &TownCheck::set_auto_school);
 	ClassDB::bind_method(D_METHOD("build", "kind", "position", "level", "finish"), &TownCheck::build);
 	ClassDB::bind_method(D_METHOD("draw", "kind", "from", "to", "finish"), &TownCheck::draw);
 	ClassDB::bind_method(D_METHOD("raise", "place", "kind"), &TownCheck::raise);

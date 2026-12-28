@@ -1,5 +1,6 @@
 #include "game/game.h"
 #include "rules/rules.h"
+#include "screens/hud.h"
 
 using namespace godot;
 
@@ -217,7 +218,14 @@ public:
 			ui::framed(panel, ui::picture(thing["icon"]), Rect2(488, y, 32, 32), false, open ? 1 : 0.55);
 			ui::paragraph(panel, String(thing["text"]) + (later ? String(" (with the battles)") : missing.is_empty() ? String() : " (" + missing.to_lower() + ")"), Rect2(529, y - 1, 262, 34), 14, open ? ui::TEXT : ui::MUTED);
 		}
-		ui::button(panel, "Send someone to school", Rect2(488, 322, 302, 46), ui::GOLDEN, [this] { game->open(make_school_days_screen()); }, 19);
+		ui::button(panel, "Send to school", Rect2(488, 322, 146, 46), ui::GOLDEN, [this] { game->open(make_school_days_screen()); }, 17);
+		const bool alone = !town->stays_from_school.has(chosen);
+		const Rect2 rect = Rect2(642, 322, 148, 46);
+		ui::button(panel, alone ? "By itself: yes" : "By itself: no", rect, ui::BROWN, [this, alone] {
+			game->town->set_auto_school(chosen, !alone);
+			game->refresh();
+		}, 17);
+		ui::hint(ui::group(panel, rect), []() -> ui::Hint { return { "School by itself", KEY_NONE, "When this field waits for someone to study and at least three people work in it, one of them goes to school without your order, and comes back to work." }; });
 	}
 
 private:

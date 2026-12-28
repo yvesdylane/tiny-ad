@@ -1,0 +1,23 @@
+{
+	"about": "The lines that units belong to. Each path is what the people of a unit become, one class after the other. The first path is chosen for a new unit. practise says which task teaches a skill: the first one for the first class of a path, the last one for those after it. auto_school: when a field waits for someone to study and at least least_workers work in it, one of them goes by themselves. Whoever the player calls back is left alone for wait_days.",
+	"unit_lines": {
+		"Woodcutters": { "icon": "axe", "paths": [["Woodcutter"], ["Woodcutter", "Heavy axe soldier"]] },
+		"Farmers": { "icon": "harvest", "paths": [["Farmer"], ["Farmer", "Grower"], ["Farmer", "Herder"]] },
+		"Hunters": { "icon": "arrow", "paths": [["Hunter"], ["Hunter", "Archer"], ["Footman", "Archer"]] },
+		"Spears": { "icon": "spear", "paths": [["Footman", "Lancer"]] },
+		"Swords": { "icon": "sword", "paths": [["Footman", "Swordsman"]] },
+		"Shields": { "icon": "shield", "paths": [["Footman", "Shield bearer"]] },
+		"Cavalry": { "icon": "boots", "paths": [["Cavalry", "Great rider"], ["Cavalry", "Heavy rider"]] },
+		"Builders": { "icon": "calipers", "paths": [["Builder"]] },
+		"Miners": { "icon": "pickaxe", "paths": [["Miner"]] },
+		"Blacksmiths": { "icon": "anvil", "paths": [["Blacksmith"]] },
+		"Priests": { "icon": "pray", "paths": [["Priest"]] },
+		"Scholars": { "icon": "scroll", "paths": [["Scholar"], ["Scholar", "Administrator"]] }
+	},
+	"practise": {
+		"axe": ["wood", "train_axe"], "farming": ["farm"], "herding": ["herd"], "archery": ["hunt", "train_bow"],
+		"guarding": ["patrol"], "sword": ["train_sword"], "shield": ["train_shield"], "lance": ["train_lance"], "riding": ["train_ride"],
+		"building": ["build"], "mining": ["mine"], "smithing": ["forge"], "faith": ["pray"], "knowledge": ["study"]
+	},
+	"auto_school": { "least_workers": 3, "wait_days": 3 }
+}
