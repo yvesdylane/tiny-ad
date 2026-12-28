@@ -180,6 +180,7 @@ Dictionary Town::save() const {
 	saved["known"] = known.duplicate();
 	saved["secrets"] = placed_secrets.duplicate();
 	saved["animals"] = save_creatures();
+	saved["explored"] = exploration.save();
 	return saved;
 }
 

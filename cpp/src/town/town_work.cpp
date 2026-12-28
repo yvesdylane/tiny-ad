@@ -61,6 +61,7 @@ bool Town::advance(double delta) {
 	advance_recruits(delta);
 	advance_defence(delta);
 	advance_machines(delta);
+	advance_sight(delta);
 	if ((slice += delta) >= SLICE) {
 		pass_time(slice);
 		open_gates();
@@ -331,7 +332,9 @@ void Town::decide_work(Person *person, const Place *was_in) {
 	if (collecting.has("from")) { // something in nature
 		person->source = find_source(person, collecting["from"]);
 		if (!person->source) {
-			wait(person, collecting["trouble"]);
+			const Array kinds = collecting["from"];
+			const bool more = std::any_of(sources.begin(), sources.end(), [&](const std::unique_ptr<Source> &source) { return source->amount > 0 && kinds.has(source->kind) && !is_known(source->node->get_position()); });
+			wait(person, more ? "No more " + String(collecting["resource"]) + " in the places you know. Explore the map" : String(collecting["trouble"]));
 			return;
 		}
 		person->last_used = person->source;
@@ -534,7 +537,7 @@ Source *Town::find_source(const Person *person, const Array &kinds) const {
 			continue;
 		}
 		const Vector3 place = source->node->get_position();
-		if (source.get() != chosen && MAX(Math::abs(place.x), Math::abs(place.z)) > reach) {
+		if (source.get() != chosen && (MAX(Math::abs(place.x), Math::abs(place.z)) > reach || !is_known(place))) {
 			continue;
 		}
 		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.distance_to(get_beginning()))) * random->randf_range(1, 1.12);

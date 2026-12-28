@@ -134,6 +134,7 @@ void WorldModel::show_model() {
 	}
 	if (!model) {
 		model = memnew(MeshInstance3D);
+		model->set_layer_mask(layers);
 		add_child(model, false, INTERNAL_MODE_FRONT);
 	}
 	const LocalVector<Ref<Mesh>> &meshes = get_meshes(get_file());
@@ -156,6 +157,13 @@ void WorldModel::set_lit(bool value) {
 	lit = value;
 	for (MeshInstance3D *fire : fires) {
 		fire->set_visible(lit);
+	}
+}
+
+void WorldModel::set_layers(uint32_t value) {
+	layers = value;
+	if (model) {
+		model->set_layer_mask(layers);
 	}
 }
 

@@ -107,6 +107,8 @@ void Game::show_town(Town *value) {
 		camera->set_reach(town->get_map_size() * (town->is_round() ? 0.47 : 0.42), town->is_round());
 		const Array view = town->start["view"];
 		camera->set_view(town->get_beginning() + Vector3(view[0], 0, view[1]), view[2]);
+		camera->add_child(town->make_darkness());
+		camera->set_cull_mask(Town::get_seen_layers());
 		town->add_child(camera);
 		camera->make_current();
 	}

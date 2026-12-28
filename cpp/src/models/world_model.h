@@ -26,6 +26,8 @@ public:
 	float find_hit(const Vector3 &from, const Vector3 &way) const;
 	/// Whether its fires burn, if it has any.
 	void set_lit(bool value);
+	/// Which cameras draw it.
+	void set_layers(uint32_t value);
 
 	static void free_library();
 
@@ -54,6 +56,7 @@ private:
 	MeshInstance3D *model = nullptr;
 	LocalVector<MeshInstance3D *> fires;
 	bool lit = true;
+	uint32_t layers = 1;
 };
 
 /// A building or a piece of wall. Raise its level to upgrade it.

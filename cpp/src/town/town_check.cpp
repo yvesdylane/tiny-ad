@@ -55,6 +55,10 @@ Dictionary TownCheck::save() const {
 	return town->save();
 }
 
+bool TownCheck::is_known(const Vector3 &place) const {
+	return town->is_known(place);
+}
+
 void TownCheck::pass_days(double days) {
 	for (double left = days * (double)Rules::data()["day_seconds"]; left > 0; left -= STEP) {
 		town->advance(STEP);
@@ -435,6 +439,12 @@ Dictionary TownCheck::look() const {
 	Dictionary seen;
 	seen["effects"] = town->effects;
 	seen["general"] = town->general_level;
+	seen["known"] = town->exploration.get_known_share();
+	int visible = 0;
+	for (const std::unique_ptr<Creature> &creature : town->creatures) {
+		visible += creature->is_alive() && creature->node->is_visible();
+	}
+	seen["in_view"] = Array::make(visible, (int)town->creatures.size()); // creatures, and how many there are
 	seen["paved"] = town->paved_share;
 	seen["decorations"] = town->get_morale_part("decorations");
 	seen["speed"] = town->get_speed(town->people[0].get());
@@ -534,6 +544,7 @@ Dictionary TownCheck::look() const {
 void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin", "start", "saved", "choice"), &TownCheck::begin, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("save"), &TownCheck::save);
+	ClassDB::bind_method(D_METHOD("is_known", "place"), &TownCheck::is_known);
 	ClassDB::bind_method(D_METHOD("pass_days", "days"), &TownCheck::pass_days);
 	ClassDB::bind_method(D_METHOD("set_field", "field", "level", "percent"), &TownCheck::set_field);
 	ClassDB::bind_method(D_METHOD("raise_field", "field", "points"), &TownCheck::raise_field);

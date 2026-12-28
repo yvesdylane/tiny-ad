@@ -173,11 +173,14 @@ String BuildingPlacement::find_trouble() const {
 	if (moved && (moved->gone || !town->find_missing_to_move(moved).is_empty())) {
 		return "It can't be moved now";
 	}
+	if (!town->is_known(ghost->get_position())) {
+		return "Nobody has been there yet. Explore it first";
+	}
 	return free ? town->find_missing(get_cost()) : String("Something is in the way there");
 }
 
 void BuildingPlacement::update() {
-	free = town->is_free(kind, ghost->get_position(), ghost->get_rotation().y, ghost->get_length(), moved);
+	free = town->is_known(ghost->get_position()) && town->is_free(kind, ghost->get_position(), ghost->get_rotation().y, ghost->get_length(), moved);
 	show_free(floor, free);
 }
 
@@ -252,7 +255,7 @@ void WallPlacement::update() {
 		ghost.node->set_length(piece.length);
 		ghost.node->set_position(piece.place);
 		ghost.node->set_rotation(Vector3(0, piece.turn, 0));
-		const bool fits = town->is_free(kind, piece.place, piece.turn, piece.length);
+		const bool fits = town->is_known(piece.place) && town->is_free(kind, piece.place, piece.turn, piece.length);
 		show_free(ghost.floor, fits);
 		free = free && fits;
 	}
@@ -265,6 +268,9 @@ void WallPlacement::update() {
 String WallPlacement::find_trouble() const {
 	if (pieces.empty()) {
 		return "Make it a bit longer";
+	}
+	if (std::any_of(pieces.begin(), pieces.end(), [this](const WallPiece &piece) { return !town->is_known(piece.place); })) {
+		return "Nobody has been there yet. Explore it first";
 	}
 	if (!free) {
 		return "Something is in the way of the " + kind;

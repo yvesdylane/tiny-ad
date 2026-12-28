@@ -118,6 +118,9 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 		automatic_rations[i] = Array(automatic[i])[2];
 	}
 
+	exploration.begin(get_map_size());
+	exploration.restore(saved.get("explored", PackedByteArray()));
+
 	const Ref<PackedScene> scene = ResourceLoader::get_singleton()->load(start["scene"]);
 	ERR_FAIL_COND(scene.is_null());
 	world = Object::cast_to<Node3D>(scene->instantiate());
@@ -191,6 +194,7 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 	add_groups(false);
 	add_ruins(saved.has("ruins") ? 0 : -1); // also in older stories
 	update_morale();
+	update_sight();
 	show_ground();
 	show_map();
 }
@@ -1718,7 +1722,7 @@ void Town::show_map() {
 		camera->set_orthogonal(get_map_size(), 1, 300);
 		camera->set_position(Vector3(0, 200, 0));
 		camera->set_rotation(Vector3(-Math::PI / 2, Math::PI, 0)); // the same way up as the game's camera
-		camera->set_cull_mask(1); // without the border, which is drawn over it
+		camera->set_cull_mask(1 | 4); // also what is unknown yet, but without the border, which is drawn over it
 		map->add_child(camera);
 	}
 	map->set_update_mode(SubViewport::UPDATE_ONCE);

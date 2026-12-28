@@ -323,6 +323,7 @@ void Town::find_deposits() {
 		Source *source = add_nature(kind, 1, spot, random->randf_range(0, Math::TAU));
 		source->amount = source->full = rules["amount"];
 		show_source(source);
+		exploration.explore(spot, Dictionary(Rules::get("sight"))["found"]);
 		paths_changed = map_changed = true;
 		tell(kind == "iron_deposit" ? "Miners found a small iron deposit" : "Miners found a small stone deposit");
 		return;

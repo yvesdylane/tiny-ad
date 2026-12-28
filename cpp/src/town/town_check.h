@@ -14,6 +14,7 @@ class TownCheck : public Node3D {
 public:
 	void begin(const String &start, const Dictionary &saved, const Dictionary &choice);
 	Dictionary save() const;
+	bool is_known(const Vector3 &place) const;
 	void pass_days(double days);
 
 	void set_field(const String &field, int level, double percent);

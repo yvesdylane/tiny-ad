@@ -283,6 +283,7 @@ void Session::small_map(Control *parent, const Rect2 &rect) {
 	Control *disc = ui::drawing(panel, inside, [SIZE](Control *c) { c->draw_circle(Vector2(SIZE, SIZE) / 2, SIZE / 2 - 1, Color(0.4, 0.45, 0.26)); });
 	disc->set_clip_children_mode(CanvasItem::CLIP_CHILDREN_AND_DRAW);
 	ui::image(disc, game->town->get_map(), Rect2(0, 0, SIZE, SIZE));
+	ui::drawing(disc, Rect2(0, 0, SIZE, SIZE), [this, SIZE](Control *c) { c->draw_texture_rect(game->town->get_map(), Rect2(0, 0, SIZE, SIZE), false); })->set_material(game->town->make_map_darkness());
 	map_marks = ui::drawing(disc, Rect2(0, 0, SIZE, SIZE), [this](Control *c) { draw_map_marks(c); });
 	ui::image(panel, ui::hud_picture("map_ring"), Rect2(3, 5, 194, 194));
 
@@ -345,9 +346,8 @@ void Session::draw_map_marks(Control *canvas) const {
 		canvas->draw_polyline(points, Color::hex(0x6F9BFFFF), 1.5, true);
 	}
 	const bool sees_all = game->town->get_effect("see_animals") > 0;
-	const auto is_seen = [&](const Vector3 &place) { return sees_all || std::any_of(game->town->people.begin(), game->town->people.end(), [&](const std::unique_ptr<Person> &person) { return person->node->get_position().distance_to(place) < 30; }); };
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // where it is better not to go
-		if (creature->is_alive() && creature->kind->is_boss()) {
+		if (creature->is_alive() && creature->kind->is_boss() && game->town->is_known(creature->group->home)) {
 			const Vector2 middle = spot(creature->group->home);
 			canvas->draw_arc(middle, middle.distance_to(spot(creature->group->home + Vector3(creature->kind->area, 0, 0))), 0, Math::TAU, 32, Color::hex(0xE02A20C0), 1.2, true);
 		}
@@ -361,7 +361,7 @@ void Session::draw_map_marks(Control *canvas) const {
 		}
 	}
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // in the colour that they have in 0 A.D.
-		if (creature->source->amount > 0 && is_seen(creature->node->get_position())) {
+		if (creature->source->amount > 0 && (creature->node->is_visible() || (sees_all && game->town->is_known(creature->node->get_position())))) {
 			const bool dangerous = creature->is_alive() && !creature->group->is_friend() && (creature->kind->is_dangerous() || creature->stage == Creature::FIGHTING);
 			canvas->draw_circle(spot(creature->node->get_position()), dangerous ? 1.8 : 1.3, Color::hex(dangerous ? 0xE02A20FF : 0xE3828DFF));
 		}

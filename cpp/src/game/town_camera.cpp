@@ -219,13 +219,13 @@ TownCamera::Sight TownCamera::find_model(const Town *town, const Vector2 &point)
 		}
 	}
 	for (const std::unique_ptr<Source> &source : town->sources) {
-		if (is_nearer(source->find_hit(from, way))) {
+		if (town->is_known(source->node->get_position()) && is_nearer(source->find_hit(from, way))) {
 			found.source = source.get();
 			found.place = nullptr;
 		}
 	}
 	for (const std::unique_ptr<Dwelling> &dwelling : town->dwellings) {
-		if (dwelling->health <= 0) {
+		if (dwelling->health <= 0 || !dwelling->node->is_visible()) {
 			continue;
 		}
 		const AABB box = Object::cast_to<MeshInstance3D>(dwelling->node)->get_aabb();
