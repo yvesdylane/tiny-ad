@@ -110,6 +110,14 @@ void TownCheck::patrol(const PackedInt32Array &group, const Vector3 &goal) {
 	town->patrol(find(town, group), goal);
 }
 
+void TownCheck::patrol_wall(const PackedInt32Array &group, int place, bool later) {
+	town->patrol_wall(find(town, group), town->places[place].get(), later);
+}
+
+Array TownCheck::look_at_wall(int place) const {
+	return Array::make(town->count_wall_guards(town->places[place].get()), town->get_wall_room(town->places[place].get()));
+}
+
 void TownCheck::send_to_school(int number, int days) {
 	town->send_to_school(town->people[number].get(), days);
 }
@@ -462,6 +470,8 @@ Dictionary TownCheck::look() const {
 		Dictionary entry;
 		entry["stage"] = person->stage;
 		entry["inside"] = person->inside;
+		entry["position"] = person->get_position();
+		entry["on_wall"] = Town::stands_on_wall(person.get());
 		entry["source"] = person->source ? String(person->source->node->get_name()) : String();
 		entry["delivers"] = person->delivering && !person->gathering;
 		entry["load"] = person->load_amount;
@@ -566,6 +576,8 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("send_to_source", "group", "name"), &TownCheck::send_to_source);
 	ClassDB::bind_method(D_METHOD("gather", "group", "goal"), &TownCheck::gather);
 	ClassDB::bind_method(D_METHOD("patrol", "group", "goal"), &TownCheck::patrol);
+	ClassDB::bind_method(D_METHOD("patrol_wall", "group", "place", "later"), &TownCheck::patrol_wall);
+	ClassDB::bind_method(D_METHOD("look_at_wall", "place"), &TownCheck::look_at_wall);
 	ClassDB::bind_method(D_METHOD("send_to_school", "number", "days"), &TownCheck::send_to_school);
 	ClassDB::bind_method(D_METHOD("call_back", "number"), &TownCheck::call_back);
 	ClassDB::bind_method(D_METHOD("form_unit", "line", "group"), &TownCheck::form_unit);

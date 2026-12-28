@@ -100,7 +100,7 @@ bool Town::close_in(Fighter *fighter, float reach, double speed, double delta) {
 	if ((fighter->look_again -= delta) <= 0) {
 		fighter->look_again = LOOK * random->randf_range(0.8, 1.2);
 		const Vector3 stand = find_side(fighter, wanted * 0.8);
-		fighter->way = flies ? std::vector<Vector3>{ stand } : paths.find(here, stand);
+		fighter->way = flies ? std::vector<Vector3>{ stand } : find_way_from(fighter, stand);
 		fighter->corner = 0;
 		const bool reaches = !fighter->way.empty() && fighter->way.back().distance_to(goal) <= wanted + 1;
 		fighter->stuck = reaches ? 0 : fighter->stuck + LOOK;
@@ -110,7 +110,7 @@ bool Town::close_in(Fighter *fighter, float reach, double speed, double delta) {
 		return false;
 	}
 	// A way ends in the middle of a square of the ground, which can be a step too far.
-	const Vector3 now = fighter->get_position(), next = now.move_toward(goal, speed * delta);
+	const Vector3 now = fighter->get_position(), next = now.move_toward(Vector3(goal.x, now.y, goal.z), speed * delta);
 	if (paths.get_open_place(next) == next) {
 		face(fighter, goal, delta);
 		fighter->get_body()->set_position(next);
@@ -224,7 +224,7 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 		}
 	}
 	if (const Person *person = who->as_person(); person && !hit.plain) {
-		part *= 1 - get_armour(person);
+		part *= (1 - get_armour(person)) * (stands_on_wall(person) ? 1 - (double)Rules::get("wall_walk")["cover"] : 1.0);
 	}
 	who->health -= hit.points * part;
 	who->quiet = 0;
@@ -367,6 +367,11 @@ void Town::fight(Person *person, double delta) {
 	Creature *creature = enemy->as_creature();
 	const Dictionary rules = get_rules();
 	const Vector3 here = person->get_position(), goal = enemy->get_position();
+	const bool stays = person->on_walls && !person->was_told && person->is_up(); // they only shoot, and don't leave the wall
+	if (stays && (person->held.kind != "bow" || !enemy->can_be_hurt() || !creature || find_wall_target(person) == nullptr)) {
+		decide(person);
+		return;
+	}
 	const bool prey = creature && creature->kind->mode == CreatureKind::RUN;
 	const bool too_far = !person->was_told && (here.distance_to(person->post) > (double)rules["people_follow"] || is_at_home(creature) || (creature && !creature->kind->is_boss() && find_ruler(here)));
 	const bool ran_away = creature && creature->stage == Creature::FLEEING && !prey && here.distance_to(goal) > (double)rules["guard_sight"];
@@ -379,12 +384,16 @@ void Town::fight(Person *person, double delta) {
 		return;
 	}
 	Dictionary weapon = person->get_weapon();
-	if (weapon.has("shoots") && !prey && here.distance_to(goal) < (double)weapon["close"] + enemy->get_girth()) { // too near for a bow
+	if (weapon.has("shoots") && !prey && !stays && here.distance_to(goal) < (double)weapon["close"] + enemy->get_girth()) { // too near for a bow
 		weapon = Dictionary(rules["weapons"])["knife"];
 	}
 	const double hasty = person->get_bonus(weapon.has("shoots") ? "shots" : "strikes");
 	const double seconds = (double)weapon["seconds"] / (1 + hasty);
-	if (person->blow <= 0 && !close_in(person, get_reach(person, weapon), get_speed(person) * (prey ? 1.0 : (double)rules["run"]), delta)) {
+	if (stays && Vector2(goal.x - here.x, goal.z - here.z).length() > get_reach(person, weapon) + enemy->get_girth()) {
+		person->enemy = find_wall_target(person); // another one is nearer now
+		return;
+	}
+	if (person->blow <= 0 && !stays && !close_in(person, get_reach(person, weapon), get_speed(person) * (prey ? 1.0 : (double)rules["run"]), delta)) {
 		const String gait = person->is_held() ? "idle" : prey ? "walk" : "run";
 		if (person->node->get_animation() != gait) {
 			person->node->set_animation(gait);
@@ -460,6 +469,9 @@ void Town::react(Person *person, Fighter *by) {
 	if ((person->gathering && !person->runs) || person->breaks_off) {
 		return; // the player wants them somewhere else
 	}
+	if (person->on_walls && person->is_up()) {
+		return; // those with a bow shoot, see advance_walls()
+	}
 	const bool slower = person->runs && get_speed(person) * (double)get_rules()["run"] < get_speed(creature);
 	if (person->is_brave() || slower) { // no use to run from something faster
 		begin_fight(person, by, false);
@@ -528,7 +540,7 @@ void Town::call_help(const Vector3 &place, Creature *creature) {
 /// Whether someone can leave what they do to fight for others.
 bool Town::can_help(const Person *person) {
 	const bool ready = person->task == "patrol" || person->task == "idle" || person->task.begins_with("train_");
-	return ready && person->is_brave() && !person->enemy && !person->at_once && !person->gone && !person->refusing && person->school_days <= 0 && (!person->gathering || person->runs) && person->get_health_share() > 0.3;
+	return ready && !person->on_walls && person->is_brave() && !person->enemy && !person->at_once && !person->gone && !person->refusing && person->school_days <= 0 && (!person->gathering || person->runs) && person->get_health_share() > 0.3;
 }
 
 /// Guards go for what they see, when they are strong enough together.

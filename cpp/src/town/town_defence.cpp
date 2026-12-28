@@ -241,7 +241,13 @@ void Town::advance_towers(double delta) {
 		}
 		if (!inside.empty() && get_health_share(place) <= (double)rules["leave_at"]) {
 			tell("Everyone leaves the " + String(Rules::get_building(place->node->get_kind())["name"]).to_lower() + " before it falls");
-			set_task(inside, "idle", nullptr, nullptr, false);
+			for (Person *person : inside) {
+				if (person->on_walls) { // to another tower, or back on the wall
+					decide(person);
+				} else {
+					set_task({ person }, "idle", nullptr, nullptr, false);
+				}
+			}
 			continue;
 		}
 		const AABB box = place->node->get_bounds();
@@ -320,4 +326,5 @@ void Town::advance_defence(double delta) {
 		}
 	}
 	update_gates(attackers);
+	advance_walls(attackers);
 }

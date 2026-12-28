@@ -27,6 +27,10 @@ public:
 	void send_to_source(const PackedInt32Array &group, const String &name);
 	void gather(const PackedInt32Array &group, const Vector3 &goal);
 	void patrol(const PackedInt32Array &group, const Vector3 &goal);
+	/// Sends them up on a wall, by its number.
+	void patrol_wall(const PackedInt32Array &group, int place, bool later);
+	/// How many guards a wall has, and how many have room on all that is linked to it.
+	Array look_at_wall(int place) const;
 	void send_to_school(int number, int days);
 	void call_back(int number);
 	/// Makes a unit, and returns its place in the list of the saved town.

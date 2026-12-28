@@ -513,7 +513,10 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 		}
 		return;
 	}
-	if (what == PATROL && !later && town->get_territory().get_distance_to_border(goal.ground) < BORDER_REACH) {
+	if (what == PATROL && goal.place && (goal.place->node->is_wall() || goal.place->node->get_kind() == "wall_tower")) {
+		town->patrol_wall(people, goal.place, later);
+		show_goal(goal);
+	} else if (what == PATROL && !later && town->get_territory().get_distance_to_border(goal.ground) < BORDER_REACH) {
 		town->patrol_border(people);
 		show_goal({ goal.ground });
 	} else if (what == PATROL) {
@@ -569,7 +572,7 @@ void Session::send_flare(const Vector3 &where) {
 	flare_time = now();
 	std::vector<Person *> guards;
 	for (const std::unique_ptr<Person> &person : game->town->people) {
-		if (person->task == "patrol") {
+		if (person->task == "patrol" && !person->on_walls) { // the walls are not left alone
 			guards.push_back(person.get());
 		}
 	}
@@ -906,9 +909,18 @@ void Session::draw_patrol(Control *canvas) const {
 			draw_border(canvas, person->border_part);
 			return;
 		}
+		if (!person->gone && person->on_walls) { // all that is linked, so one sees how far they go
+			const std::vector<Vector3> lines = game->town->get_wall_lines(person);
+			for (size_t i = 0; i + 1 < lines.size(); i += 2) {
+				if (!game->camera->is_position_behind(lines[i]) && !game->camera->is_position_behind(lines[i + 1])) {
+					canvas->draw_line(game->camera->get_screen(lines[i]), game->camera->get_screen(lines[i + 1]), Color(1, 1, 1, 0.75), 3, true);
+				}
+			}
+			return;
+		}
 		std::vector<Vector3> stops = person->patrol_stops;
 		for (const Person::Step &step : person->steps) {
-			if (step.patrol) {
+			if (step.patrol && !step.place) {
 				stops.push_back(step.goal);
 			}
 		}

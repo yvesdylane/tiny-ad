@@ -31,6 +31,7 @@ func run() -> void:
 	check_units()
 	check_auto_school()
 	check_defence()
+	check_wall_guards()
 	check_machines()
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
@@ -875,6 +876,118 @@ func check_defence() -> void:
 		if fortress == "In the way":
 			fortress = town.build("fortress", Vector3(i % 20 * 8 - 76, 0, i / 20 * 14 - 70), 1, true)
 	check("a fortress: %s" % fortress, fortress == "")
+
+
+## Two walls that are not linked: a long one with a corner, a gate and a tower at its end, and one alone.
+func check_wall_guards() -> void:
+	print("Guards on walls")
+	begin()
+	var bare: Dictionary = town.save()
+	for name: String in bare.nature:
+		bare.nature[name] = [0, 0, 0]
+	bare.items = {}
+	bare.stock = RICH.duplicate()
+	bare.fields.building = [2, 0]
+	bare.places = bare.places.filter(func(place: Dictionary) -> bool: return place.position.length() < 48)
+	while bare.people.size() < 8:
+		bare.people.append(bare.people[0].duplicate(true))
+	var number := 0
+	for person: Dictionary in bare.people:
+		person.merge({ "position": Vector3(number * 3 - 6, 0, 30), "home": Vector3(number * 3 - 6, 0, 30), "task": "idle", "name": "Citizen", "chosen": ["", -1] }, true)
+		person.stats[1] = 40
+		number += 1
+	var z := 52.0 # rocks can be in the way
+	var trouble := "In the way"
+	while trouble != "" and z < 90:
+		z += 2
+		town.begin("village", bare)
+		trouble = town.draw("wall", Vector3(-22, 0, z), Vector3(22, 0, z), true) + town.draw("wall", Vector3(22, 0, z), Vector3(34, 0, z - 9), true) + town.draw("wall", Vector3(-52, 0, z), Vector3(-37.4, 0, z), true)
+		if trouble == "":
+			trouble = town.build("gate", Vector3(0, 0, z), 1, true) + town.build("wall_tower", Vector3(-22, 0, z), 1, true)
+	check("two walls, one with a gate and a tower %s" % trouble, trouble == "")
+	town.pass_days(0.02)
+	var places: Array = town.save().places
+	var long := -1
+	var other := -1
+	for i in places.size():
+		if places[i].kind == "wall":
+			if places[i].position.x < -30:
+				other = i
+			elif places[i].position.x < 0:
+				long = i
+	check("each has room for its length: %s, %s" % [town.look_at_wall(long), town.look_at_wall(other)], town.look_at_wall(long) == [0, 16] and town.look_at_wall(other) == [0, 4])
+	var everyone := PackedInt32Array(range(8))
+	town.patrol_wall(everyone, other, false)
+	check("no more go up than have room: %s" % [town.look_at_wall(other)], town.look_at_wall(other) == [4, 4])
+	town.patrol_wall([4, 5, 6, 7, 0, 1, 2, 3], other, false)
+	check("the wall stays full", town.look_at_wall(other) == [4, 4])
+	town.begin("village", town.save())
+	check("also in a saved story", town.look_at_wall(other) == [4, 4])
+
+	town.set_task(everyone, "idle")
+	town.patrol_wall([0, 1, 2], long, false)
+	town.pass_days(1.5)
+	var low := 99.0
+	var high := -99.0
+	var up := true
+	var beside := 0.0
+	for i in 160:
+		town.pass_days(0.05)
+		for k in 3:
+			var person: Dictionary = town.look().people[k]
+			low = minf(low, person.position.x)
+			high = maxf(high, person.position.x)
+			up = up and person.on_wall and person.position.y > 3
+			var corner := 22.0
+			var middle: float = z if person.position.x < corner else z - (person.position.x - corner) * 0.75
+			beside = maxf(beside, absf(person.position.z - middle))
+	check("they stay on top", up)
+	check("they walk from one end to the other, over the gate and round the corner: %.1f to %.1f" % [low, high], low < -17 and low > -23 and high > 28 and high < 35)
+	check("and never beside the wall: %.1f" % beside, beside < 3.5)
+	var watching: Dictionary = town.save()
+	town.begin("village", watching)
+	town.pass_days(0.2)
+	check("they are still up there in a saved story: %s" % town.look().people[0].does, town.look().people[0].on_wall and town.look().people[0].does == "Patrols on the wall")
+
+	town.bring_enemy("orc", Vector3(-10, 0, z + 9), 0)
+	town.pass_days(0.6)
+	var seats: Array = town.look().towers.filter(func(tower: Array) -> bool: return tower[0] == "wall_tower")
+	check("in an attack they fill the tower: %s" % [seats], seats[0][1] == 2)
+	var third: Array = town.look().people.slice(0, 3).filter(func(person: Dictionary) -> bool: return person.on_wall)
+	check("and the third stays on the wall", third.size() == 1)
+	check("the enemy can't hurt them", town.look().people.slice(0, 3).all(func(person: Dictionary) -> bool: return person.inside or person.position.y > 3))
+	town.clear_enemies()
+	town.pass_days(0.8)
+	seats = town.look().towers.filter(func(tower: Array) -> bool: return tower[0] == "wall_tower")
+	check("afterwards they walk on the wall again", seats[0][1] == 0 and town.look().people.slice(0, 3).all(func(person: Dictionary) -> bool: return person.on_wall))
+
+	watching = town.save()
+	watching.items = { "bow": [0, 9, 0, 0, 0, 0] }
+	watching.places = watching.places.filter(func(place: Dictionary) -> bool: return place.kind != "wall_tower")
+	for i in 3:
+		watching.people[i].chosen = ["", watching.places.find_custom(func(place: Dictionary) -> bool: return place.position.is_equal_approx(places[long].position))]
+		watching.people[i].task = "patrol"
+		watching.people[i].held = ["bow", 2]
+		watching.people[i].keeps_item = true
+	town.begin("village", watching)
+	town.pass_days(0.1)
+	town.bring_enemy("orc", Vector3(-6, 0, z + 9), 0)
+	var health: float = town.look().creatures.back()[2]
+	town.pass_days(0.4)
+	var orcs: Array = town.look().creatures.filter(func(creature: Array) -> bool: return creature[0] == "orc")
+	check("without a tower those with a bow shoot from the wall: %s" % [orcs], orcs.is_empty() or orcs[0][2] < health)
+	check("and stay up: %s" % [town.look().people.slice(0, 3).map(func(person: Dictionary) -> String: return person.does)], town.look().people.slice(0, 3).all(func(person: Dictionary) -> bool: return person.on_wall))
+
+	town.begin("village", watching)
+	town.pass_days(0.1)
+	town.gather([0], Vector3(0, 0, 30))
+	town.pass_days(0.6)
+	check("someone who is called comes down: %s" % [town.look().people[0].position], absf(town.look().people[0].position.y) < 0.1 and town.look().people[0].position.z < 40)
+	for i in range(watching.places.size() - 1, -1, -1):
+		if watching.places[i].kind in ["wall", "gate"] and watching.places[i].position.x > -30:
+			town.remove(i, true)
+	town.pass_days(0.3)
+	check("nobody hangs in the air when the wall falls: %s" % [town.look().people.map(func(person: Dictionary) -> Array: return [person.does, person.position])], town.look().people.all(func(person: Dictionary) -> bool: return absf(person.position.y) < 0.1))
 
 
 ## Someone and a wolf at places seen from the gate.

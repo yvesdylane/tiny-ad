@@ -192,7 +192,7 @@ void Town::move(Person *person, double delta) {
 
 /// Returns false when there is none.
 bool Town::find_way(Person *person, const Vector3 &goal) {
-	person->way = paths.find(person->node->get_position(), goal);
+	person->way = find_way_from(person, goal);
 	person->corner = 0;
 	return !person->way.empty() && person->way.back().distance_to(paths.get_open_place(goal)) <= 4;
 }
@@ -247,7 +247,7 @@ void Town::set_inside(Person *person, bool inside) {
 }
 
 bool Town::works_indoors(const Person *person) const {
-	return person->place && (person->school_days > 0 || Rules::get_task(person->task).has("indoors")) &&
+	return person->place && (person->school_days > 0 || person->on_walls || Rules::get_task(person->task).has("indoors")) &&
 			!Rules::get_building(person->place->node->get_kind()).has("outdoors");
 }
 
@@ -367,6 +367,10 @@ void Town::decide_work(Person *person, const Place *was_in) {
 		}
 		person->facing = person->source->node->get_position();
 		walk(person, person->facing + (here - person->facing).normalized() * 2.2);
+		return;
+	}
+	if (person->on_walls) {
+		walk_wall(person, const_cast<Place *>(was_in));
 		return;
 	}
 	if (task == "patrol") {
@@ -701,7 +705,8 @@ void Town::arrive(Person *person) {
 			person->seconds = Rules::get("herding")["tend_seconds"];
 		} else if (task == "patrol") {
 			const bool border = is_on_border(person) && !territory.is_empty();
-			person->seconds = person->guarded ? 1.0 : !border ? random->randf_range(2, 5) : is_close_behind(person) ? 5.0 : 1.0;
+			const Array stays = Rules::get("wall_walk")["stays"];
+			person->seconds = person->on_walls ? (person->place ? 1e9 : random->randf_range(stays[0], stays[1])) : person->guarded ? 1.0 : !border ? random->randf_range(2, 5) : is_close_behind(person) ? 5.0 : 1.0;
 		} else {
 			person->seconds = 1e9; // goes on until something changes
 		}

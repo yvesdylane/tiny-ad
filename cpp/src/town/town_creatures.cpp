@@ -229,7 +229,7 @@ void Town::look_out() {
 				continue; // who only walks past is safe
 			}
 			const float away = person->get_position().distance_to(here) * (kind.steals && person->load_amount > 0 ? THIEF : 1);
-			if (away < least && person->can_be_hurt() && (kind.mode != CreatureKind::RUN || away < kind.shy || (away < kind.sight && stalks(person.get())))) {
+			if (away < least && person->can_be_hurt() && can_reach(creature, person.get()) && (kind.mode != CreatureKind::RUN || away < kind.shy || (away < kind.sight && stalks(person.get())))) {
 				least = away;
 				seen = person.get();
 			}
@@ -365,7 +365,7 @@ Fighter *Town::find_victim(const Creature *creature) const {
 			continue;
 		}
 		const float away = person->get_position().distance_to(here) * (fights ? 0.5 : 1.0) * (creature->kind->steals && person->load_amount > 0 ? THIEF : 1);
-		if (away < least && person->can_be_hurt() && (fights || creature->kind->is_dangerous() || creature->kind->is_boss())) {
+		if (away < least && person->can_be_hurt() && can_reach(creature, person.get()) && (fights || creature->kind->is_dangerous() || creature->kind->is_boss())) {
 			least = away;
 			best = person.get();
 		}
@@ -444,7 +444,7 @@ void Town::fight(Creature *creature, double delta) {
 	if (creature->aloft > 0) { // stays above them, where only arrows come
 		face(creature, enemy->get_position(), delta);
 		if (away > 9) {
-			creature->node->set_position(here.move_toward(enemy->get_position(), speed * delta));
+			creature->node->set_position(here.move_toward(Vector3(enemy->get_position().x, here.y, enemy->get_position().z), speed * delta));
 		}
 		return;
 	}
@@ -478,7 +478,7 @@ void Town::fight(Creature *creature, double delta) {
 	}
 	make_room(creature, delta);
 	if (away > kind.reach && !creature->landed) { // stays with someone who walks on
-		const Vector3 next = here.move_toward(enemy->get_position(), speed * delta);
+		const Vector3 next = here.move_toward(Vector3(enemy->get_position().x, here.y, enemy->get_position().z), speed * delta);
 		if (paths.get_open_place(next) == next) {
 			creature->node->set_position(next);
 		}

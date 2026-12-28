@@ -56,7 +56,8 @@ void Town::update_sight() {
 	for (const std::unique_ptr<Person> &person : people) {
 		if (!person->inside) {
 			const bool scout = person->task == "patrol" || person->task == "hunt" || person->get_class().is_soldier();
-			exploration.see(person->node->get_position(), scout ? scouts_see : people_see);
+			const double higher = stands_on_wall(person.get()) ? (double)Rules::get("wall_walk")["sees"] : 0.0;
+			exploration.see(person->node->get_position(), (scout ? scouts_see : people_see) + higher);
 		}
 	}
 	for (const std::unique_ptr<CreatureGroup> &group : groups) {

@@ -6,6 +6,7 @@
 #include "town/creature.h"
 #include "town/exploration.h"
 #include "town/territory.h"
+#include "town/wall_walk.h"
 #include "world/town_paths.h"
 
 #include <godot_cpp/classes/environment.hpp>
@@ -47,6 +48,7 @@ struct Place {
 	Source *rally_source = nullptr;
 	Place *rally_place = nullptr;
 
+	Building *ladder = nullptr; // on a wall, while guards use it
 	Building *next = nullptr; // the next level of a wall, growing around it
 
 	Dictionary paid; // for all its levels. Empty when it was there from the beginning.
@@ -161,7 +163,7 @@ struct Notice {
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
 /// to second, town_days.cpp food, morale and learning, town_units.cpp units and what they learn by themselves, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
-/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_market.cpp changing resources, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_sight.cpp what is known of the map, town_land.cpp the land around it, town_save.cpp the saved file.
+/// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_market.cpp changing resources, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_walls.cpp those who guard on top of the walls, town_sight.cpp what is known of the map, town_land.cpp the land around it, town_save.cpp the saved file.
 class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
@@ -364,6 +366,14 @@ public:
 	void patrol(const std::vector<Person *> &group, const Vector3 &to, bool later = false);
 	/// They walk along the border, or to and fro along a part of it, spread out.
 	void patrol_border(const std::vector<Person *> &group, const BorderPart &part = BorderPart());
+	/// They walk on top of a wall, and of all walls and gates that are linked to it, as many as there is
+	/// room for. In an attack they go into its towers. With later they do it after what they do now.
+	void patrol_wall(const std::vector<Person *> &group, Place *place, bool later = false);
+	/// How many are on this wall or on their way to it, and how many have room.
+	int count_wall_guards(const Place *place) const;
+	int get_wall_room(const Place *place) const;
+	/// The top of the wall that someone guards, as lines.
+	std::vector<Vector3> get_wall_lines(const Person *person) const;
 	/// Whether someone patrols the border, and not something the player chose.
 	static bool is_on_border(const Person *person);
 	const Territory &get_territory() const { return territory; }
@@ -551,6 +561,19 @@ private:
 	void set_inside(Person *person, bool inside);
 	bool works_indoors(const Person *person) const;
 	void decide_patrol(Person *person);
+
+	// town_walls.cpp
+	void walk_wall(Person *person, Place *was_in);
+	bool climb_wall(Person *person, const WallWalk &walk, int run);
+	Place *find_seat(const Person *person, const WallWalk &walk, int piece, std::vector<Vector3> &way) const;
+	Creature *find_wall_target(const Person *person) const;
+	std::vector<Vector3> get_way_down(const Vector3 &here);
+	std::vector<Vector3> find_way_from(const Fighter *fighter, const Vector3 &goal);
+	void show_ladder(Place *place);
+	void leave_wall(Place *place);
+	void advance_walls(const std::vector<Creature *> &attackers);
+	static bool stands_on_wall(const Person *person);
+	static bool can_reach(const Creature *creature, const Person *person);
 	void decide(Person *person);
 	void decide_work(Person *person, const Place *was_in);
 	bool find_way(Person *person, const Vector3 &goal);

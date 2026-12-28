@@ -1952,6 +1952,31 @@ def wall_tower_3(m):
     flag(m, 0, y + 0.2, 0, 3.0, 1.1)
 
 
+def ladder(m, foot, y, z):
+    """Leans on the inside of a wall, from foot metres behind its middle up to a height."""
+    for x in (-0.24, 0.24):
+        m.beam((x, 0, -foot), (x, y, -z), 0.07, 0.09)
+    steps = round(y / 0.32)
+    for k in range(1, steps):
+        t = k / steps
+        m.beam((-0.27, y * t, -foot + (foot - z) * t), (0.27, y * t, -foot + (foot - z) * t), 0.05, ends=False)
+
+
+@building
+def wall_ladder_1(m):
+    ladder(m, 1.75, 2.0, 1.14)
+
+
+@building
+def wall_ladder_2(m):
+    ladder(m, 1.8, 3.65, 0.92)
+
+
+@building
+def wall_ladder_3(m):
+    ladder(m, 2.0, 5.2, 1.02)
+
+
 def wooden_gate(m, angle):
     """Its two leaves are turned by an angle."""
     palisade(m, -3, -1.5, 2.7, 0.15)
@@ -1967,6 +1992,13 @@ def wooden_gate(m, angle):
                 m.box(-s * 0.6, y, 0.07, 1.16, 0.12, 0.05, "timber", skip="b")
     m.tube((-1.95, 3.4, 0), (1.95, 3.4, 0), 0.16, sides=7, caps="ab")
     m.box(0, 3.55, 0, 3.2, 0.1, 1.0, "planks", skip="")
+    for s in (-1, 1):  # steps from the ledge of the wall up to the bridge
+        for z in (-0.95, -0.4):
+            m.beam((s * 3, 1.33, z), (s * 1.5, 3.56, z), 0.07, 0.16)
+        for k in range(8):
+            t = (k + 0.5) / 8
+            m.box(s * (3 - 1.5 * t), 1.4 + 2.2 * t, -0.675, 0.24, 0.05, 0.6, "planks", skip="")
+        m.tube((s * 2.3, 0, -0.95), (s * 2.3, 2.3, -0.95), 0.08, sides=6)
     shield(m, 0, 3.05, 0.2, 0.36)
     flag(m, 1.45, 3.9, 0, 1.3, 0.75)
 

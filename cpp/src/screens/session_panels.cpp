@@ -86,7 +86,7 @@ void Session::build() {
 	unit_tree(all);
 	top_bar(all);
 
-	static const char *ASKS[] = { "", "Click a place or your border, or draw a box over a part of the border", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up", "Click an animal or monster to attack, or draw a box over a group" };
+	static const char *ASKS[] = { "", "Click a place, a wall or your border, or draw a box over a part of the border", "Click a building or someone to guard, or draw a box over a group", "Click a building to work on", "Click where the flare goes up", "Click an animal or monster to attack, or draw a box over a group" };
 	const auto get_ask = [this] { return placement ? placement->get_advice() : String(ASKS[aim]); };
 	const String ask = get_ask();
 	if (!ask.is_empty()) {
@@ -583,6 +583,10 @@ void Session::place_details(Control *panel, Place *place) {
 	if (place->needs_work() || forge || rules.has("task")) {
 		value_row(panel, 28, [place, forge] { return String(place->needs_work() ? "Builders" : forge ? "Smiths" : "People"); }, [count, room] { return itos(count()) + "/" + itos(room); }, LEARNING, [count, room] { return (float)count() / MAX(room, 1); });
 	}
+	if (place->built && !place->needs_work() && place->node->is_wall()) {
+		value_row(panel, 28, [] { return String("Guards"); }, [town, place] { return itos(town->count_wall_guards(place)) + "/" + itos(town->get_wall_room(place)); }, LEARNING, [town, place] { return (float)town->count_wall_guards(place) / MAX(town->get_wall_room(place), 1); });
+		ui::hint(ui::group(panel, Rect2(105, 28, 115, 22)), []() -> ui::Hint { return { "Guards on the wall", KEY_NONE, "Select people, press Patrol and click the wall. They walk on top of it and of every wall and gate that is linked to it, but can't get to another one. In an attack they go into its towers. The longer it is, the more have room." }; });
+	}
 	if (place->built) {
 		const auto get = [town, place] { return town->get_resistance(place); };
 		value_row(panel, 51, [] { return String("Resistance"); }, [get] { return itos(get().points); }, RESISTANCE, [get] { return get().share; });
@@ -836,7 +840,7 @@ void Session::commands(Control *panel) {
 		list.push_back({ ui::hud_picture("repair"), "Build", KEY_J, "Then click a building site or a damaged building.", [this] { set_aim(REPAIR); }, aim == REPAIR });
 		list.push_back({ ui::icon("back_to_work"), "Back to work", KEY_Y, "They go on with what they did before.", [this] { back_to_work(); } });
 		list.push_back({ ui::icon("guard"), "Guard", KEY_G, "Then click a building or someone. They stay with them.", [this] { set_aim(GUARD); }, aim == GUARD });
-		list.push_back({ ui::icon("patrol"), "Patrol", KEY_P, "Then click your border to have them walk all of it, or draw a box over the part they are in charge of. Or click a place: they go there and back. Hold Shift and click more places for a round.", [this] { set_aim(PATROL); }, aim == PATROL });
+		list.push_back({ ui::icon("patrol"), "Patrol", KEY_P, "Then click your border to have them walk all of it, or draw a box over the part they are in charge of. Or click a wall: they walk on top of it and of all that is linked to it. Or click a place: they go there and back. Hold Shift and click more places for a round.", [this] { set_aim(PATROL); }, aim == PATROL });
 	} else if (!selected.places.empty()) {
 		const std::vector<Place *> places = selected.places;
 		if (std::any_of(places.begin(), places.end(), [this](const Place *place) { return !game->town->get_inside(place).empty(); })) {

@@ -52,6 +52,7 @@ struct Person : Fighter {
 	Person *guarded = nullptr; // on patrol: whom they stay with
 	std::vector<Vector3> patrol_stops; // on patrol: they go round these, the first is where they began
 	size_t patrol_next = 0; // the stop they go to
+	bool on_walls = false; // on patrol: on top of the wall of chosen_place and all that is linked to it
 	BorderPart border_part; // on patrol without all these: the part of the border they are in charge of
 	int border_next = -1; // the stop on it that they go to. Below 0 they still have to choose one.
 	String earlier_task; // they go back to it after a building or an order. Empty when there is none.
@@ -60,6 +61,7 @@ struct Person : Fighter {
 	String last_task; // before they were stopped
 	Source *last_source = nullptr;
 	Place *last_place = nullptr;
+	bool last_on_walls = false;
 	bool ready = false; // for a new class. Looked up again as time goes on.
 	bool gone = false; // dead. Kept, because a screen may still show them.
 
@@ -80,6 +82,7 @@ struct Person : Fighter {
 	double seconds = 0; // left of this stage
 	double rate = 1; // how fast they work
 	Vector3 home, facing; // where they idle, and what they look at while working
+	Vector3 wall_behind; // on a wall: the end of the piece that they came from
 	bool inside = false; // in a building, so nobody sees them
 	bool in_open = false; // inside means at a machine that hides nobody
 	bool runs = false; // home, from an enemy
@@ -107,6 +110,9 @@ struct Person : Fighter {
 	double get_stat(int stat) const override;
 	bool can_be_hurt() const override { return !gone && (!inside || in_open); }
 	Person *as_person() override { return this; }
+
+	/// On top of a wall or a ladder, where only arrows and those with wings come.
+	bool is_up() const { return !inside && get_position().y > 0.3; }
 
 	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone && !enemy; }
 	PersonClass get_class() const { return PersonClass::find(title); }

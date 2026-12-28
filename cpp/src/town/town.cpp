@@ -334,7 +334,11 @@ void Town::find_paths() {
 		}
 	}
 	for (const std::unique_ptr<Person> &person : people) { // their way may be closed now
-		if (person->stage == Person::WALKING && !person->way.empty()) {
+		if (person->stage == Person::WALKING && !person->way.empty() && person->way.back().y > 0.3) { // to the top of a wall, where nothing closes
+			if (!stands_on_wall(person.get())) {
+				decide(person.get());
+			}
+		} else if (person->stage == Person::WALKING && !person->way.empty()) {
 			const Vector3 goal = person->way.back(); // a copy, because walk() replaces the way
 			walk(person.get(), goal);
 		}
@@ -448,6 +452,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 			person->last_task = aside ? person->earlier_task : person->task;
 			person->last_source = aside ? person->earlier_source : person->chosen_source;
 			person->last_place = aside ? person->earlier_place : person->chosen_place;
+			person->last_on_walls = !aside && person->on_walls;
 		}
 		person->steps.clear();
 		person->task = task;
@@ -455,6 +460,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 		person->chosen_place = place;
 		person->guarded = nullptr;
 		person->patrol_stops.clear();
+		person->on_walls = false;
 		person->border_next = -1;
 		person->earlier_task = "";
 		person->trains = false;
@@ -508,7 +514,7 @@ struct Earlier {
 };
 
 Earlier remember(const Person *person) {
-	if (person->task == "build" || person->task == "forge" || person->task == "fetch" || person->guarded || !person->patrol_stops.empty()) {
+	if (person->task == "build" || person->task == "forge" || person->task == "fetch" || person->guarded || person->on_walls || !person->patrol_stops.empty()) {
 		return { person->earlier_task, person->earlier_source, person->earlier_place, person->trains };
 	}
 	return { person->task, person->chosen_source, person->chosen_place, person->trains };
@@ -648,7 +654,7 @@ void Town::begin_patrol(Person *person, const std::vector<Vector3> &stops) {
 /// One more stop for someone who patrols, or who will. Returns false for the others.
 bool Town::add_stop(Person *person, const Vector3 &stop) {
 	if (!person->steps.empty()) {
-		if (person->steps.back().patrol) {
+		if (person->steps.back().patrol && !person->steps.back().place) {
 			person->steps.push_back({ stop, nullptr, nullptr, true });
 			return true;
 		}
@@ -705,6 +711,9 @@ String Town::describe(const Person *person) const {
 	}
 	if (person->task == "patrol" && person->guarded) {
 		return "Guards " + Person::with_article(person->guarded->title);
+	}
+	if (person->on_walls) {
+		return person->inside ? String("Guards a wall tower") : stands_on_wall(person) ? String("Patrols on the wall") : String("Goes up on the wall");
 	}
 	if (person->task == "patrol" && person->chosen_place) {
 		return "Guards the " + String(Rules::get_building(person->chosen_place->node->get_kind())["name"]).to_lower();
@@ -818,8 +827,14 @@ bool Town::take_step(Person *person) {
 		return false;
 	}
 	const Person::Step next = person->steps[0];
+	if (next.patrol && next.place) {
+		const std::vector<Person::Step> others(person->steps.begin() + 1, person->steps.end());
+		patrol_wall({ person }, next.place);
+		person->steps = others;
+		return true;
+	}
 	if (next.patrol) { // all stops in a row make one round
-		const auto end = std::find_if(person->steps.begin(), person->steps.end(), [](const Person::Step &step) { return !step.patrol; });
+		const auto end = std::find_if(person->steps.begin(), person->steps.end(), [](const Person::Step &step) { return !step.patrol || step.place; });
 		const std::vector<Person::Step> others(end, person->steps.end());
 		std::vector<Vector3> stops;
 		for (auto step = person->steps.begin(); step != end; step++) {
@@ -871,6 +886,10 @@ void Town::back_to_work(const std::vector<Person *> &group) {
 		}
 		if (person->task == "idle" && !person->last_task.is_empty()) {
 			const bool there = !person->last_place || !person->last_place->gone;
+			if (person->last_on_walls && there) {
+				patrol_wall({ person }, person->last_place);
+				continue;
+			}
 			set_task({ person }, person->last_task, person->last_source, there ? person->last_place : nullptr);
 		} else if (person->gathering || person->stage == Person::RESTING) {
 			person->gathering = false;
@@ -1088,6 +1107,7 @@ void Town::remove(Place *place, bool lost) {
 	const auto here = std::find_if(places.begin(), places.end(), [&](const std::unique_ptr<Place> &other) { return other.get() == place; });
 	cancelled.push_back(std::move(*here));
 	places.erase(here);
+	leave_wall(place);
 	if (!place->built && place->on_wall && Building::is_gate(place->node->get_kind())) { // the wall that was there stays
 		Building *wall = memnew(Building);
 		wall->set_kind(place->node->get_line());
