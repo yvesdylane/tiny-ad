@@ -10,7 +10,6 @@ using namespace godot;
 namespace {
 
 const Vector3 UP = Vector3(0, 1, 0);
-const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 
 Dictionary get_rules() {
 	return Rules::get("monster_towns");
@@ -132,7 +131,7 @@ void Town::found_monster_town(const String &people, int stage) {
 	group->kind = kind.id;
 	group->home = home;
 	group->stage = stage;
-	const Vector3 way = SQUARE - home; // the gate looks towards the player's town
+	const Vector3 way = get_square() - home; // the gate looks towards the player's town
 	group->turn = Math::atan2(way.x, way.z);
 	show_lair(group);
 	build_monster_town(group);
