@@ -942,6 +942,11 @@ void Session::draw_selection(Control *canvas) const {
 			draw_ring(canvas, get_circle(camera, place, 1.6, 20), PLAYER);
 		}
 	}
+	for (const std::unique_ptr<Place> &place : game->town->places) { // where another tower can't stand
+		if (placement && place->node->get_kind() == placement->get_kind() && Rules::get_building(placement->get_kind()).has("alone") && !camera->is_position_behind(place->node->get_position())) {
+			canvas->draw_polyline(get_circle(camera, place->node->get_position(), game->town->get_tower_reach(place.get()), 72), Color(1, 0.3, 0.2, 0.8), 2, true);
+		}
+	}
 	for (const Place *place : selected.places) {
 		if (!place->gone && !camera->is_position_behind(place->node->get_position())) {
 			draw_ring(canvas, get_plot(camera, place), PLAYER);

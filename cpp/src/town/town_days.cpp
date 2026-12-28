@@ -137,6 +137,9 @@ void Town::learn(Person *person, double days) {
 	if (has_nothing_to_do(person)) {
 		return; // nothing to learn from an empty anvil
 	}
+	if (person->task == "man" && person->place && Dictionary(Rules::get_building(person->place->node->get_kind()).get("shoots", Dictionary())).has("own")) {
+		return; // only their shots teach them something
+	}
 	if (person->enemy && !stalks(person)) { // a real fight teaches the weapon
 		const Dictionary weapon = person->get_weapon();
 		String news;
