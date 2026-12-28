@@ -10,7 +10,6 @@ using namespace godot;
 namespace {
 
 const Vector3 UP = Vector3(0, 1, 0);
-const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 
 Dictionary get_rules() {
 	return Rules::get("monster_towns");

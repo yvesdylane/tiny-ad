@@ -1,11 +1,11 @@
 {
-	"about": "The maps that a new game can be played on. size: how wide the round map is; a start can add some (more_land in starts.json). danger: 0 to 5. creatures: how many groups of each kind. towns: the stage of each town of monsters, 1 camp, 2 village, 3 stronghold. land: forests, single trees and bushes for each piece of land of 100 x 100, how many trees a forest has and of which kinds, and how many deposits the whole map has. wall: the level of the wall that already stands around the town, on very hard maps. with: what is different when the game begins with this start.",
+	"about": "The maps that a new game can be played on. size: how wide the round map is; a start can add some (more_land in starts.json). danger: 0 to 5. creatures: how many groups of each kind. towns: the stage of each town of monsters, 1 camp, 2 village, 3 stronghold. land: forests, single trees and bushes for each piece of land of 100 x 100, how many trees a forest has and of which kinds, and how many deposits the whole map has. begin: how far from the middle of the map the town begins, as parts of the size of the map, on any side. Without it the town begins in the middle. wall: the level of the wall that already stands around the town, on very hard maps. with: what is different when the game begins with this start.",
 	"map_order_about": "Those that can be chosen.",
 	"map_order": ["valley", "meadows", "goblins", "wolves", "centaurs", "marsh", "orcs", "dragon", "wild"],
 	"maps": {
 		"valley": {
 			"name": "Green Valley", "danger": 2, "size": 640,
-			"about": "Wide land with forests, and a bit of everything that lives in them.",
+			"begin": [0.14, 0.26], "about": "Wide land with forests, and a bit of everything that lives in them.",
 			"creatures": { "hare": 5, "deer": 4, "sheep": 3, "boar": 3, "horse": 2, "aurochs": 1, "bear": 2, "wolf": 2, "rat": 1, "spider": 2, "griffin": 1, "minotaur": 1, "forest_guardian": 1, "stone_giant": 1 },
 			"towns": { "goblin": [1], "lizardfolk": [1] },
 			"land": { "forests": 2.2, "trees": [8, 24], "kinds": ["oak", "oak", "pine", "young_tree"], "single": 4, "bushes": 0.35, "stone": 9, "iron": 7 },
@@ -23,42 +23,42 @@
 		},
 		"goblins": {
 			"name": "Goblin Woods", "danger": 3, "size": 640,
-			"about": "Four towns of goblins, and more bands between them. They all want your food.",
+			"begin": [0.32, 0.36], "about": "Four towns of goblins, and more bands between them. They all want your food.",
 			"creatures": { "hare": 5, "deer": 4, "sheep": 3, "boar": 4, "rat": 3, "wolf": 1, "goblin": 4, "stone_giant": 1 },
 			"towns": { "goblin": [2, 1, 1, 1] },
 			"land": { "forests": 2.2, "trees": [10, 24], "kinds": ["oak", "oak", "young_tree"], "single": 5, "bushes": 0.4, "stone": 9, "iron": 8 }
 		},
 		"wolves": {
 			"name": "Wolf Forest", "danger": 3, "size": 640,
-			"about": "Deep pine forest. Nobody goes out alone, as the packs hunt those who are few.",
+			"begin": [0.14, 0.24], "about": "Deep pine forest. Nobody goes out alone, as the packs hunt those who are few.",
 			"creatures": { "hare": 6, "deer": 8, "boar": 4, "bear": 4, "wolf": 10, "spider": 2, "forest_guardian": 1 },
 			"towns": {},
 			"land": { "forests": 4.6, "trees": [14, 30], "kinds": ["pine", "pine", "pine", "oak"], "single": 9, "bushes": 0.3, "stone": 8, "iron": 7 }
 		},
 		"centaurs": {
 			"name": "Centaur Plains", "danger": 2, "size": 800,
-			"about": "Open grass with great herds and few trees. The centaurs trade with those who keep their distance.",
+			"begin": [0.32, 0.36], "about": "Open grass with great herds and few trees. The centaurs trade with those who keep their distance.",
 			"creatures": { "hare": 7, "deer": 5, "sheep": 4, "horse": 7, "aurochs": 5, "wolf": 2, "griffin": 2, "centaur": 2 },
 			"towns": { "centaur": [2, 1, 1] },
 			"land": { "forests": 0.35, "trees": [6, 14], "kinds": ["olive", "oak", "young_tree"], "single": 1.6, "bushes": 0.4, "stone": 12, "iron": 10 }
 		},
 		"marsh": {
 			"name": "Hydra Marsh", "danger": 4, "size": 640,
-			"about": "Lizardfolk and spiders, and a hydra on the best black earth.",
+			"begin": [0.16, 0.28], "about": "Lizardfolk and spiders, and a hydra on the best black earth.",
 			"creatures": { "hare": 5, "sheep": 4, "deer": 3, "boar": 3, "rat": 4, "spider": 7, "hydra": 1 },
 			"towns": { "lizardfolk": [2, 1, 1] },
 			"land": { "forests": 1.3, "trees": [6, 16], "kinds": ["olive", "young_tree", "oak"], "single": 7, "bushes": 0.9, "stone": 8, "iron": 7 }
 		},
 		"orcs": {
 			"name": "Orc Border", "danger": 4, "size": 800,
-			"about": "Three orc towns send attacks, and a minotaur roams between them. Build walls early.",
+			"begin": [0.32, 0.36], "about": "Three orc towns send attacks, and a minotaur roams between them. Build walls early.",
 			"creatures": { "hare": 6, "deer": 5, "sheep": 3, "boar": 5, "bear": 3, "wolf": 3, "orc": 2, "minotaur": 1 },
 			"towns": { "orc": [2, 1, 1] },
 			"land": { "forests": 1.3, "trees": [8, 20], "kinds": ["oak", "pine", "pine"], "single": 3, "bushes": 0.3, "stone": 12, "iron": 12 }
 		},
 		"dragon": {
 			"name": "Dragon Land", "danger": 5, "wall": 1, "size": 800,
-			"about": "A dragon, a stone giant, and griffins on every side. Much stone and iron, little wood. A wall already stands around your town.",
+			"begin": [0.32, 0.36], "about": "A dragon, a stone giant, and griffins on every side. Much stone and iron, little wood. A wall already stands around your town.",
 			"creatures": { "hare": 6, "deer": 4, "sheep": 5, "aurochs": 2, "bear": 5, "spider": 3, "griffin": 6, "stone_giant": 1, "dragon": 1 },
 			"towns": { "goblin": [2] },
 			"land": { "forests": 0.6, "trees": [6, 16], "kinds": ["pine", "pine", "young_tree"], "single": 2, "bushes": 0.25, "stone": 18, "iron": 18 }

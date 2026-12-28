@@ -9,7 +9,6 @@ using namespace godot;
 namespace {
 
 const Vector3 UP = Vector3(0, 1, 0);
-const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 const float BITE = 0.5; // the part of a creature's blow after which it hits
 const float THIEF = 0.6; // so much nearer someone with a load seems to a thief
 const float SLACK = 1.5; // how far someone can step back from a blow that has begun
@@ -130,7 +129,7 @@ Vector3 Town::find_home(const CreatureKind &kind, bool anywhere) const {
 		if (wrong >= least) {
 			continue;
 		}
-		const std::vector<Vector3> way = paths.find(SQUARE, spot);
+		const std::vector<Vector3> way = paths.find(get_square(), spot);
 		if (!way.empty() && way.back().distance_to(spot) < 4) {
 			least = wrong;
 			best = spot;
@@ -734,7 +733,7 @@ void Town::come_back(Creature *creature) {
 	}
 	const float edge = get_map_size() * get_wild("map_part") * 1.1;
 	const Vector3 way = group->home / MAX(MAX(Math::abs(group->home.x), Math::abs(group->home.z)), 1.0f);
-	const Vector3 place = paths.get_open_place(keep_on_map(way * edge, 0.5));
+	const Vector3 place = paths.get_open_place(keep_on_map((way.length() < 0.5 ? Vector3(1, 0, 0) : way) * edge, 0.5));
 	creature->health = creature->get_stat(0);
 	creature->slain = false;
 	creature->breath = creature->kind->breath;

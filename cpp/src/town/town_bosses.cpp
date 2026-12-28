@@ -13,7 +13,6 @@ using namespace godot;
 namespace {
 
 const Vector3 UP = Vector3(0, 1, 0);
-const Vector3 SQUARE = Vector3(0, 0, -14); // in front of the town centre
 const float NOTICE = 10; // how far outside an area people notice it
 const double BREATH = 2.6, BURNS = 1.1; // seconds that a dragon breathes fire, and until it burns
 
@@ -26,14 +25,14 @@ Vector3 get_front(const Creature *creature, const Vector3 &goal) {
 
 // Areas
 
-/// A wide open place far from the town, best at this part of the way to the edge of the round map.
+/// A wide open place far from the town, at least this part of half the map away from it.
 Vector3 Town::find_area(float area, float part) const {
 	const float reach = get_map_size() * (double)Rules::get("wild")["map_part"] - area * 0.4f;
 	Vector3 best = Vector3(0, 0, reach);
 	double least = 1e9;
 	for (int i = 0; i < 400; i++) {
-		const Vector3 spot = Vector3(reach * Math::sqrt(random->randf_range(0.2, 1)), 0, 0).rotated(UP, random->randf_range(0, Math::TAU));
-		double wrong = MAX(area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + Math::abs(reach * part - spot.length()) * 0.1;
+		const Vector3 spot = Vector3(reach * Math::sqrt(random->randf()), 0, 0).rotated(UP, random->randf_range(0, Math::TAU));
+		double wrong = MAX(area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + MAX(reach * part - spot.distance_to(get_beginning()), 0.0f) * 0.1;
 		for (int k = 0; k < 12; k++) {
 			for (const float beyond : { 2.0f, 6.0f, 10.0f }) { // guards walk along the border
 				wrong += territory.has(spot + Vector3(area + beyond, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
@@ -53,7 +52,7 @@ Vector3 Town::find_area(float area, float part) const {
 		if (wrong >= least) {
 			continue;
 		}
-		const std::vector<Vector3> way = paths.find(SQUARE, spot);
+		const std::vector<Vector3> way = paths.find(get_square(), spot);
 		if (!way.empty() && way.back().distance_to(spot) < 5) {
 			least = wrong;
 			best = spot;

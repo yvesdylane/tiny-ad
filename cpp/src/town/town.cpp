@@ -129,7 +129,16 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 	const Array list = start["people_list"];
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
-		if (NatureObject *nature = Object::cast_to<NatureObject>(nodes[i])) {
+		Node3D *node = Object::cast_to<Node3D>(nodes[i]);
+		if (Object::cast_to<WorldModel>(node) || Object::cast_to<Citizen>(node)) {
+			node->set_position(node->get_position() + get_beginning());
+			if (is_round() && !is_on_map(node->get_position())) { // the town lies near the edge
+				world->remove_child(node);
+				memdelete(node);
+				continue;
+			}
+		}
+		if (NatureObject *nature = Object::cast_to<NatureObject>(node)) {
 			add_source(nature);
 			continue;
 		}
@@ -1644,7 +1653,7 @@ void Town::show_ground() {
 	ERR_FAIL_NULL(ground);
 	const float reach = get_map_size() * 1.2;
 	const int side = Math::ceil(reach / WORN_DETAIL);
-	const Vector2 square = Vector2(0, -14); // in front of the town centre
+	const Vector2 square = flat(get_square());
 	PackedByteArray mask;
 	mask.resize(side * side);
 	mask.fill(0);
@@ -1665,7 +1674,7 @@ void Town::show_ground() {
 	const auto wear_spot = [&](const Vector2 &center, float most, float inner, float outer) {
 		wear(Rect2(center, Vector2()).grow(outer), [&](const Vector2 &point) { return most * (1.0f - Math::smoothstep(inner, outer, point.distance_to(center))); });
 	};
-	wear_path(square, Vector2(0, -reach / 2), 1, 1.5, 5, Rect2(-reach / 2, -reach / 2, reach, reach));
+	wear_path(square, Vector2(square.x, -reach / 2), 1, 1.5, 5, Rect2(-reach / 2, -reach / 2, reach, reach));
 	wear_spot(square, 1, 5, 13);
 	for (const std::unique_ptr<Place> &place : places) {
 		const String kind = place->node->get_kind();

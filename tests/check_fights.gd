@@ -56,6 +56,7 @@ func try_fight(name: String, fight: Array) -> Dictionary:
 	seed(name.hash())
 	DirAccess.remove_absolute("user://story.save")
 	await open()
+	await click("296,256") # Quiet Meadows, where the town is in the middle
 	await click("800,254") # a town centre
 	await wait(0.5)
 	while not root.get_camera_3d():

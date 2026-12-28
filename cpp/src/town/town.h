@@ -472,6 +472,10 @@ public:
 	float get_map_size() const { return start["map_size"]; }
 	/// The maps that can be chosen are round. The small one of older stories is square.
 	bool is_round() const { return land.has("map"); }
+	/// Where the town began. The map lies around 0, and the town may be anywhere on it.
+	Vector3 get_beginning() const { return land.get("begin", Vector3()); }
+	/// The open place in front of the first town centre.
+	Vector3 get_square() const { return get_beginning() + Vector3(0, 0, -14); }
 	bool is_on_map(const Vector3 &place, float share = 0.47) const;
 	Vector3 keep_on_map(const Vector3 &place, float share) const;
 

@@ -48,6 +48,10 @@ func check_map(map: String, start: String, rules: Dictionary, starts: Dictionary
 	check("%d wide, made in %d ms, %d things to take from" % [size, began, saved.nature.size()], size >= rules.size and began < 6000)
 	check("%d of each resource" % wealth, RESOURCES.all(func(name: String) -> bool: return saved.stock[name] == wealth))
 
+	var begin: Array = rules.get("begin", [0, 0])
+	var away: float = saved.land.begin.length() / size
+	check("the town begins %.2f of the map from its middle" % away, away >= minf(begin[0], 0.46 - 80 / size) - 0.01 and away <= begin[1] + 0.01 and saved.places[0].position.distance_to(saved.land.begin) < 10)
+
 	var groups := {}
 	var towns := {}
 	var outside := 0
@@ -75,7 +79,7 @@ func check_map(map: String, start: String, rules: Dictionary, starts: Dictionary
 	var gates := walls.filter(func(place: Dictionary) -> bool: return place.kind == "gate").size()
 	check("%d pieces of wall, %d gates" % [walls.size(), gates], gates == (4 if rules.has("wall") else 0) and walls.is_empty() != rules.has("wall"))
 	if walls:
-		check("the wall is closed, and its gates let people through", town.is_enclosed() and town.can_walk(Vector3(0, 0, -20), Vector3(0, 0, -100)))
+		check("the wall is closed, and its gates let people through", town.is_enclosed() and town.can_walk(saved.land.begin + Vector3(0, 0, -20), saved.land.begin + (Vector3(0, 0, -100) if saved.land.begin == Vector3.ZERO else saved.land.begin.normalized() * -100)))
 
 	began = Time.get_ticks_usec()
 	town.pass_days(1)

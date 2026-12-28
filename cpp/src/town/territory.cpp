@@ -87,14 +87,15 @@ float Territory::get_depth(const Vector2 &place) const {
 void Territory::draw_lines() {
 	float reach = 0; // of the ground, which is much smaller than a large map
 	for (const Area &area : areas) {
-		reach = MAX(reach, MAX(Math::abs(area.center.x), Math::abs(area.center.y)) + area.radius);
+		reach = MAX(reach, MAX(Math::abs(area.center.x - middle.x), Math::abs(area.center.y - middle.z)) + area.radius);
 	}
-	const int size = Math::ceil(2 * MIN(reach, half) / SQUARE) + 3;
+	const int size = Math::ceil(2 * reach / SQUARE) + 3;
 	const float start = -SQUARE * (size - 1) / 2;
+	const Vector3 corner_place = middle + Vector3(start, 0, start);
 	std::vector<float> depths(size * size);
 	for (int y = 0; y < size; y++) {
 		for (int x = 0; x < size; x++) {
-			depths[y * size + x] = get_depth(Vector2(start + x * SQUARE, start + y * SQUARE));
+			depths[y * size + x] = get_depth(Vector2(corner_place.x + x * SQUARE, corner_place.z + y * SQUARE));
 		}
 	}
 	// Each side of a square has a number: twice that of its first corner, and one more when it goes down.
@@ -121,7 +122,7 @@ void Territory::draw_lines() {
 		for (int side = first; next[side] >= 0;) {
 			const int a = side / 2, b = side % 2 ? a + size : a + 1;
 			const float share = depths[a] / (depths[a] - depths[b]);
-			line.push_back(Vector3(start + (a % size + (side % 2 ? 0 : share)) * SQUARE, 0, start + (a / size + (side % 2 ? share : 0)) * SQUARE));
+			line.push_back(corner_place + Vector3(a % size + (side % 2 ? 0 : share), 0, a / size + (side % 2 ? share : 0)) * SQUARE);
 			const int following = next[side];
 			next[side] = -1;
 			side = following;
