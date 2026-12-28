@@ -304,7 +304,8 @@ public:
 	void pay(const Dictionary &cost, int sign = 1); // -1 gives it back
 
 	/// Gives a task, to do at a certain place or wherever it is best.
-	void set_task(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
+	/// On the player's word they leave everything for it, else they bring in their load first.
+	void set_task(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr, bool at_once = true);
 	/// The task of those who are sent to this source or building. Empty when there is nothing to do.
 	static String find_task_at(const Source *source, const Place *place);
 	/// Sends people to work at a source or building.
@@ -472,7 +473,7 @@ private:
 
 	// town_work.cpp
 	void assign(const std::vector<Person *> &group, const String &task, Source *source = nullptr, Place *place = nullptr);
-	void start_work(const std::vector<Person *> &group);
+	void start_work(const std::vector<Person *> &group, bool at_once = false);
 	void begin_task(const std::vector<Person *> &group, const String &task, Source *source, Place *place);
 	String find_order_at(const Source *source, const Place *place) const;
 	static bool is_free(const Person *person);
@@ -503,6 +504,7 @@ private:
 	void finish(Person *person);
 	void work_steadily(Person *person, double seconds);
 	void hold(Person *person, const String &resource, int amount);
+	void show_load(Person *person);
 	void add_leather(double amount);
 	double spare_leather = 0; // less than a whole one
 	static Node3D *make_load(const String &resource);

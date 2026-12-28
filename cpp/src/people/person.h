@@ -82,6 +82,9 @@ struct Person : Fighter {
 	bool was_told = false; // to fight, so they go on until there is no enemy left
 	Vector3 post; // where they began to fight, and don't go too far from
 	bool cuts = false; // takes meat, with a knife
+	bool at_once = false; // on the way to what the player just told them. Even their load comes later.
+	bool breaks_off = false; // that order took them out of a fight, so they don't hit back
+	bool put_down = false; // their load lies beside them while they work
 	bool delivering = false, gathering = false, refusing = false;
 	String load; // the resource they carry
 	int load_amount = 0;

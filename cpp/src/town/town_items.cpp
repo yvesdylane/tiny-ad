@@ -199,7 +199,7 @@ void Town::show_items(Person *person) {
 		book->set_kind("carried_book");
 		person->node->equip("left_hand", book);
 	}
-	if (person->load_amount > 0) {
+	if (person->load_amount > 0 && !person->put_down) {
 		if (person->load != "food") {
 			person->node->equip("right_hand", make_load(person->load));
 		} else if (person->worn.is_empty()) {

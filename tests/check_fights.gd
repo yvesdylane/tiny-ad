@@ -38,6 +38,10 @@ const FIGHTS := {
 
 
 func run() -> void:
+	if OS.get_environment("XDG_DATA_HOME").is_empty(): # never over the player's own story
+		print("WRONG: set XDG_DATA_HOME to a folder of its own first")
+		quit(1)
+		return
 	root.size = Vector2i(1920, 1080)
 	var names: Array = OS.get_cmdline_user_args()
 	for fight: String in names if not names.is_empty() else FIGHTS.keys():

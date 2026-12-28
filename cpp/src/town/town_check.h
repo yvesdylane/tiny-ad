@@ -22,6 +22,10 @@ public:
 	void set_person(int number, const Dictionary &values);
 	void set_task(const PackedInt32Array &group, const String &task);
 	void send(const PackedInt32Array &group, int place);
+	/// Sends them to a tree, bush, deposit or animal, by its name in the scene.
+	void send_to_source(const PackedInt32Array &group, const String &name);
+	void gather(const PackedInt32Array &group, const Vector3 &goal);
+	void patrol(const PackedInt32Array &group, const Vector3 &goal);
 	void send_to_school(int number, int days);
 	/// Returns what is missing, or nothing when it stands now, finished at once.
 	String build(const String &kind, const Vector3 &position, int level, bool finish);

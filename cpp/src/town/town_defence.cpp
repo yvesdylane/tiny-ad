@@ -186,7 +186,7 @@ void Town::advance_towers(double delta) {
 		}
 		if (get_health_share(place) <= (double)rules["leave_at"]) {
 			tell("Everyone leaves the " + String(Rules::get_building(place->node->get_kind())["name"]).to_lower() + " before it falls");
-			set_task(inside, "idle");
+			set_task(inside, "idle", nullptr, nullptr, false);
 			continue;
 		}
 		const AABB box = place->node->get_bounds();
