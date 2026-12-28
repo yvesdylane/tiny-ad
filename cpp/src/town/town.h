@@ -381,6 +381,8 @@ public:
 	double get_damage(const Person *person, const Dictionary &weapon) const;
 	double get_armour(const Person *person) const;
 	int count_archers(const Place *place) const;
+	/// The tower whose arrows already protect this place, so that no other one of its kind can stand there. Or nullptr.
+	const Place *find_guard_tower(const String &kind, const Vector3 &position, const Place *except = nullptr) const;
 	// Siege machines. They are places too, but can go somewhere when their crew is there.
 	static bool is_machine(const Place *place);
 	/// Why a workshop can't make this one. Empty when it can.
@@ -728,6 +730,8 @@ private:
 	Creature *find_target(const Place *place, double least, double most, bool strongest) const;
 	Fighter *find_stone_target(const Place *place, double least, double most) const;
 	void advance_towers(double delta);
+	bool shoot_together(Place *place, const std::vector<Person *> &inside, const Vector3 &top, double foot);
+	void practise_shot(Person *person, double seconds);
 	void advance_defence(double delta);
 
 	// town_machines.cpp

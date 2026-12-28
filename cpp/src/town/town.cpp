@@ -1194,6 +1194,9 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 	const String line = Building::get_line(kind);
 	const bool wall = line == "wall", drawn = !line.is_empty(), paves = kind == "pavement";
 	const float apart = Rules::get_building(kind).get("apart", 0); // from other towers
+	if (find_guard_tower(kind, position, except)) {
+		return false;
+	}
 	Vector2 mine[4], within[4], theirs[4], plot = ::get_plot(kind);
 	Vector3 ends[2], other_ends[2];
 	if (drawn) {

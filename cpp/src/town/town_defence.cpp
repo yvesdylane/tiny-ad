@@ -12,7 +12,7 @@ Dictionary get_rules() {
 	return Rules::get("defence");
 }
 
-double get_farther(const Place *place, const Array &by_level) {
+double get_by_level(const Place *place, const Array &by_level) {
 	return by_level[CLAMP(place->node->get_level(), 1, (int)by_level.size()) - 1];
 }
 
@@ -20,6 +20,15 @@ double get_farther(const Place *place, const Array &by_level) {
 double get_thickness(const Place *place) {
 	const Vector2 plot = Town::get_plot(place->node);
 	return MAX(MIN(plot.x, plot.y) / 2 - 6.5, 0.0);
+}
+
+Dictionary get_bow() {
+	return Dictionary(Rules::get("fighting")["weapons"])["bow"];
+}
+
+/// Their own bow, or a plain one that lies in the tower.
+Item get_tower_bow(const Person *person) {
+	return person->held.kind == "bow" ? person->held : Item{ "bow", get_rules()["own_bow"] };
 }
 
 bool is_gate(const Place *place) {
@@ -127,14 +136,26 @@ double Town::get_tower_reach(const Place *place) const {
 	for (const Person *person : get_inside(place)) {
 		best = MAX(best, person->held.kind == "bow" ? get_tower_reach(place, person) : 0.0);
 	}
-	const double bow = Dictionary(Dictionary(Rules::get("fighting")["weapons"])["bow"])["reach"];
-	return best > 0 ? best : bow * (1 + get_effect("arrows")) * (1 + get_farther(place, shoots["farther"])) + get_thickness(place);
+	const double own = (double)get_bow()["reach"] * (1 + get_effect("arrows")) * (1 + ::get_by_level(place, shoots["farther"])) + get_thickness(place);
+	return shoots.has("own") ? MAX(best, own) : best > 0 ? best : own;
 }
 
 /// Each archer shoots as far as their bow and skill let them, and farther from up there.
 double Town::get_tower_reach(const Place *place, const Person *archer) const {
 	const Dictionary shoots = Rules::get_building(place->node->get_kind())["shoots"];
-	return get_reach(archer, archer->get_weapon()) * (1 + get_farther(place, shoots["farther"])) + get_thickness(place);
+	return archer->get_reach(get_bow(), get_tower_bow(archer)) * (1 + get_effect("arrows")) * (1 + ::get_by_level(place, shoots["farther"])) + get_thickness(place);
+}
+
+const Place *Town::find_guard_tower(const String &kind, const Vector3 &position, const Place *except) const {
+	if (!Rules::get_building(kind).has("alone")) {
+		return nullptr;
+	}
+	for (const std::unique_ptr<Place> &place : places) {
+		if (place.get() != except && !place->gone && place->node->get_kind() == kind && place->node->get_position().distance_to(position) < get_tower_reach(place.get())) {
+			return place.get();
+		}
+	}
+	return nullptr;
 }
 
 /// How many of those inside can shoot.
@@ -172,6 +193,40 @@ Fighter *Town::find_stone_target(const Place *place, double least, double most) 
 	return find_dwelling(here, most, nullptr);
 }
 
+/// A tower's own arrow, and one of everyone inside. Returns whether there was anything to shoot at.
+bool Town::shoot_together(Place *place, const std::vector<Person *> &inside, const Vector3 &top, double foot) {
+	const Dictionary bow = get_bow(), shoots = Rules::get_building(place->node->get_kind())["shoots"];
+	int count = 0;
+	const auto let_go = [&](Creature *target, double points, Person *archer) {
+		Hit hit;
+		hit.points = points;
+		hit.weapon = "bow";
+		shoot(top + Vector3(random->randf_range(-1, 1), 0, random->randf_range(-1, 1)), target, hit, archer);
+		arrows.back().age = -0.05 * count++; // one just behind the other
+	};
+	if (Creature *target = find_target(place, foot, get_tower_reach(place), false)) {
+		let_go(target, ::get_by_level(place, shoots["own"]) * get_item_bonus(), nullptr);
+	}
+	for (Person *person : inside) {
+		if (Creature *target = find_target(place, foot, get_tower_reach(place, person), false)) {
+			// They keep the pace of the tower, so what makes them faster makes their arrow stronger.
+			let_go(target, person->get_damage(bow, get_tower_bow(person)) * get_item_bonus() * (1 + person->get_bonus("shots")), person);
+			practise_shot(person, bow["seconds"]);
+		}
+	}
+	return count > 0;
+}
+
+/// Archers in a tower learn only while they shoot.
+void Town::practise_shot(Person *person, double seconds) {
+	const Dictionary bow = get_bow();
+	String news;
+	person->practise(bow["activity"], bow["skill"], seconds / (double)Rules::data()["day_seconds"], 1, 1, random, news);
+	if (!news.is_empty()) {
+		tell(news);
+	}
+}
+
 void Town::advance_towers(double delta) {
 	const Dictionary rules = get_rules();
 	for (const std::unique_ptr<Place> &one : places) {
@@ -181,10 +236,10 @@ void Town::advance_towers(double delta) {
 			continue;
 		}
 		const std::vector<Person *> inside = get_inside(place);
-		if (inside.empty()) {
+		if (inside.empty() && !shoots.has("own")) {
 			continue;
 		}
-		if (get_health_share(place) <= (double)rules["leave_at"]) {
+		if (!inside.empty() && get_health_share(place) <= (double)rules["leave_at"]) {
 			tell("Everyone leaves the " + String(Rules::get_building(place->node->get_kind())["name"]).to_lower() + " before it falls");
 			set_task(inside, "idle", nullptr, nullptr, false);
 			continue;
@@ -216,6 +271,13 @@ void Town::advance_towers(double delta) {
 			continue;
 		}
 		const double foot = get_effect("foot") > 0 ? 0.0 : (double)rules["foot"] + get_thickness(place);
+		if (shoots.has("own")) {
+			place->reload = MAX(place->reload - delta, 0.0);
+			if (place->reload <= 0) {
+				place->reload = shoot_together(place, inside, top, foot) ? (double)get_bow()["seconds"] * random->randf_range(0.95, 1.05) : 0.3; // until it looks again
+			}
+			continue;
+		}
 		int left = shoots.get("archers", 1000);
 		for (Person *person : inside) {
 			if (person->held.kind != "bow" || left-- <= 0) {
@@ -233,11 +295,7 @@ void Town::advance_towers(double delta) {
 				hit.weapon = "bow";
 				shoot(top + Vector3(random->randf_range(-1, 1), 0, random->randf_range(-1, 1)), target, hit, person);
 				person->blow = (double)weapon["seconds"] / (1 + person->get_bonus("shots")) * random->randf_range(0.95, 1.05);
-				String news;
-				person->practise(weapon["activity"], weapon["skill"], person->blow / (double)Rules::data()["day_seconds"], 1, 1, random, news);
-				if (!news.is_empty()) {
-					tell(news);
-				}
+				practise_shot(person, person->blow);
 			}
 		}
 	}
