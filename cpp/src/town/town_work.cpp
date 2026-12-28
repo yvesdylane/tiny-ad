@@ -14,6 +14,11 @@ const float ROOM = 2.6; // between people who stand
 const float STUMP_TIME = 0.3; // the part of its growing time that a felled tree is a stump
 const float TOUCH = 1.3; // from the middle of someone to a wall that they touch
 
+/// Home from an enemy, or to a tower on the wall.
+bool hurries(const Person *person) {
+	return person->runs || (person->on_walls && person->place);
+}
+
 } // namespace
 
 /// What someone brings, as others see it.
@@ -183,7 +188,7 @@ void Town::come_in(const Recruit *recruit) {
 }
 
 void Town::move(Person *person, double delta) {
-	const double speed = get_speed(person) * (person->runs ? (double)Rules::get("fighting")["run"] : 1.0);
+	const double speed = get_speed(person) * (hurries(person) ? (double)Rules::get("fighting")["run"] : 1.0);
 	const bool there = follow_way(person, speed * delta, delta * 10);
 	if (there || (person->delivering && !person->gathering && is_touching(person, person->store))) {
 		arrive(person);
@@ -217,7 +222,7 @@ void Town::walk(Person *person, const Vector3 &goal) {
 
 void Town::begin_walk(Person *person) {
 	set_inside(person, false);
-	const String gait = person->runs ? "run" : "walk";
+	const String gait = hurries(person) ? "run" : "walk";
 	if (person->stage != Person::WALKING || person->node->get_animation() != gait) {
 		person->node->set_animation(gait);
 	}

@@ -950,16 +950,18 @@ func check_wall_guards() -> void:
 	check("they are still up there in a saved story: %s" % town.look().people[0].does, town.look().people[0].on_wall and town.look().people[0].does == "Patrols on the wall")
 
 	town.bring_enemy("orc", Vector3(-10, 0, z + 9), 0)
-	town.pass_days(0.6)
-	var seats: Array = town.look().towers.filter(func(tower: Array) -> bool: return tower[0] == "wall_tower")
-	check("in an attack they fill the tower: %s" % [seats], seats[0][1] == 2)
-	var third: Array = town.look().people.slice(0, 3).filter(func(person: Dictionary) -> bool: return person.on_wall)
-	check("and the third stays on the wall", third.size() == 1)
+	var most := 0 # the orc gives up now and then, as it can't get to them, and then they come out again
+	var outside := 3
+	for i in 24:
+		town.pass_days(0.05)
+		most = maxi(most, town.look().people.slice(0, 3).filter(func(person: Dictionary) -> bool: return person.inside).size())
+		outside = mini(outside, town.look().people.slice(0, 3).filter(func(person: Dictionary) -> bool: return person.on_wall).size())
+	check("in an attack they fill the tower, and the third stays on the wall: %d, %d" % [most, outside], most == 2 and outside == 1)
 	check("the enemy can't hurt them", town.look().people.slice(0, 3).all(func(person: Dictionary) -> bool: return person.inside or person.position.y > 3))
-	town.clear_enemies()
+	town.hit("axe", 100000)
 	town.pass_days(0.8)
-	seats = town.look().towers.filter(func(tower: Array) -> bool: return tower[0] == "wall_tower")
-	check("afterwards they walk on the wall again", seats[0][1] == 0 and town.look().people.slice(0, 3).all(func(person: Dictionary) -> bool: return person.on_wall))
+	var after: Array = town.look().people.slice(0, 3)
+	check("afterwards they walk on the wall again: %s" % [after.map(func(person: Dictionary) -> String: return person.does)], after.all(func(person: Dictionary) -> bool: return person.on_wall))
 
 	watching = town.save()
 	watching.items = { "bow": [0, 9, 0, 0, 0, 0] }
