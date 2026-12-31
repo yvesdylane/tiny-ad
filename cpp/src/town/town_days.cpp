@@ -1,4 +1,4 @@
-// What days bring: food, morale, learning and growing.
+// What days bring: food, learning and growing.
 #include "town/town.h"
 #include "rules/rules.h"
 
@@ -42,6 +42,7 @@ void Town::pass_time(double seconds) {
 			show_source(source.get());
 		}
 	}
+	mourn(days);
 	const Dictionary faith = Rules::get("religion");
 	religion = MAX(religion - (double)faith["lost_per_day"] * (1 - get_effect("keeps_religion")) * days, 0.0);
 
@@ -251,54 +252,6 @@ void Town::advance_class(Person *person, const PersonClass &next) {
 	}
 }
 
-bool Town::is_in_revolt() const {
-	return morale < (int)Rules::get("morale")["revolt_under"];
-}
-
-int Town::get_morale_part(const String &part) const {
-	const Dictionary rules = Rules::get("morale");
-	if (part == "food") {
-		return Math::round(food_part);
-	}
-	if (part == "losses") {
-		return Math::round(losses);
-	}
-	if (part == "religion") {
-		return Math::round(religion * (double)rules["religion_share"]);
-	}
-	if (part == "administrator") {
-		int levels = 0;
-		for (const std::unique_ptr<Person> &person : people) {
-			levels += person->title == "Administrator" ? person->get_skill_level("knowledge") : 0;
-		}
-		return MIN(levels * (int)rules["administrator_per_level"], (int)rules["administrator_most"]);
-	}
-	if (part == "decorations") {
-		Dictionary standing;
-		for (const std::unique_ptr<Place> &place : places) {
-			if (place->built && Rules::get_building(place->node->get_kind()).has("morale")) {
-				standing[place->node->get_kind()] = (int)standing.get(place->node->get_kind(), 0) + 1;
-			}
-		}
-		const Array kinds = standing.keys();
-		int points = 0;
-		for (int i = 0; i < kinds.size(); i++) { // so many points for so many of them
-			const Array gives = Rules::get_building(kinds[i])["morale"];
-			points += (int)standing[kinds[i]] / (int)gives[1] * (int)gives[0];
-		}
-		return MIN(points, (int)rules["decorations_most"]);
-	}
-	return Math::round((double)Dictionary(start["morale_parts"]).get(part, 0) + (part == "battles" ? fame : 0.0));
-}
-
-void Town::update_morale() {
-	int total = Rules::get("morale")["start"];
-	for (const char *part : { "food", "battles", "losses", "administrator", "religion", "decorations" }) {
-		total += get_morale_part(part);
-	}
-	morale = CLAMP(total, 0, 100);
-}
-
 /// With good technology, miners come upon small deposits, and used up ones still give a little.
 void Town::find_deposits() {
 	const Dictionary rules = Rules::get("finding");
@@ -356,7 +309,6 @@ void Town::begin_day() {
 		food_part = MIN(food_part + (double)rules["good_food_step"], wanted);
 	}
 	good_food_days = hungry_days > 0 || bad ? 0 : good_food_days + 1;
-	losses = MIN(losses + (double)rules["forget_deaths"], 0.0);
 	update_morale();
 
 	const Dictionary hunger = Rules::get("hunger");
@@ -404,7 +356,7 @@ void Town::die(Person *person, const String &how) {
 	show_items(person);
 	person->node->set_animation("death"); // and lies there for a while
 	person->seconds = Rules::get("wild")["body_lies"];
-	losses += (double)Rules::get("morale")["death"] * (1 - religion / 200);
+	grieve(-(double)Rules::get("morale")["death"] * (1 - religion / 200));
 	const auto here = std::find_if(people.begin(), people.end(), [&](const std::unique_ptr<Person> &other) { return other.get() == person; });
 	dead.push_back(std::move(*here));
 	people.erase(here);

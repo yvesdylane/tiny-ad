@@ -561,6 +561,7 @@ void Town::advance_creatures(double delta) {
 		look_at_scouts();
 		look_out();
 		end_raids();
+		judge_invasions();
 		for (const std::unique_ptr<CreatureGroup> &group : groups) {
 			group->sated = MAX(group->sated - get_wild("look_every"), 0.0);
 		}
@@ -624,6 +625,9 @@ void Town::advance_creatures(double delta) {
 		}
 		if (follow_way(creature, speed * delta, delta * (flees ? 9 : 4))) {
 			if (creature->loot_amount > 0) { // safe at home
+				if (Invasion *invasion = find_invasion(creature)) {
+					invasion->robbed = true;
+				}
 				Dictionary &hoard = (creature->group->base ? creature->group->base : creature->group)->hoard;
 				hoard[creature->loot] = (int)hoard.get(creature->loot, 0) + creature->loot_amount;
 				creature->loot_amount = 0;
@@ -663,6 +667,7 @@ void Town::react(Creature *creature, Fighter *by) {
 		if (by && by->as_person()) {
 			add_leather(kind.leather);
 		}
+		lose_invader(creature);
 		if (kind.is_boss()) { // also when another one killed it
 			beat(creature);
 		}

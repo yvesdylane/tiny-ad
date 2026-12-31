@@ -327,6 +327,7 @@ void Town::send_raid(CreatureGroup *group) {
 		creature->stage = Creature::RAIDING;
 		left--;
 	}
+	begin_invasion(party);
 	tell(Person::begin_sentence((String)people["plural"]) + (raid["wants"] == Variant("food") ? " are coming for your food" : " are coming to attack your town"));
 }
 
@@ -340,6 +341,9 @@ void Town::plunder(Creature *creature, double delta) {
 	}
 	face(creature, goal, delta);
 	if (here.distance_to(goal) > 14) {
+		if (Invasion *invasion = find_invasion(creature)) {
+			invasion->kept_out = true;
+		}
 		tell("The " + (String)people["plural"] + " can't get in, and go home", "kept out " + creature->group->kind);
 		go_home(creature);
 		return;

@@ -386,6 +386,16 @@ void TownCheck::raid(int number) {
 	town->send_raid(find_town(town, number));
 }
 
+void TownCheck::hit_raiders(double points) {
+	Hit hit;
+	hit.points = points;
+	for (const std::unique_ptr<Creature> &one : town->creatures) {
+		if (one->is_alive() && town->find_invasion(one.get())) {
+			town->hurt(one.get(), hit, nullptr);
+		}
+	}
+}
+
 void TownCheck::trade(int number, int offer) {
 	town->trade(find_town(town, number), offer);
 }
@@ -460,7 +470,12 @@ Dictionary TownCheck::look() const {
 	}
 	seen["in_view"] = Array::make(visible, (int)town->creatures.size()); // creatures, and how many there are
 	seen["paved"] = town->paved_share;
-	seen["decorations"] = town->get_morale_part("decorations");
+	Dictionary mood;
+	for (const char *part : { "food", "battles", "defences", "army", "economy", "losses", "administrator", "religion", "decorations" }) {
+		mood[part] = town->get_morale_part(part);
+	}
+	seen["mood"] = mood;
+	seen["power"] = Array::make(town->measure_power(true), town->measure_power(false));
 	seen["speed"] = town->get_speed(town->people[0].get());
 	const Place *forge = town->find_forge();
 	seen["forge"] = forge ? forge->node->get_kind() : String();
@@ -612,6 +627,7 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("attack", "group", "town", "what"), &TownCheck::attack);
 	ClassDB::bind_method(D_METHOD("besiege", "machine", "town", "what"), &TownCheck::besiege);
 	ClassDB::bind_method(D_METHOD("raid", "town"), &TownCheck::raid);
+	ClassDB::bind_method(D_METHOD("hit_raiders", "points"), &TownCheck::hit_raiders);
 	ClassDB::bind_method(D_METHOD("trade", "town", "offer"), &TownCheck::trade);
 	ClassDB::bind_method(D_METHOD("place_person", "number", "position"), &TownCheck::place_person);
 	ClassDB::bind_method(D_METHOD("kill", "number"), &TownCheck::kill);

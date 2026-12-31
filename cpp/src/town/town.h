@@ -152,6 +152,11 @@ struct Resistance {
 };
 
 /// Something the player should know, shown for a moment.
+/// A loss that still hurts as much as on the first day.
+struct Grief {
+	double days = 0, points = 0; // left of the mourning, and the morale it costs
+};
+
 struct Notice {
 	String text;
 	double seconds_left;
@@ -161,7 +166,7 @@ struct Notice {
 /// tasks. All numbers are in the files of data/.
 ///
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
-/// to second, town_days.cpp food, morale and learning, town_units.cpp units and what they learn by themselves, town_technology.cpp
+/// to second, town_days.cpp food and learning, town_morale.cpp morale, town_units.cpp units and what they learn by themselves, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
 /// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_market.cpp changing resources, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_walls.cpp those who guard on top of the walls, town_sight.cpp what is known of the map, town_land.cpp the land around it, town_save.cpp the saved file.
 class Town : public Node3D {
@@ -312,8 +317,10 @@ public:
 	double get_food_per_day() const;
 	int get_extra_meal() const;
 	void give_extra_meal();
-	/// The parts that morale is made of: food, battles, losses, administrator, religion, decorations.
+	/// The parts that morale is made of: food, battles, defences, army, economy, losses, administrator, religion, decorations.
 	int get_morale_part(const String &part) const;
+	/// How strong the soldiers, their items and buildings are, or the workers, theirs and what the town knows.
+	double measure_power(bool army) const;
 	bool is_in_revolt() const;
 	/// The part of the territory with pavement. With enough of it, people walk faster there.
 	double get_paved_share() const { return paved_share; }
@@ -839,8 +846,16 @@ private:
 	void update_ready(Person *person);
 	void begin_day();
 	void find_deposits();
-	void update_morale();
 	void die(Person *person, const String &how);
+
+	// town_morale.cpp
+	void update_morale();
+	void grieve(double points);
+	void mourn(double days);
+	void begin_invasion(const CreatureGroup *group);
+	Invasion *find_invasion(const Creature *creature);
+	void lose_invader(const Creature *creature);
+	void judge_invasions();
 
 	// town_units.cpp
 	void forget_empty_units();
@@ -890,7 +905,10 @@ private:
 	std::vector<Flash> flashes;
 	double eaten = 0; // part of a food not yet taken from the stock
 	double food_part = 0, losses = 0; // of morale
-	double fame = 0; // morale for the great monsters that the town beat
+	double fame = 0; // morale for the great monsters and the towns of monsters that the town beat
+	double defended = 0; // morale for the attacks that the town beat off
+	std::vector<Grief> griefs; // the newest losses, which are not in losses yet
+	std::vector<Invasion> invasions; // that go on
 	Dictionary called_back; // field: the day someone was called back from school, who went by themselves
 	Dictionary told; // the day something was last told
 	Dictionary effects; // of what technology opened

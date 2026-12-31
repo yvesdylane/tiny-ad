@@ -19,6 +19,7 @@ func run() -> void:
 	check_starts()
 	check_saving()
 	check_raid()
+	check_morale()
 	check_towers()
 	check_growing()
 	check_breaking()
@@ -101,6 +102,58 @@ func check_raid() -> void:
 	var food: int = town.save().stock.food
 	town.pass_days(3)
 	check("they are back, with food %s" % see().hoard, see().away == 0 and see().hoard.get("food", 0) > 0 and town.save().stock.food < food)
+
+
+## What an attack, a fallen camp, a boss and deaths do to the morale.
+func check_morale() -> void:
+	print("Morale")
+	begin("orc", 3)
+	town.raid(last())
+	town.pass_days(0.02)
+	town.hit_raiders(1e6)
+	town.pass_days(0.1)
+	check("a town that kills all who attack it is proud: %s" % town.look().mood, town.look().mood.defences == 2)
+	town.begin("village", town.save())
+	check("a saved story knows it", town.look().mood.defences == 2)
+	begin("orc", 3, { "defended": 19.0 })
+	town.raid(last())
+	town.pass_days(0.02)
+	town.hit_raiders(1e6)
+	town.pass_days(0.1)
+	check("many attacks make no more than 20: %d" % town.look().mood.defences, town.look().mood.defences == 20)
+	begin("goblin", 2)
+	town.raid(last())
+	town.pass_days(3)
+	check("nobody is proud when goblins get home with the food", town.look().mood.defences == 0 and see().hoard.get("food", 0) > 0)
+	begin("goblin", 1)
+	town.thin_out(last(), 2)
+	town.pass_days(0.1)
+	check("a fallen camp gives 3", town.look().mood.battles == 3)
+	begin()
+	town.add_herd("minotaur", 1, FAR)
+	town.hit("axe", 1e6)
+	town.pass_days(0.1)
+	check("a dead minotaur gives 12: %d" % town.look().mood.battles, town.look().mood.battles == 12)
+	begin()
+	var sad: int = town.save().morale
+	town.kill(0)
+	var hurt: int = town.look().mood.losses
+	town.pass_days(2.5)
+	town.begin("village", town.save())
+	check("a death costs %d, and nobody forgets it for three days" % hurt, hurt == -5 and town.look().mood.losses == -5 and town.save().morale < sad)
+	town.pass_days(2.6)
+	check("then a little each day: %d" % town.look().mood.losses, town.look().mood.losses in [-3, -2])
+	town.pass_days(3.5)
+	check("in the end it is forgotten", town.look().mood.losses == 0)
+	var power: Array = town.look().power
+	town.build("barracks", Vector3(50, 0, 40), 1, true)
+	town.build("house", Vector3(50, 0, -40), 1, true)
+	var more: Array = town.look().power
+	check("buildings add to the power: %s, %s" % [power, more], more[0] == power[0] + 1 and more[1] == power[1] + 1)
+	town.set_field("military", 5, 0)
+	check("military power raises morale: %s" % town.look().mood, town.look().mood.army == 1)
+	town.begin("town", {})
+	check("the full town: %s, %s, morale %d" % [town.look().power, town.look().mood, town.save().morale], town.look().mood.army > 0 and town.look().mood.economy > 0)
 
 
 func check_towers() -> void:

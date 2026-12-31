@@ -538,10 +538,10 @@ func check_small_things() -> void:
 
 	for i in 11:
 		check("a flag fits", town.build("flag", Vector3(-70 + i * 4, 0, 80), 1, true) == "")
-	check("eleven flags give 2 morale", town.look().decorations == 2)
+	check("eleven flags give 2 morale", town.look().mood.decorations == 2)
 	town.build("fountain", Vector3(-60, 0, 70), 1, true)
 	town.build("fountain", Vector3(-45, 0, 70), 1, true)
-	check("all decorations give at most 5", town.look().decorations == 5)
+	check("all decorations give at most 5", town.look().mood.decorations == 5)
 
 	var known := {}
 	for name: String in town.save().nature:

@@ -50,6 +50,12 @@ Dictionary Town::save() const {
 	saved["food_part"] = food_part;
 	saved["losses"] = losses;
 	saved["fame"] = fame;
+	saved["defended"] = defended;
+	Array mourned;
+	for (const Grief &grief : griefs) {
+		mourned.push_back(Array::make(grief.days, grief.points));
+	}
+	saved["griefs"] = mourned;
 	saved["eaten"] = eaten;
 	saved["good_food_days"] = good_food_days;
 	saved["low_days"] = low_days;
@@ -315,6 +321,11 @@ void Town::restore(const Dictionary &saved) {
 	food_part = saved.get("food_part", 0);
 	losses = saved.get("losses", 0);
 	fame = saved.get("fame", 0);
+	defended = saved.get("defended", 0);
+	const Array mourned = saved.get("griefs", Array());
+	for (int i = 0; i < mourned.size(); i++) {
+		griefs.push_back({ Array(mourned[i])[0], Array(mourned[i])[1] });
+	}
 	eaten = saved.get("eaten", 0);
 	good_food_days = saved.get("good_food_days", 0);
 	low_days = saved.get("low_days", 0);

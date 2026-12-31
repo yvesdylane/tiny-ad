@@ -342,6 +342,7 @@ void Town::begin_raids() {
 				creature->stage = Creature::RAIDING;
 			}
 		}
+		begin_invasion(group);
 		tell(Person::begin_sentence(kind.name.to_lower()) + "s are coming for your food", "raid " + kind.id);
 	}
 }
@@ -370,6 +371,9 @@ void Town::raid(Creature *creature, double delta) {
 		changed = true;
 	}
 	if (creature->seconds >= kind.raid_eats * bite || (int)stock["food"] <= 0) {
+		if (Invasion *invasion = find_invasion(creature)) {
+			invasion->robbed = true;
+		}
 		go_home(creature);
 	}
 }

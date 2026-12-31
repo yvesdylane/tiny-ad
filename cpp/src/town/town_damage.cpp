@@ -33,7 +33,10 @@ void Town::damage(Place *place, double points) {
 		return;
 	}
 	if (place->built && !Rules::get_building(kind).has("small")) {
-		losses += (double)Rules::get("damage")["morale"];
+		grieve(-(double)Rules::get("damage")["morale"]);
+		for (Invasion &invasion : invasions) {
+			invasion.ruined = true;
+		}
 	}
 	tell(name + String(place->built ? " was destroyed" : " was destroyed before it was ready"));
 	place->harm = 0;

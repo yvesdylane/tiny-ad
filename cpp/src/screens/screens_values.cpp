@@ -122,30 +122,34 @@ public:
 
 		const int food = town->get_morale_part("food"), battles = town->get_morale_part("battles"), losses = town->get_morale_part("losses");
 		const int leader = town->get_morale_part("administrator"), faith = town->get_morale_part("religion"), good_days = town->good_food_days;
+		const int defences = town->get_morale_part("defences"), beauty = town->get_morale_part("decorations");
+		const Dictionary power = rules["power"];
 		const bool temple = town->has_building("temple");
-		row(panel, 0, "town_centre", "Starting point", "Every town you found starts here", rules["start"], false);
+		row(panel, 0, "town_centre", "Starting point", "Every town starts here", rules["start"], false);
 		row(panel, 1, "grain", "Food", town->hungry_days > 0 ? String("There is no food") : good_days == 0 ? String("The ration is too small") : "Well fed for " + itos(good_days) + (good_days == 1 ? " day" : " days"), food, true, [this] { game->open(make_food_screen()); });
-		row(panel, 2, "spear", "Battles", battles > 0 ? "Won battles make people proud" : "None yet", battles, true);
-		row(panel, 3, "skull", "Losses", losses < 0 ? "People miss the dead" : "Nobody has died", losses, true);
-		row(panel, 4, "scales", "Administrator", leader > 0 ? "Keeps the town in order" : "None yet", leader, true);
-		row(panel, 5, "temple", "Religion", temple ? faith > 0 ? "Priests in the temple raise it" : "Nobody prays in the temple" : "No temple yet. Build one to raise morale", faith, true);
-		const int beauty = town->get_morale_part("decorations");
-		row(panel, 6, "fountain", "Decorations", beauty > 0 ? vformat("People like a beautiful town, up to %d", rules["decorations_most"]) : String("Trees, flags and fountains please people"), beauty, true);
+		row(panel, 2, "shield", "Defences", defences > 0 ? vformat("Attacks beaten off, up to %d", rules["defences_most"]) : String("Beat off an attack on the town"), defences, true);
+		row(panel, 3, "laurel", "Victories", battles > 0 ? "Fallen camps and bosses" : "Destroy a camp or beat a boss", battles, true);
+		row(panel, 4, "sword", "Military power", vformat("Soldiers and defences, up to %d", power["most"]), town->get_morale_part("army"), true);
+		row(panel, 5, "hammer", "Economic power", vformat("Workers and buildings, up to %d", power["most"]), town->get_morale_part("economy"), true);
+		row(panel, 6, "skull", "Losses", losses < 0 ? "People slowly forget the dead" : "Nobody is mourned", losses, true);
+		row(panel, 7, "scales", "Administrator", leader > 0 ? "Keeps the town in order" : "None yet", leader, true);
+		row(panel, 8, "temple", "Religion", temple ? faith > 0 ? "Priests in the temple raise it" : "Nobody prays in the temple" : "Build a temple to raise it", faith, true);
+		row(panel, 9, "fountain", "Decorations", beauty > 0 ? vformat("A beautiful town, up to %d", rules["decorations_most"]) : String("Trees, flags and fountains"), beauty, true);
 	}
 
 private:
 	static void row(Control *panel, int number, const String &picture, const String &name, const String &reason, int value, bool sign, const ui::Action &action = ui::Action()) {
-		const float y = 72 + number * 50;
-		ui::box(panel, Rect2(338, y, 452, 46));
-		ui::framed(panel, ui::picture(picture), Rect2(344, y + 4, 38, 38));
-		ui::text(panel, name, Rect2(394, y + 5, 250, 17), 17);
-		ui::text(panel, reason, Rect2(394, y + 25, 310, 15), 15, ui::MUTED, ui::BODY);
-		ui::text(panel, (sign && value > 0 ? "+" : "") + itos(value), Rect2(690, y + 12, 65, 21), 21, !sign || value == 0 ? ui::TEXT : value > 0 ? ui::GOOD : ui::BAD, ui::HEAVY, ui::RIGHT);
+		const float y = 66 + number * 31;
+		ui::box(panel, Rect2(338, y, 452, 29));
+		ui::framed(panel, ui::picture(picture), Rect2(342, y + 2, 25, 25));
+		ui::text(panel, name, Rect2(376, y + 6, 130, 17), 17);
+		ui::text(panel, reason, Rect2(508, y + 7, 200, 15), 15, ui::MUTED, ui::BODY);
+		ui::text(panel, (sign && value > 0 ? "+" : "") + itos(value), Rect2(700, y + 4, 55, 21), 20, !sign || value == 0 ? ui::TEXT : value > 0 ? ui::GOOD : ui::BAD, ui::HEAVY, ui::RIGHT);
 		if (action) {
-			ui::drawing(panel, Rect2(767, y + 15, 12, 16), [](Control *c) {
+			ui::drawing(panel, Rect2(767, y + 7, 12, 16), [](Control *c) {
 				c->draw_polyline({ Vector2(2, 1), Vector2(9, 8), Vector2(2, 15) }, ui::TITLE, 2.6, true);
 			});
-			ui::touch(panel, Rect2(338, y, 452, 46), action);
+			ui::touch(panel, Rect2(338, y, 452, 29), action);
 		}
 	}
 };

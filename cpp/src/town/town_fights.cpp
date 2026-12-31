@@ -445,6 +445,9 @@ void Town::react(Person *person, Fighter *by) {
 		alarm_left = 6;
 		if (creature) {
 			creature->group->kills++;
+			if (Invasion *invasion = find_invasion(creature)) {
+				invasion->kills++;
+			}
 		}
 		die(person, Person::begin_sentence(name) + " has killed " + get_about(person));
 		return;

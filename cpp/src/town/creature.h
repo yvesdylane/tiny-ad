@@ -97,6 +97,13 @@ struct Creature : Fighter {
 	Creature *as_creature() override { return this; }
 };
 
+/// Some creatures on their way to the town, and what came of it.
+struct Invasion {
+	std::vector<const Creature *> left; // those who are alive
+	int size = 0, beaten = 0, kills = 0; // how many came, how many the town killed, and how many people they did
+	bool kept_out = false, robbed = false, ruined = false; // they found no way in, got what they wanted, destroyed a building
+};
+
 /// A home, storehouse, hall, wall, gate or tower that monsters built.
 struct Dwelling : Fighter {
 	Node3D *node = nullptr;

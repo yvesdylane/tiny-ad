@@ -208,6 +208,7 @@ void Town::begin_revenge() {
 		creature->way = { creature->get_position().move_toward(group->raided, least - 12) };
 		creature->corner = 0;
 		creature->stage = Creature::RAIDING;
+		begin_invasion(group);
 		alarm = group->raided;
 		alarm_left = 10;
 		tell(vformat("The %s comes to burn your town!", creature->kind->name.to_lower()));

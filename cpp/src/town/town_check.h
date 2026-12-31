@@ -84,6 +84,8 @@ public:
 	/// Sends a machine to break the nearest building of a kind in a town of monsters.
 	void besiege(int machine, int town, const String &what);
 	void raid(int town);
+	/// Hurts everyone who is on a raid.
+	void hit_raiders(double points);
 	/// Buys what a town of monsters offers.
 	void trade(int town, int offer);
 	void place_person(int number, const Vector3 &position);
