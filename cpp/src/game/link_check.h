@@ -27,10 +27,21 @@ public:
 	Dictionary look() const;
 	void leave();
 
+	/// The same battle without a link, seen from one side. Two copies must have the same one, also with different sides.
+	void play_alone(const String &start, const Dictionary &choice, int side, const String &computer);
+	void pass_turn(int steps);
+	/// An order for one of the two towns.
+	void give_to(int side, const Array &order);
+	void look_from(int side);
+	/// Everything that measure_state() counts, to find what differs.
+	PackedStringArray describe() const;
+
 protected:
 	static void _bind_methods();
 
 private:
+	void begin(const String &start, const Dictionary &choice, int side, const String &computer);
+
 	Link link;
 	Town *first = nullptr, *own = nullptr;
 };
