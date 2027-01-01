@@ -11,7 +11,6 @@ using namespace godot;
 
 namespace {
 
-const Color LINE = Color(0.3, 0.5, 1.0);
 const float LINE_WIDTH = 0.7, GLOW_WIDTH = 3.5, HEIGHT = 0.15;
 
 } // namespace
@@ -81,7 +80,7 @@ void Town::show_border() {
 			corners.push_back(corner);
 		}
 		for (const float alpha : { outer, outer, inner, outer, inner, inner }) {
-			colors.push_back(Color(LINE, alpha));
+			colors.push_back(Color(get_color(), alpha));
 		}
 	};
 	const Vector3 up = Vector3(0, HEIGHT, 0);
@@ -178,7 +177,7 @@ bool Town::is_close_behind(const Person *person) const {
 		}
 		together++;
 		const int ahead = Math::posmod(other->border_next - person->border_next, count);
-		if (ahead > 0 || other > person) { // of two at the same place only one waits
+		if (ahead > 0 || other->id > person->id) { // of two at the same place only one waits
 			least = MIN(least, ahead);
 		}
 	}

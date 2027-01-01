@@ -74,7 +74,7 @@ void Town::drive(const std::vector<Place *> &group, const Vector3 &goal, Fighter
 		const Dictionary shoots = get_rules(place)["shoots"];
 		const Dwelling *dwelling = target ? target->as_dwelling() : nullptr;
 		const bool friendly = dwelling && dwelling->group->is_friend();
-		if (target && shoots.has("hit") && (friendly || (!dwelling && shoots.has("only_buildings")))) {
+		if (target && shoots.has("hit") && (friendly || (!dwelling && !target->as_place() && shoots.has("only_buildings")))) {
 			tell(friendly ? String("They are your friends") : "A " + String(get_rules(place)["name"]).to_lower() + " can only break buildings");
 			continue;
 		}
@@ -96,7 +96,13 @@ Fighter *Town::choose_target(const Place *machine) const {
 	const Vector3 here = machine->node->get_position();
 	if (shoots.has("only_buildings")) {
 		// What stands in the way of the one it was sent to, such as a wall, comes first.
+		if (machine->target && machine->target->as_place()) {
+			return get_gap(here, machine->target) <= (double)shoots["reach"] ? machine->target : (Fighter *)find_rival_place(here, shoots["reach"]);
+		}
 		const Dwelling *wanted = machine->target ? machine->target->as_dwelling() : nullptr;
+		if (Place *building = wanted ? nullptr : find_rival_place(here, shoots["reach"])) {
+			return building;
+		}
 		return wanted && get_gap(here, machine->target) <= (double)shoots["reach"] ? machine->target : (Fighter *)find_dwelling(here, shoots["reach"], wanted ? wanted->group : nullptr);
 	}
 	return machine->target ? machine->target : (Fighter *)find_target(machine, shoots["least"], shoots["reach"], true);
@@ -129,7 +135,7 @@ void Town::aim_machine(Place *place, double delta) {
 		throw_stone(node->get_transform().xform(Vector3(0, 5, -2)), target, hit, archer);
 		arrows.back().splash = shoots["splash"];
 	} else {
-		shoot(node->get_transform().xform(Vector3(0, 2.4, -2.5)), target, hit, target->as_dwelling() ? archer : nullptr);
+		shoot(node->get_transform().xform(Vector3(0, 2.4, -2.5)), target, hit, target->as_dwelling() || target->get_side() ? archer : nullptr);
 		arrows.back().node->set_scale(Vector3(1, 1, 1) * 2.4);
 		arrows.back().goes_through = shoots.get("through", 0);
 	}
@@ -158,6 +164,13 @@ void Town::throw_stone(const Vector3 &from, Fighter *target, const Hit &hit, Fig
 /// A stone also hurts those who stand beside what it hits.
 void Town::splash(const Arrow &stone, const Vector3 &goal) {
 	const Vector3 place = Vector3(goal.x, 0, goal.z);
+	for (Fighter *rival : find_rivals(place, stone.splash + stone.target->get_girth())) {
+		if (rival != stone.target) {
+			Hit hit = stone.hit;
+			hit.points *= 0.4;
+			hurt(rival, hit, stone.archer);
+		}
+	}
 	for (const std::unique_ptr<Creature> &creature : creatures) {
 		if (creature.get() != stone.target && creature->is_alive() && !creature->group->is_friend() && creature->get_position().distance_to(place) < stone.splash + stone.target->get_girth()) {
 			Hit hit = stone.hit;
@@ -171,15 +184,21 @@ void Town::splash(const Arrow &stone, const Vector3 &goal) {
 void Town::go_through(const Arrow &arrow, const Vector3 &goal) {
 	const Vector3 from = Vector3(arrow.from.x, 0, arrow.from.z), way = (Vector3(goal.x, 0, goal.z) - from).normalized();
 	const float length = from.distance_to(Vector3(goal.x, 0, goal.z));
-	std::vector<std::pair<float, Creature *>> behind;
-	for (const std::unique_ptr<Creature> &creature : creatures) {
-		const Vector3 other = creature->get_position() - from;
+	std::vector<std::pair<float, Fighter *>> behind;
+	const auto look_at = [&](Fighter *one) {
+		const Vector3 other = one->get_position() - from;
 		const float along = other.dot(way);
-		if (creature.get() != arrow.target && creature->is_alive() && along > length - 1 && along < length + 12 && (other - way * along).length() < 1.5 + creature->get_girth()) {
-			behind.push_back({ along, creature.get() });
+		if (one != arrow.target && one->can_be_hurt() && along > length - 1 && along < length + 12 && (other - way * along).length() < 1.5 + one->get_girth()) {
+			behind.push_back({ along, one });
 		}
+	};
+	for (const std::unique_ptr<Creature> &creature : creatures) {
+		look_at(creature.get());
 	}
-	std::sort(behind.begin(), behind.end());
+	for (Fighter *rival : find_rivals(goal, 14)) {
+		look_at(rival);
+	}
+	std::stable_sort(behind.begin(), behind.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
 	for (size_t i = 0; i < behind.size() && (int)i < arrow.goes_through; i++) {
 		hurt(behind[i].second, arrow.hit, arrow.archer);
 	}
@@ -217,7 +236,7 @@ void Town::advance_machines(double delta) {
 		const bool ready = count_crew(place) >= get_least_crew(place);
 		if (place->target && !place->target->can_be_hurt()) {
 			const Dwelling *fallen = place->target->as_dwelling(); // on to the next one of that town
-			place->target = fallen && !fallen->group->is_friend() ? find_dwelling(node->get_position(), 60, fallen->group) : nullptr;
+			place->target = place->target->as_place() ? (Fighter *)find_rival_place(node->get_position(), 60) : fallen && !fallen->group->is_friend() ? find_dwelling(node->get_position(), 60, fallen->group) : nullptr;
 			place->way.clear();
 		}
 		if (place->target && ready && (place->look_again -= delta) <= 0) { // goes after it until it is near enough

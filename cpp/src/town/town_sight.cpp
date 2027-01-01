@@ -70,7 +70,10 @@ void Town::update_sight() {
 			exploration.see(creature->node->get_position(), people_see);
 		}
 	}
-	show_seen();
+	if (viewed) {
+		show_seen();
+		show_rivals();
+	}
 }
 
 /// Creatures are there only while someone sees them. Dead ones and buildings stay where they were found.
@@ -97,7 +100,9 @@ void Town::advance_sight(double delta) {
 		sight_age = 0;
 		update_sight();
 	}
-	exploration.fade(delta);
+	if (viewed) {
+		exploration.fade(delta);
+	}
 }
 
 /// What the camera of the player draws.

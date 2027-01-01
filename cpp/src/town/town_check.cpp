@@ -43,7 +43,7 @@ Dwelling *find_nearest(const Town *town, int number, const String &what, const V
 
 void TownCheck::begin(const String &start, const Dictionary &saved, const Dictionary &choice) {
 	if (town) {
-		town->queue_free();
+		town->ground->towns[0]->queue_free();
 	}
 	town = memnew(Town);
 	add_child(town);
@@ -63,6 +63,19 @@ void TownCheck::pass_days(double days) {
 	for (double left = days * (double)Rules::data()["day_seconds"]; left > 0; left -= STEP) {
 		town->advance(STEP);
 	}
+}
+
+void TownCheck::change_side() {
+	town = town->get_rival();
+}
+
+int64_t TownCheck::measure_state() const {
+	return town->measure_state();
+}
+
+void TownCheck::attack_rival(const PackedInt32Array &group, int person, int place) {
+	const Town *other = town->get_rival();
+	town->attack(find(town, group), { person >= 0 ? (Fighter *)other->people[person].get() : other->places[place].get() });
 }
 
 void TownCheck::set_field(const String &field, int level, double percent) {
@@ -579,6 +592,9 @@ Dictionary TownCheck::look() const {
 }
 
 void TownCheck::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("change_side"), &TownCheck::change_side);
+	ClassDB::bind_method(D_METHOD("measure_state"), &TownCheck::measure_state);
+	ClassDB::bind_method(D_METHOD("attack_rival", "group", "person", "place"), &TownCheck::attack_rival);
 	ClassDB::bind_method(D_METHOD("begin", "start", "saved", "choice"), &TownCheck::begin, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("save"), &TownCheck::save);
 	ClassDB::bind_method(D_METHOD("is_known", "place"), &TownCheck::is_known);

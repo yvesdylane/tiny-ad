@@ -76,9 +76,9 @@ void Town::add_ruins(int simple) {
 		const bool near_other = std::any_of(spots.begin(), spots.end(), [&](const Vector3 &other) { return other.distance_to(spot) < apart; });
 		bool inside = false; // the book lies a few steps from the walls
 		for (int side = 0; side < 8; side++) {
-			inside = inside || territory.has(spot + Vector3(12, 0, 0).rotated(UP, side * Math::TAU / 8));
+			inside = inside || is_claimed(spot + Vector3(12, 0, 0).rotated(UP, side * Math::TAU / 8));
 		}
-		if (is_on_map(spot, 0.44) && !near_other && !inside && !territory.has(spot) && !find_ruler(spot, 10) && !find_monster_town(spot, 10) && is_free("town_centre", spot, 0) && paths.get_open_place(spot) == spot) {
+		if (is_on_map(spot, 0.44) && !near_other && !inside && !is_claimed(spot) && !find_ruler(spot, 10) && !find_monster_town(spot, 10) && is_free("town_centre", spot, 0) && paths.get_open_place(spot) == spot) {
 			spots.push_back(spot);
 		}
 	}

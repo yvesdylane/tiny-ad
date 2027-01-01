@@ -32,10 +32,10 @@ Vector3 Town::find_area(float area, float part) const {
 	double least = 1e9;
 	for (int i = 0; i < 400; i++) {
 		const Vector3 spot = Vector3(reach * Math::sqrt(random->randf()), 0, 0).rotated(UP, random->randf_range(0, Math::TAU));
-		double wrong = MAX(area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + MAX(reach * part - spot.distance_to(get_beginning()), 0.0f) * 0.1;
+		double wrong = MAX(area + 14 - get_distance_to_buildings(spot), 0.0f) * 2 + MAX(reach * part - get_distance_to_towns(spot), 0.0f) * 0.1;
 		for (int k = 0; k < 12; k++) {
 			for (const float beyond : { 2.0f, 6.0f, 10.0f }) { // guards walk along the border
-				wrong += territory.has(spot + Vector3(area + beyond, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
+				wrong += is_claimed(spot + Vector3(area + beyond, 0, 0).rotated(UP, k * Math::TAU / 12)) ? 6 : 0;
 			}
 		}
 		for (const std::unique_ptr<CreatureGroup> &other : groups) {
@@ -180,7 +180,7 @@ void Town::begin_revenge() {
 	for (const std::unique_ptr<Creature> &one : creatures) {
 		Creature *creature = one.get();
 		CreatureGroup *group = creature->group;
-		if (group->revenge <= 0 || day < group->revenge || !creature->is_alive() || creature->stage == Creature::FIGHTING || creature->stage == Creature::SCOUTING) {
+		if (group->town != this || group->revenge <= 0 || day < group->revenge || !creature->is_alive() || creature->stage == Creature::FIGHTING || creature->stage == Creature::SCOUTING) {
 			continue;
 		}
 		if (!group->found) { // it has to find the town of those who hurt it
@@ -318,9 +318,9 @@ void Town::break_down(Creature *creature, double delta) {
 /// Those near a place, the nearest first.
 std::vector<Person *> Town::find_people(const Vector3 &place, float reach) const {
 	std::vector<Person *> found;
-	for (const std::unique_ptr<Person> &person : people) {
+	for (Person *person : get_all_people()) {
 		if (person->can_be_hurt() && person->get_position().distance_to(place) < reach) {
-			found.push_back(person.get());
+			found.push_back(person);
 		}
 	}
 	std::sort(found.begin(), found.end(), [&](const Person *a, const Person *b) { return a->get_position().distance_squared_to(place) < b->get_position().distance_squared_to(place); });
@@ -394,13 +394,13 @@ void Town::show_breath(Creature *creature, const Vector3 &goal) {
 
 void Town::burn_buildings(const Vector3 &around, float reach, double points) {
 	std::vector<Place *> found;
-	for (const std::unique_ptr<Place> &place : places) {
-		if (get_nearest_wall(place.get(), around).distance_to(around) < reach) {
-			found.push_back(place.get());
+	for (Place *place : get_all_places()) {
+		if (get_nearest_wall(place, around).distance_to(around) < reach) {
+			found.push_back(place);
 		}
 	}
 	for (Place *place : found) { // some of them fall
-		damage(place, points);
+		place->town->damage(place, points);
 	}
 }
 
@@ -533,6 +533,8 @@ void Town::advance_thrown(double delta) {
 		slide(person.get());
 	}
 	for (const std::unique_ptr<Creature> &creature : creatures) {
-		slide(creature.get());
+		if (creature->town == this) {
+			slide(creature.get());
+		}
 	}
 }

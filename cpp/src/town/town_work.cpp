@@ -39,7 +39,20 @@ String Town::find_work_animation(const Person *person) const {
 	return Rules::get_task(person->task).get("animation", "idle");
 }
 
+/// Lets time pass for all towns of the map.
 bool Town::advance(double delta) {
+	bool result = false;
+	for (Town *town : ground->towns) {
+		town->live(delta);
+	}
+	for (Town *town : ground->towns) {
+		result = result || town->changed;
+		town->changed = false;
+	}
+	return result;
+}
+
+void Town::live(double delta) {
 	if (paths_changed) {
 		find_paths();
 	}
@@ -76,9 +89,6 @@ bool Town::advance(double delta) {
 		map_changed = false;
 		show_map();
 	}
-	const bool result = changed;
-	changed = false;
-	return result;
 }
 
 void Town::advance_recruits(double delta) {
@@ -170,6 +180,7 @@ void Town::come_in(const Recruit *recruit) {
 			person->skills[WEAPONS[random->randi() % 4]] = Array::make(random->randi_range(1, knows["most_level"]), 0);
 		}
 		person->home = spot;
+		citizen->set_visible(is_in_view(spot));
 		const Array seconds = Rules::get("walking")["rest"];
 		rest(person, random->randf_range(seconds[0], seconds[1]));
 		group.push_back(person);
@@ -246,7 +257,7 @@ void Town::set_inside(Person *person, bool inside) {
 		person->inside = inside;
 		person->in_open = inside && person->place && Rules::get_building(person->place->node->get_kind()).has("stands");
 		const bool hidden = inside && !person->in_open;
-		person->node->set_visible(!hidden);
+		person->node->set_visible(!hidden && is_in_view(person->get_position()));
 		person->node->set_process_mode(hidden ? Node::PROCESS_MODE_DISABLED : Node::PROCESS_MODE_INHERIT);
 	}
 }
@@ -948,7 +959,7 @@ void Town::use_up(Source *source) {
 	source->days_to_grow = rules.get("days", 0);
 	show_source(source);
 	change_map();
-	for (const std::unique_ptr<Person> &person : people) { // the others there look for something else
+	for (Person *person : get_all_people()) { // the others there look for something else
 		if (person->source == source && person->stage == Person::WORKING && find_task_at(source, nullptr) == person->task) {
 			person->seconds = 0;
 		}

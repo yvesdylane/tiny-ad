@@ -48,6 +48,8 @@ Creature *Town::add_creature(CreatureGroup *group, int coat, bool antlers) {
 	creature->source = source;
 	creature->group = group;
 	creature->kind = &CreatureKind::find(group->kind);
+	group->town = group->town ? group->town : find_nearest_town(group->home);
+	creature->town = group->town;
 	creature->health = creature->get_stat(Fighter::HEALTH);
 	creature->breath = creature->kind->breath;
 	creature->waits.resize(creature->kind->abilities.size(), 0);
@@ -69,12 +71,15 @@ void Town::add_groups(bool bosses) {
 		if (kind.is_boss() != bosses) {
 			continue;
 		}
+		Vector3 last;
 		if (paths_changed) {
 			find_paths();
 		}
 		const int coats = CreatureModel::count_coats(kinds[i]);
 		for (int k = 0; k < (int)wanted[kinds[i]]; k++) {
-			const Vector3 home = bosses ? find_area(kind.area) : find_home(kind, k > 0);
+			const bool mirrored = get_rival() && k % 2; // the same for both towns
+			const Vector3 home = mirrored ? paths.get_open_place(-last) : bosses ? find_area(kind.area) : find_home(kind, k > 1 || (k > 0 && !get_rival()));
+			last = home;
 			groups.push_back(std::make_unique<CreatureGroup>());
 			CreatureGroup *group = groups.back().get();
 			group->kind = kinds[i];
@@ -96,8 +101,8 @@ void Town::add_groups(bool bosses) {
 
 float Town::get_distance_to_buildings(const Vector3 &place) const {
 	float least = 1e9;
-	for (const std::unique_ptr<Place> &other : places) {
-		least = MIN(least, get_nearest_wall(other.get(), place).distance_to(place));
+	for (const Place *other : get_all_places()) {
+		least = MIN(least, get_nearest_wall(other, place).distance_to(place));
 	}
 	return least;
 }
@@ -116,13 +121,13 @@ Vector3 Town::find_home(const CreatureKind &kind, bool anywhere) const {
 		if (away < nearest) {
 			continue;
 		}
-		if (kind.is_dangerous() && territory.has(spot)) {
+		if (kind.is_dangerous() && is_claimed(spot)) {
 			continue;
 		}
 		// The fewer things are wrong with it, the better.
 		int wrong = away > farthest && !(anywhere && is_round()) ? 4 : 0;
 		for (int k = 0; k < 8 && kind.is_dangerous(); k++) { // it would see those who walk along the border
-			wrong += territory.has(spot + Vector3(kind.sight + 3, 0, 0).rotated(UP, k * Math::TAU / 8)) ? 2 : 0;
+			wrong += is_claimed(spot + Vector3(kind.sight + 3, 0, 0).rotated(UP, k * Math::TAU / 8)) ? 2 : 0;
 		}
 		wrong += std::any_of(groups.begin(), groups.end(), [&](const std::unique_ptr<CreatureGroup> &other) { return other->home.distance_to(spot) < get_wild("between_herds"); }) ? 4 : 0;
 		wrong += find_ruler(spot, kind.roam + 12) || find_monster_town(spot, kind.roam + 12) ? 8 : 0;
@@ -198,7 +203,7 @@ void Town::scare(CreatureGroup *group, const Vector3 &from) {
 void Town::look_out() {
 	for (const std::unique_ptr<Creature> &one : creatures) {
 		Creature *creature = one.get();
-		if (!creature->is_alive()) {
+		if (!creature->is_alive() || creature->town != this) {
 			continue;
 		}
 		if (creature->group->is_friend() || creature->group->leaves) {
@@ -353,7 +358,7 @@ void Town::go_home(Creature *creature) {
 Fighter *Town::find_victim(const Creature *creature) const {
 	const Vector3 here = creature->get_position();
 	if (creature->group->is_friend()) {
-		const std::vector<Creature *> found = find_enemies(here, 40);
+		const std::vector<Fighter *> found = find_enemies(here, 40);
 		return found.empty() ? nullptr : found[0];
 	}
 	Fighter *best = nullptr;
@@ -553,23 +558,28 @@ void Town::set_lift(Creature *creature, double delta) {
 }
 
 void Town::advance_creatures(double delta) {
-	if ((ground->looked += delta) >= get_wild("look_every")) {
+	if (is_first() && (ground->looked += delta) >= get_wild("look_every")) {
 		ground->looked = 0;
-		begin_raids();
-		begin_revenge();
-		look_at_monster_towns();
-		look_at_scouts();
-		look_out();
-		end_raids();
-		judge_invasions();
+		share_creatures();
+		for (Town *town : ground->towns) {
+			town->begin_raids();
+			town->begin_revenge();
+			town->look_at_monster_towns();
+			town->look_at_scouts();
+			town->look_out();
+			town->end_raids();
+			town->judge_invasions();
+		}
 		for (const std::unique_ptr<CreatureGroup> &group : groups) {
 			group->sated = MAX(group->sated - get_wild("look_every"), 0.0);
 		}
-		look_for_enemies();
+		for (Town *town : ground->towns) {
+			town->look_for_enemies();
+		}
 	}
 	for (const std::unique_ptr<Creature> &one : creatures) {
 		Creature *creature = one.get();
-		if (!creature->is_alive()) {
+		if (!creature->is_alive() || creature->town != this) {
 			continue;
 		}
 		const CreatureKind &kind = *creature->kind;
@@ -667,7 +677,9 @@ void Town::react(Creature *creature, Fighter *by) {
 		if (by && by->as_person()) {
 			add_leather(kind.leather);
 		}
-		lose_invader(creature);
+		for (Town *town : ground->towns) {
+			town->lose_invader(creature);
+		}
 		if (kind.is_boss()) { // also when another one killed it
 			beat(creature);
 		}
@@ -708,13 +720,14 @@ void Town::react(Creature *creature, Fighter *by) {
 
 /// The dead lie there for a while, those with meat longer. People sink into the ground at the end.
 void Town::clear_bodies(double seconds) {
+	const std::vector<Person *> all = get_all_people();
 	for (const std::unique_ptr<Creature> &creature : creatures) {
 		Source *source = creature->source;
-		if (creature->is_alive() || source->amount <= 0 || (creature->seconds -= seconds) > 0) {
+		if (!is_first() || creature->is_alive() || source->amount <= 0 || (creature->seconds -= seconds) > 0) {
 			continue;
 		}
 		const bool meat = !creature->slain && Dictionary(Rules::get("nature")[source->kind])["task"] != Variant("fight");
-		if (meat && (creature->seconds > get_wild("body_lies") - get_wild("meat_lies") || std::any_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) { return person->source == source; }))) {
+		if (meat && (creature->seconds > get_wild("body_lies") - get_wild("meat_lies") || std::any_of(all.begin(), all.end(), [&](const Person *person) { return person->source == source; }))) {
 			continue; // someone can still take it
 		}
 		use_up(source);
@@ -744,7 +757,7 @@ bool Town::stalks(const Person *person) const {
 
 /// Another one comes from the edge of the map and joins the group.
 void Town::come_back(Creature *creature) {
-	for (const std::unique_ptr<Person> &person : people) { // nobody runs after it to the edge
+	for (Person *person : get_all_people()) { // nobody runs after it to the edge
 		for (Source **source : { &person->chosen_source, &person->last_used }) {
 			*source = *source == creature->source ? nullptr : *source;
 		}

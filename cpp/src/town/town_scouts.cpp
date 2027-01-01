@@ -66,7 +66,7 @@ void Town::plan_scouts() {
 	const Dictionary rules = get_rules();
 	for (const std::unique_ptr<CreatureGroup> &one : groups) {
 		CreatureGroup *group = one.get();
-		if (group->found || !is_raider(group)) {
+		if (group->town != this || group->found || !is_raider(group)) {
 			continue;
 		}
 		if (can_see_town(group->home, (group->stage > 0 ? get_town_size(group->stage) : 0) + (double)rules["beside"])) { // it stands beside them
@@ -132,7 +132,7 @@ void Town::look_at_scouts() {
 	const Dictionary rules = get_rules();
 	for (const std::unique_ptr<Creature> &one : creatures) {
 		Creature *creature = one.get();
-		if (creature->stage != Creature::SCOUTING) {
+		if (creature->group->town != this || creature->stage != Creature::SCOUTING) {
 			continue;
 		}
 		CreatureGroup *group = creature->group;

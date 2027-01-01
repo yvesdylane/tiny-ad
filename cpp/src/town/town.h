@@ -69,6 +69,7 @@ struct Place : Fighter {
 	double harm = 0; // points of health that it lost
 	double hit = 1000; // seconds since it was damaged
 	std::vector<Node3D *> fires; // on a damaged one
+	bool discovered = false; // the player of the other town has seen it
 
 	std::vector<PenAnimal> herd;
 	double meat = 0; // that waits to be carried away
@@ -190,6 +191,17 @@ public:
 	/// choice: { "map": one of the maps, "wealth": how much there is of each resource }.
 	void begin(const String &name, const Dictionary &saved = Dictionary(), const Dictionary &choice = Dictionary());
 	Dictionary save() const;
+
+	/// Whether the player sees the map as this town does. The same battle can be seen from either side.
+	bool is_viewed() const { return viewed; }
+	void set_viewed(bool value);
+	/// Everyone of it is dead.
+	bool is_beaten() const { return people.empty(); }
+	int64_t measure_state() const;
+	/// What stands for a side on the map.
+	Color get_color() const;
+	/// The other town of a battle between two sides, or nullptr.
+	Town *get_rival() const;
 
 	String start_name;
 	Dictionary start; // the values this town started with
@@ -412,7 +424,7 @@ public:
 	/// An arrow, which hurts the target when it lands. archer may be nullptr.
 	void shoot(const Vector3 &from, Fighter *target, const Hit &hit, Fighter *archer);
 	/// Creatures near a place that fight, or would attack people. The nearest first.
-	std::vector<Creature *> find_enemies(const Vector3 &near, float reach) const;
+	std::vector<Fighter *> find_enemies(const Vector3 &near, float reach) const;
 	/// Opens or closes a gate, or lets it close by itself in an attack.
 	void set_gate_order(Place *gate, GateOrder order);
 	bool is_under_attack() const { return under_attack; }
@@ -546,7 +558,31 @@ private:
 	void change_land(bool map_too);
 	void change_map();
 
+	/// Founds the second town of a battle, on the other side of the map.
+	void found_rival(const Dictionary &choice);
+	bool is_first() const { return ground->towns[0] == this; }
+	/// Whether a place belongs to another town, and not to this one.
+	bool is_of_rival(const Vector3 &place) const;
+	/// Whether any town controls a place.
+	bool is_claimed(const Vector3 &place) const;
+	/// How far it is to where the nearest town began.
+	float get_distance_to_towns(const Vector3 &place) const;
+	Town *find_nearest_town(const Vector3 &place) const;
+	void share_creatures();
+	/// The people and siege machines of the other town near a place that can be hit.
+	std::vector<Fighter *> find_rivals(const Vector3 &near, float reach) const;
+	/// The nearest building of the other town, by its walls.
+	Place *find_rival_place(const Vector3 &near, float reach) const;
+	void hurt(Place *place, const Hit &hit, Fighter *by);
+	void beat_rival(Fighter *who);
+	void show_rivals();
+	bool is_in_view(const Vector3 &place) const;
+	void dress(Person *person) const;
+	void live(double delta);
+
 	// town.cpp
+	void set_start(const String &name, const Dictionary &saved, const Dictionary &choice);
+	void settle(Node3D *scene, const Dictionary &saved);
 	Person *add_person(Citizen *node, const Dictionary &source);
 	Place *add_place(Building *node);
 	static Building *make_building(const String &kind);
@@ -594,12 +630,12 @@ private:
 	void walk_wall(Person *person, Place *was_in);
 	bool climb_wall(Person *person, const WallWalk &walk, int run);
 	Place *find_seat(const Person *person, const WallWalk &walk, int piece, std::vector<Vector3> &way) const;
-	Creature *find_wall_target(const Person *person) const;
+	Fighter *find_wall_target(const Person *person) const;
 	std::vector<Vector3> get_way_down(const Vector3 &here);
 	std::vector<Vector3> find_way_from(const Fighter *fighter, const Vector3 &goal);
 	void show_ladder(Place *place);
 	void leave_wall(Place *place);
-	void advance_walls(const std::vector<Creature *> &attackers);
+	void advance_walls(const std::vector<Fighter *> &attackers);
 	static bool stands_on_wall(const Person *person);
 	static bool can_reach(const Creature *creature, const Person *person);
 	void decide(Person *person);
@@ -652,7 +688,7 @@ private:
 	void fight(Person *person, double delta);
 	void react(Person *person, Fighter *by);
 	void run_home(Person *person, const Vector3 &from);
-	void call_help(const Vector3 &place, Creature *creature);
+	void call_help(const Vector3 &place, Fighter *enemy);
 	static bool can_help(const Person *person);
 	void look_for_enemies();
 	void heal(double seconds);
@@ -772,7 +808,7 @@ private:
 	Dwelling *find_dwelling(const Vector3 &near, float reach, const CreatureGroup *group) const;
 	void take_down(Dwelling *dwelling);
 	void add_monster_towns();
-	void found_monster_town(const String &people, int stage);
+	void found_monster_town(const String &people, int stage, bool across = false);
 	/// The town of monsters that needs this ground, now or when it has grown.
 	CreatureGroup *find_monster_town(const Vector3 &place, float beyond) const;
 
@@ -788,14 +824,14 @@ private:
 	static bool has_nothing_to_do(const Person *person);
 
 	// town_defence.cpp
-	std::vector<Creature *> find_attackers() const;
+	std::vector<Fighter *> find_attackers() const;
 	bool is_outside_walls(const Vector3 &place) const;
 	bool has_ring() const;
 	void begin_attack();
 	static bool is_guarding(const Person *person);
-	void update_gates(const std::vector<Creature *> &attackers);
+	void update_gates(const std::vector<Fighter *> &attackers);
 	bool is_too_dangerous(const Person *person, const Vector3 &goal) const;
-	Creature *find_target(const Place *place, double least, double most, bool strongest) const;
+	Fighter *find_target(const Place *place, double least, double most, bool strongest) const;
 	Fighter *find_stone_target(const Place *place, double least, double most) const;
 	void advance_towers(double delta);
 	bool shoot_together(Place *place, const std::vector<Person *> &inside, const Vector3 &top, double foot);
@@ -917,6 +953,7 @@ private:
 	std::vector<int> own_ground; // the squares of that inside the border
 	double sight_age = 0; // seconds since update_sight()
 	bool paths_changed = true, changed = false, map_changed = false;
+	bool viewed = true;
 	double slice = 0; // seconds since pass_time()
 	double paved_share = 0;
 	double alarm_quiet = 0; // seconds until an attack is told again

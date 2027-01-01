@@ -98,7 +98,7 @@
 			"farm_tool": { "seconds": 1.4, "lands": 0.55, "reach": 2.6, "animation": "strike", "activity": "patrol", "skill": "guarding" }
 		},
 		"arrow_speed": 34, "run": 1.35, "people_follow": 45, "stuck_seconds": 3,
-		"guard_sight": 24, "help_reach": 60, "help_power": 1.5, "alarm_every": 20,
+		"guard_sight": 24, "next_building": 40, "help_reach": 60, "help_power": 1.5, "alarm_every": 20,
 		"military_faster": 4,
 		"heal": 0.1, "heal_resting": 0.4, "heal_after": 10
 	},

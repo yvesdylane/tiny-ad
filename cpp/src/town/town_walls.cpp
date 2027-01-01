@@ -233,7 +233,7 @@ Place *Town::find_seat(const Person *person, const WallWalk &walk, int piece, st
 	const Vector3 here = person->get_position();
 	const float half = walk.get_length(piece) / 2;
 	const WallWalk::Ways ways = walk.measure(piece, CLAMP(walk.get_x(piece, here), -half, half));
-	const std::vector<Creature *> attackers = find_attackers();
+	const std::vector<Fighter *> attackers = find_attackers();
 	int best = -1;
 	float least = 1e8;
 	for (size_t i = 0; i < walk.joints.size(); i++) {
@@ -246,8 +246,8 @@ Place *Town::find_seat(const Person *person, const WallWalk &walk, int piece, st
 			continue;
 		}
 		float enemy = attackers.empty() ? 0 : 1e8;
-		for (const Creature *creature : attackers) {
-			enemy = MIN(enemy, creature->get_position().distance_to(walk.joints[i].place));
+		for (const Fighter *attacker : attackers) {
+			enemy = MIN(enemy, attacker->get_position().distance_to(walk.joints[i].place));
 		}
 		if (ways.lengths[i] + enemy < least) {
 			least = ways.lengths[i] + enemy;
@@ -262,17 +262,18 @@ Place *Town::find_seat(const Person *person, const WallWalk &walk, int piece, st
 }
 
 /// Whom someone with a bow can hit from up there. Those who only live near are left alone.
-Creature *Town::find_wall_target(const Person *person) const {
+Fighter *Town::find_wall_target(const Person *person) const {
 	const Dictionary weapon = person->get_weapon();
 	if (person->held.kind != "bow" || !weapon.has("shoots")) {
 		return nullptr;
 	}
 	const Vector3 here = person->get_position(), foot = Vector3(here.x, 0, here.z);
 	const double reach = get_reach(person, weapon);
-	for (Creature *creature : find_enemies(foot, reach + 8)) {
-		const bool fights = creature->stage == Creature::FIGHTING || creature->stage == Creature::RAIDING;
-		if ((fights || territory.has(creature->get_position())) && creature->get_position().distance_to(foot) <= reach + creature->get_girth()) {
-			return creature;
+	for (Fighter *enemy : find_enemies(foot, reach + 8)) {
+		const Creature *creature = enemy->as_creature();
+		const bool fights = !creature || creature->stage == Creature::FIGHTING || creature->stage == Creature::RAIDING;
+		if ((fights || territory.has(enemy->get_position())) && enemy->get_position().distance_to(foot) <= reach + enemy->get_girth()) {
+			return enemy;
 		}
 	}
 	return nullptr;
@@ -314,7 +315,7 @@ void Town::walk_wall(Person *person, Place *was_in) {
 			begin_walk(person);
 			return;
 		}
-		if (Creature *enemy = find_wall_target(person)) {
+		if (Fighter *enemy = find_wall_target(person)) {
 			set_inside(person, false);
 			begin_fight(person, enemy, false);
 			return;
@@ -369,7 +370,7 @@ void Town::walk_wall(Person *person, Place *was_in) {
 }
 
 /// Looks after everyone on the walls, twice a second.
-void Town::advance_walls(const std::vector<Creature *> &attackers) {
+void Town::advance_walls(const std::vector<Fighter *> &attackers) {
 	const bool guards = std::any_of(people.begin(), people.end(), [](const std::unique_ptr<Person> &person) { return person->on_walls || person->is_up(); });
 	const bool ladders = std::any_of(places.begin(), places.end(), [](const std::unique_ptr<Place> &place) { return place->ladder != nullptr; });
 	if (!guards && !ladders) {
@@ -393,10 +394,10 @@ void Town::advance_walls(const std::vector<Creature *> &attackers) {
 			continue;
 		}
 		const Vector3 here = person->get_position();
-		for (Creature *creature : attackers) {
-			if (!called && creature->get_position().distance_to(here) < sight) {
+		for (Fighter *enemy : attackers) {
+			if (!called && enemy->get_position().distance_to(here) < sight) {
 				called = true;
-				call_help(here, creature);
+				call_help(here, enemy);
 			}
 		}
 		const int piece = walk.find_under(here);
@@ -407,7 +408,7 @@ void Town::advance_walls(const std::vector<Creature *> &attackers) {
 		if (under_attack && find_seat(person, walk, piece, way)) {
 			decide(person);
 		} else if (person->stage != Person::FIGHTING) {
-			if (Creature *enemy = find_wall_target(person)) {
+			if (Fighter *enemy = find_wall_target(person)) {
 				begin_fight(person, enemy, false);
 			}
 		}

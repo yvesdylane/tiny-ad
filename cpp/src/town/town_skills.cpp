@@ -319,7 +319,7 @@ void Town::begin_raids() {
 	for (const std::unique_ptr<CreatureGroup> &one : groups) {
 		CreatureGroup *group = one.get();
 		const CreatureKind &kind = CreatureKind::find(group->kind);
-		if (kind.raid_every <= 0 || group->raids || !group->found) {
+		if (group->town != this || kind.raid_every <= 0 || group->raids || !group->found) {
 			continue;
 		}
 		if (group->next_raid == 0) {
@@ -381,6 +381,9 @@ void Town::raid(Creature *creature, double delta) {
 /// A raid is over when the last one of them has turned back.
 void Town::end_raids() {
 	for (const std::unique_ptr<CreatureGroup> &group : groups) {
+		if (group->town != this) {
+			continue;
+		}
 		group->raids = group->raids && std::any_of(creatures.begin(), creatures.end(), [&](const std::unique_ptr<Creature> &creature) { return creature->group == group.get() && (creature->stage == Creature::RAIDING || creature->stage == Creature::FIGHTING); });
 	}
 }

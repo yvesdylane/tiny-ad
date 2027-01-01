@@ -28,8 +28,8 @@ void Town::pass_time(double seconds) {
 	grow_animals(days);
 	recover_prices(days);
 	for (const std::unique_ptr<Source> &source : sources) {
-		if (source->days_to_grow > 0) {
-			source->days_to_grow -= days * (source->is_bush() ? 1 + get_effect("fruit") : 1.0);
+		if (is_first() && source->days_to_grow > 0) {
+			source->days_to_grow -= days * (source->is_bush() ? 1 + find_nearest_town(source->node->get_position())->get_effect("fruit") : 1.0);
 			if (source->days_to_grow <= 0) {
 				source->days_to_grow = 0;
 				source->amount = source->full;

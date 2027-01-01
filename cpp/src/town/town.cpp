@@ -99,6 +99,55 @@ float get_distance_to_path(const Vector2 &point, const Vector2 &from, const Vect
 } // namespace
 
 void Town::begin(const String &name, const Dictionary &saved, const Dictionary &choice) {
+	if (choice.has("seed")) {
+		random->set_seed(choice["seed"]);
+	}
+	set_start(name, saved, choice);
+	const Ref<PackedScene> scene = ResourceLoader::get_singleton()->load(start["scene"]);
+	ERR_FAIL_COND(scene.is_null());
+	world = Object::cast_to<Node3D>(scene->instantiate());
+	if (Node *camera = world->get_node_or_null(NodePath("Camera3D"))) {
+		world->remove_child(camera); // the game has its own
+		memdelete(camera);
+	}
+	add_child(world);
+	settle(world, saved);
+	if (saved.is_empty() && (int)land.get("sides", 1) > 1) {
+		found_rival(choice);
+	}
+	strew_scenery();
+	if (!saved.is_empty()) {
+		restore_creatures(saved); // before the people, who may be after them
+		restore(saved);
+	} else {
+		grow_land();
+	}
+	for (Town *town : ground->towns) {
+		if (saved.is_empty() && town->start.has("item_level")) {
+			town->hand_out(town->start["item_level"]);
+		}
+		town->update_technology();
+		town->update_territory();
+		if (saved.is_empty() && (int)town->start.get("wall", 0) > 0) {
+			town->raise_wall(town->start["wall"]);
+			town->update_territory();
+		}
+		town->show_posts();
+	}
+	add_monster_towns(); // the largest first
+	add_groups(true);
+	add_groups(false);
+	add_ruins(saved.has("ruins") ? 0 : -1); // also in older stories
+	for (Town *town : ground->towns) {
+		town->update_morale();
+		town->update_sight();
+		town->show_map();
+	}
+	show_ground();
+}
+
+/// The numbers that a town begins with.
+void Town::set_start(const String &name, const Dictionary &saved, const Dictionary &choice) {
 	start_name = name;
 	start = Dictionary(Rules::get("starts")[name]).duplicate();
 	choose_map(choice, saved);
@@ -118,20 +167,20 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 
 	exploration.begin(get_map_size());
 	exploration.restore(saved.get("explored", PackedByteArray()));
+}
 
-	const Ref<PackedScene> scene = ResourceLoader::get_singleton()->load(start["scene"]);
-	ERR_FAIL_COND(scene.is_null());
-	world = Object::cast_to<Node3D>(scene->instantiate());
-	if (Node *camera = world->get_node_or_null(NodePath("Camera3D"))) {
-		world->remove_child(camera); // the game has its own
-		memdelete(camera);
-	}
-	add_child(world);
+/// Takes the people, buildings and trees of a scene to where the town begins.
+void Town::settle(Node3D *scene, const Dictionary &saved) {
 	const Array list = start["people_list"];
-	const TypedArray<Node> nodes = world->get_children();
+	const TypedArray<Node> nodes = scene->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
 		Node3D *node = Object::cast_to<Node3D>(nodes[i]);
 		if (Object::cast_to<WorldModel>(node) || Object::cast_to<Citizen>(node)) {
+			if (scene != world) {
+				scene->remove_child(node);
+				node->set_owner(nullptr);
+				world->add_child(node, true);
+			}
 			node->set_position(node->get_position() + get_beginning());
 			if (is_round() && !is_on_map(node->get_position())) { // the town lies near the edge
 				world->remove_child(node);
@@ -170,37 +219,14 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 			add_person(citizen, source);
 		}
 	}
-	strew_scenery();
-	if (!saved.is_empty()) {
-		restore_creatures(saved); // before the people, who may be after them
-		restore(saved);
-	} else {
-		grow_land();
-		if (start.has("item_level")) {
-			hand_out(start["item_level"]);
-		}
-	}
-	update_technology();
-	update_territory();
-	if (saved.is_empty() && (int)start.get("wall", 0) > 0) {
-		raise_wall(start["wall"]);
-		update_territory();
-	}
-	show_posts();
-	add_monster_towns(); // the largest first
-	add_groups(true);
-	add_groups(false);
-	add_ruins(saved.has("ruins") ? 0 : -1); // also in older stories
-	update_morale();
-	update_sight();
-	show_ground();
-	show_map();
 }
 
 Person *Town::add_person(Citizen *node, const Dictionary &source) {
 	people.push_back(std::make_unique<Person>());
 	Person *person = people.back().get();
 	person->node = node;
+	person->town = this;
+	person->id = ++ground->last_id;
 	person->home = node->get_position();
 	const String title = source.get("name", "Citizen");
 	person->title = Rules::get("old_names").get(title, title);
@@ -225,6 +251,7 @@ Person *Town::add_person(Citizen *node, const Dictionary &source) {
 	person->health = person->get_stat(Fighter::HEALTH);
 	person->node->set_animation("idle");
 	person->seconds = random->randf_range(0, 2); // not everyone at the same moment
+	dress(person);
 	return person;
 }
 
@@ -238,6 +265,8 @@ Building *Town::make_building(const String &kind) {
 Place *Town::add_place(Building *node) {
 	places.push_back(std::make_unique<Place>());
 	places.back()->node = node;
+	places.back()->town = this;
+	places.back()->id = ++ground->last_id;
 	return places.back().get();
 }
 
@@ -288,6 +317,7 @@ void Town::find_paths() {
 	paths_changed = false;
 	const float reach = get_map_size() * (is_round() ? 0.5 : 0.7);
 	paths.begin(reach);
+	const std::vector<Place *> all_places = get_all_places();
 	walls.begin(reach);
 	const TypedArray<Node> nodes = world->get_children();
 	for (int i = 0; i < nodes.size(); i++) {
@@ -300,7 +330,7 @@ void Town::find_paths() {
 		if (building && (building->is_wall() || !building->is_line())) {
 			walls.close(model->get_transform(), model->get_bounds());
 		}
-		if (building && kind == "gate" && std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->node == building && place->shut; })) {
+		if (building && kind == "gate" && std::any_of(all_places.begin(), all_places.end(), [&](const Place *place) { return place->node == building && (place->shut || place->town != this); })) { // no gate opens for others
 			paths.close(model->get_transform(), model->get_bounds());
 		}
 		if (kind == "field" || Building::is_gate(kind) || kind == "pavement" || kind == "fruit_bush" || kind == "grass" || kind == "berry_bush" || kind == "tree_stump") {
@@ -700,6 +730,12 @@ String Town::describe(const Person *person) const {
 	if (person->enemy && person->enemy->as_dwelling()) {
 		const String what = person->enemy->as_dwelling()->what;
 		return "Attacks " + Person::with_article(what == "hall" ? String("great hall") : what);
+	}
+	if (person->enemy && person->enemy->as_person()) {
+		return "Fights an enemy " + person->enemy->as_person()->title.to_lower();
+	}
+	if (person->enemy && person->enemy->as_place()) {
+		return "Attacks " + Person::with_article(String(Rules::get_building(person->enemy->as_place()->node->get_kind())["name"]).to_lower());
 	}
 	if (person->runs) {
 		return "Runs home";
@@ -1223,8 +1259,11 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 	}
 	get_corners(plot, position, turn, mine);
 	get_corners(Vector2(MAX(plot.x - 2 * TOUCHING, 1.0f), plot.y), position, turn, within); // fences and pavement go up to other things
-	for (const std::unique_ptr<Place> &place : places) {
-		if (place.get() == except || is_machine(place.get())) { // machines make way
+	if (is_of_rival(position)) {
+		return false; // nobody builds on the ground of the others
+	}
+	for (const Place *place : get_all_places()) {
+		if (place == except || is_machine(place)) { // machines make way
 			continue;
 		}
 		const Building *other = place->node;
@@ -1674,11 +1713,10 @@ Ref<Texture2D> Town::get_portrait(Person *person) {
 
 /// Lays grass everywhere, with worn earth around the buildings and between them.
 void Town::show_ground() {
-	MeshInstance3D *ground = Object::cast_to<MeshInstance3D>(world->get_node_or_null(NodePath("Ground")));
-	ERR_FAIL_NULL(ground);
+	MeshInstance3D *floor = Object::cast_to<MeshInstance3D>(world->get_node_or_null(NodePath("Ground")));
+	ERR_FAIL_NULL(floor);
 	const float reach = get_map_size() * 1.2;
 	const int side = Math::ceil(reach / WORN_DETAIL);
-	const Vector2 square = flat(get_square());
 	PackedByteArray mask;
 	mask.resize(side * side);
 	mask.fill(0);
@@ -1699,9 +1737,13 @@ void Town::show_ground() {
 	const auto wear_spot = [&](const Vector2 &center, float most, float inner, float outer) {
 		wear(Rect2(center, Vector2()).grow(outer), [&](const Vector2 &point) { return most * (1.0f - Math::smoothstep(inner, outer, point.distance_to(center))); });
 	};
-	wear_path(square, Vector2(square.x, -reach / 2), 1, 1.5, 5, Rect2(-reach / 2, -reach / 2, reach, reach));
-	wear_spot(square, 1, 5, 13);
-	for (const std::unique_ptr<Place> &place : places) {
+	for (const Town *town : ground->towns) {
+		const Vector2 square = flat(town->get_square());
+		wear_path(square, Vector2(square.x, -reach / 2), 1, 1.5, 5, Rect2(-reach / 2, -reach / 2, reach, reach));
+		wear_spot(square, 1, 5, 13);
+	}
+	for (const Place *place : get_all_places()) {
+		const Vector2 square = flat(place->town->get_square());
 		const String kind = place->node->get_kind();
 		if (leaves_grass(kind)) {
 			continue;
@@ -1715,7 +1757,7 @@ void Town::show_ground() {
 		wear_path(square, door, 0.8, 0.5, 4, Rect2(center, Vector2()).grow(80)); // not all the way from a building that is far away
 	}
 	const Ref<Image> image = Image::create_from_data(side, side, false, Image::FORMAT_L8, mask);
-	Ref<ShaderMaterial> material = ground->get_material_override();
+	Ref<ShaderMaterial> material = floor->get_material_override();
 	if (material.is_null()) {
 		ResourceLoader *loader = ResourceLoader::get_singleton();
 		material.instantiate();
@@ -1726,9 +1768,9 @@ void Town::show_ground() {
 		material->set_shader_parameter("reach", reach);
 		if (is_round()) { // it is dark beyond the edge, as in 0 A.D.
 			material->set_shader_parameter("edge", get_map_size() / 2);
-			ground->set_scale(Vector3(1, 1, 1) * MAX(get_map_size() / 240, 1.0f));
+			floor->set_scale(Vector3(1, 1, 1) * MAX(get_map_size() / 240, 1.0f));
 		}
-		ground->set_material_override(material);
+		floor->set_material_override(material);
 	}
 	material->set_shader_parameter("mask", ImageTexture::create_from_image(image));
 }

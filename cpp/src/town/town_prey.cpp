@@ -42,7 +42,7 @@ Creature *Town::find_prey(const Creature *creature, float sight) const {
 	for (const std::unique_ptr<Creature> &other : creatures) {
 		const Vector3 place = other->get_position();
 		const float away = place.distance_to(here);
-		if (away >= sight || !hunts(creature, other.get()) || place.distance_to(creature->group->home) > chase || territory.has(place) || is_at_home(other.get())) {
+		if (away >= sight || !hunts(creature, other.get()) || place.distance_to(creature->group->home) > chase || is_claimed(place) || is_at_home(other.get())) {
 			continue;
 		}
 		if (const Creature *ruler = find_ruler(place); ruler && ruler != creature) {
@@ -121,11 +121,11 @@ float Town::get_realm(const Creature *creature) const {
 bool Town::is_barred(const Creature *creature, const Vector3 &place) const {
 	const float room = get_rules()["keeps_off"];
 	for (int i = 0; i < 8; i++) {
-		if (territory.has(place + Vector3(room, 0, 0).rotated(UP, i * Math::TAU / 8))) {
+		if (is_claimed(place + Vector3(room, 0, 0).rotated(UP, i * Math::TAU / 8))) {
 			return true;
 		}
 	}
-	if (territory.has(place)) {
+	if (is_claimed(place)) {
 		return true;
 	}
 	return std::any_of(groups.begin(), groups.end(), [&](const std::unique_ptr<CreatureGroup> &group) {

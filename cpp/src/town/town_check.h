@@ -16,6 +16,11 @@ public:
 	Dictionary save() const;
 	bool is_known(const Vector3 &place) const;
 	void pass_days(double days);
+	/// Goes on with the other town of a battle between two.
+	void change_side();
+	int64_t measure_state() const;
+	/// They attack someone of the other town, by their number, or a building of it.
+	void attack_rival(const PackedInt32Array &group, int person, int place);
 
 	void set_field(const String &field, int level, double percent);
 	void raise_field(const String &field, double points);

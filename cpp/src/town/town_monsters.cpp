@@ -114,23 +114,24 @@ void Town::add_monster_towns() {
 			continue; // also when it fell
 		}
 		const Array stages = wanted[kinds[i]].get_type() == Variant::ARRAY ? (Array)wanted[kinds[i]] : Array::make(wanted[kinds[i]]);
-		for (int k = 0; k < stages.size(); k++) {
-			found_monster_town(kinds[i], stages[k]);
+		for (int k = 0; k < stages.size(); k++) { // a second one of the same size lies across the map, so that it is the same for both sides
+			found_monster_town(kinds[i], stages[k], get_rival() && k % 2 && stages[k] == stages[k - 1]);
 		}
 	}
 }
 
-void Town::found_monster_town(const String &people, int stage) {
+void Town::found_monster_town(const String &people, int stage, bool across) {
 	if (paths_changed) {
 		find_paths();
 	}
 	const CreatureKind &kind = CreatureKind::find(people);
-	const Vector3 home = find_area(get_town_size(3), is_round() ? random->randf_range(0.65, 1) : 1);
+	const Vector3 home = across ? -groups.back()->home : find_area(get_town_size(3), is_round() ? random->randf_range(0.65, 1) : 1);
 	groups.push_back(std::make_unique<CreatureGroup>());
 	CreatureGroup *group = groups.back().get();
 	group->kind = kind.id;
 	group->home = home;
 	group->stage = stage;
+	group->town = find_nearest_town(home);
 	group->turn = random->randf_range(0, Math::TAU); // they don't know where the player's town is
 	show_lair(group);
 	build_monster_town(group);
@@ -189,7 +190,8 @@ void Town::crown(CreatureGroup *group) {
 /// Whether nothing of the player stands where its next stage would be.
 bool Town::has_room_to_grow(const CreatureGroup *group) const {
 	const float size = get_town_size(group->stage + 1) + 4;
-	return std::none_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return get_nearest_wall(place.get(), group->home).distance_to(group->home) < size; });
+	const std::vector<Place *> all = get_all_places();
+	return std::none_of(all.begin(), all.end(), [&](const Place *place) { return get_nearest_wall(place, group->home).distance_to(group->home) < size; });
 }
 
 /// Another one joins the town: one who fell long ago makes place for it, or a new one is made.
@@ -218,7 +220,7 @@ void Town::grow_monster_towns() {
 	const Dictionary rules = get_rules();
 	for (size_t i = 0; i < groups.size(); i++) {
 		CreatureGroup *group = groups[i].get();
-		if (group->stage <= 0) {
+		if (group->stage <= 0 || group->town != this) {
 			continue;
 		}
 		const Dictionary people = get_people(group);
@@ -308,6 +310,7 @@ void Town::send_raid(CreatureGroup *group) {
 	party->kind = group->kind;
 	party->home = group->home;
 	party->base = group;
+	party->town = this;
 	party->raids = true;
 	party->raided = get_door(goal);
 	int left = MIN((int)Array(raid["sizes"])[group->stage - 1], count_alive(group) / 2);
@@ -383,6 +386,9 @@ void Town::look_at_monster_towns() {
 	const Dictionary rules = get_rules();
 	for (size_t i = groups.size(); i > 0; i--) {
 		CreatureGroup *group = groups[i - 1].get();
+		if (group->town != this) {
+			continue;
+		}
 		if (group->base) {
 			group->raid_seconds += (double)Rules::get("wild")["look_every"];
 			const bool busy = std::any_of(creatures.begin(), creatures.end(), [&](const std::unique_ptr<Creature> &creature) { return creature->group == group && (creature->stage == Creature::RAIDING || creature->stage == Creature::FIGHTING); });
@@ -421,15 +427,15 @@ void Town::look_at_monster_towns() {
 
 /// Half of a town that joined the player's comes when that is attacked.
 void Town::send_friends() {
-	if (std::none_of(groups.begin(), groups.end(), [](const std::unique_ptr<CreatureGroup> &group) { return group->is_friend(); })) {
+	if (std::none_of(groups.begin(), groups.end(), [&](const std::unique_ptr<CreatureGroup> &group) { return group->is_friend() && group->town == this; })) {
 		return;
 	}
-	const std::vector<Creature *> attackers = find_attackers();
+	const std::vector<Fighter *> attackers = find_attackers();
 	if (attackers.empty()) {
 		return;
 	}
 	for (const std::unique_ptr<CreatureGroup> &group : groups) {
-		if (!group->is_friend()) {
+		if (!group->is_friend() || group->town != this) {
 			continue;
 		}
 		int left = count_alive(group.get()) / 2 - std::count_if(creatures.begin(), creatures.end(), [&](const std::unique_ptr<Creature> &one) { return one->group == group.get() && one->stage == Creature::FIGHTING; });
@@ -456,7 +462,7 @@ void Town::advance_monster_towers(double delta) {
 	burn_dwellings(delta);
 	const Dictionary shoots = get_rules()["shoots"];
 	for (const std::unique_ptr<Dwelling> &tower : dwellings) {
-		if (tower->what != "tower" || tower->health <= 0 || tower->group->is_friend() || (tower->reload -= delta) > 0) {
+		if (tower->group->town != this || tower->what != "tower" || tower->health <= 0 || tower->group->is_friend() || (tower->reload -= delta) > 0) {
 			continue;
 		}
 		tower->reload = 0.5; // until it looks again
@@ -538,7 +544,7 @@ void Town::set_fire(Dwelling *dwelling) {
 void Town::burn_dwellings(double delta) {
 	const double points = Dictionary(get_rules()["fire_arrows"])["points"];
 	for (const std::unique_ptr<Dwelling> &dwelling : dwellings) {
-		if (dwelling->burning <= 0) {
+		if (dwelling->group->town != this || dwelling->burning <= 0) {
 			continue;
 		}
 		dwelling->burning -= delta;
