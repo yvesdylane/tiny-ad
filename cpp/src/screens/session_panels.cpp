@@ -80,9 +80,13 @@ void Session::build() {
 		left_panel(ui::hud_panel(all, Rect2(left + 196, window.y - 166, 206, 166), ui::LEFT_PART));
 		right_panel(ui::hud_panel(all, Rect2(left + 622, window.y - 166, 402, 166), ui::RIGHT_PART));
 		queue_panel(all, Rect2(left + 638, window.y - 218, 386, 54));
+		if (!selected.people.empty()) {
+			page_tabs(all, Vector2(left + 638, window.y - (game->town->orders.empty() ? 196 : 250)));
+		}
 	}
 	small_map(all, Rect2(left, window.y - 204, 200, 204));
 	group_buttons(all);
+	alarm_bell(all);
 	unit_tree(all);
 	top_bar(all);
 
@@ -962,6 +966,10 @@ void Session::commands(Control *panel) {
 // The right panel: what can be made
 
 void Session::right_panel(Control *panel) {
+	if (!selected.people.empty() && is_battle_page()) {
+		battle_panel(panel);
+		return;
+	}
 	if (!selected.people.empty()) {
 		building_buttons(panel);
 		item_buttons(panel, 2, game->town->find_forge());

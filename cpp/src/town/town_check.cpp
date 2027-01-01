@@ -253,6 +253,75 @@ void TownCheck::bring_enemy(const String &kind, const Vector3 &position, int vic
 	town->enrage(creature, town->people[victim].get());
 }
 
+void TownCheck::fight_together(const PackedInt32Array &numbers, const Dictionary &what) {
+	const std::vector<Person *> group = find(town, numbers);
+	if (what.has("behaviour")) {
+		town->set_behaviour(group, what["behaviour"]);
+	}
+	if (what.has("plan")) {
+		town->set_plan(group, what["plan"]);
+	}
+	if (what.has("on_call")) {
+		town->set_on_call(group, what["on_call"]);
+	}
+	if (what.has("role")) {
+		town->set_role(group, what["role"]);
+	}
+	if (what.has("formation")) {
+		town->set_formation(group, what["formation"]);
+	}
+}
+
+void TownCheck::march(const PackedInt32Array &group, const Vector3 &goal, bool drawn, float turn, float width) {
+	town->march(find(town, group), goal, drawn, turn, width);
+}
+
+void TownCheck::fall_back(const PackedInt32Array &group) {
+	town->fall_back(find(town, group));
+}
+
+void TownCheck::back_to_work(const PackedInt32Array &group) {
+	town->back_to_work(find(town, group));
+}
+
+static Creature *find_kind(const Town *town, const String &kind, const Vector3 &from) {
+	Creature *nearest = nullptr;
+	for (const std::unique_ptr<Creature> &one : town->creatures) {
+		if (one->is_alive() && one->kind->id == kind && (!nearest || one->get_position().distance_to(from) < nearest->get_position().distance_to(from))) {
+			nearest = one.get();
+		}
+	}
+	return nearest;
+}
+
+void TownCheck::attack_kind(const PackedInt32Array &numbers, const String &kind) {
+	const std::vector<Person *> group = find(town, numbers);
+	town->attack(group, { find_kind(town, kind, group[0]->get_position()) });
+}
+
+double TownCheck::compare(const PackedInt32Array &numbers, const String &kind) const {
+	const std::vector<Person *> group = find(town, numbers);
+	return town->compare(group, find_kind(town, kind, group[0]->get_position()));
+}
+
+void TownCheck::set_alarm(int level) {
+	town->set_alarm(level);
+}
+
+void TownCheck::strike_person(int number, const Vector3 &from, const String &weapon, double points) {
+	bring_enemy("orc", from, number);
+	Hit hit;
+	hit.weapon = weapon;
+	hit.points = points;
+	town->hurt(town->people[number].get(), hit, town->creatures.back().get());
+	town->creatures.back()->health = 0;
+	town->creatures.back()->stage = Creature::DEAD;
+}
+
+void TownCheck::turn_person(int number, float turn) {
+	town->people[number]->node->set_rotation(Vector3(0, turn, 0));
+}
+
 String TownCheck::make_machine(int workshop, const String &kind, bool finish) {
 	Place *at = town->places[workshop].get();
 	const String missing = town->find_missing_to_make(at, kind);
@@ -494,7 +563,7 @@ Dictionary TownCheck::look() const {
 	}
 	seen["mood"] = mood;
 	seen["power"] = Array::make(town->measure_power(true), town->measure_power(false));
-	seen["speed"] = town->is_beaten() ? 0.0 : (double)town->get_speed(town->people[0].get());
+	seen["speed"] = town->people.empty() ? 0.0 : town->get_speed(town->people[0].get());
 	const Place *forge = town->find_forge();
 	seen["forge"] = forge ? forge->node->get_kind() : String();
 	seen["item_bonus"] = town->get_item_bonus();
@@ -517,6 +586,12 @@ Dictionary TownCheck::look() const {
 		entry["damage"] = town->get_damage(person.get(), person->get_weapon());
 		entry["reach"] = town->get_reach(person.get(), person->get_weapon());
 		entry["speed"] = town->get_speed(person.get());
+		entry["formed"] = person->formed;
+		entry["spot"] = person->spot;
+		entry["walled"] = person->walled;
+		entry["health"] = person->health;
+		entry["turn"] = person->node->get_rotation().y;
+		entry["role"] = Town::get_role(person.get());
 		people.push_back(entry);
 	}
 	seen["people"] = people;
@@ -546,6 +621,7 @@ Dictionary TownCheck::look() const {
 	seen["gates"] = gates; // whether they are shut
 	seen["towers"] = towers; // kind, people, archers, reach, health
 	seen["under_attack"] = town->under_attack;
+	seen["alarm"] = town->get_alarm();
 	seen["ring"] = town->has_ring();
 	seen["arrows"] = (int)town->arrows.size();
 	Array enemies;
@@ -656,6 +732,15 @@ void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("make_machine", "workshop", "kind", "finish"), &TownCheck::make_machine);
 	ClassDB::bind_method(D_METHOD("drive", "place", "goal", "creature"), &TownCheck::drive);
 	ClassDB::bind_method(D_METHOD("clear_enemies"), &TownCheck::clear_enemies);
+	ClassDB::bind_method(D_METHOD("fight_together", "group", "what"), &TownCheck::fight_together);
+	ClassDB::bind_method(D_METHOD("march", "group", "goal", "drawn", "turn", "width"), &TownCheck::march, DEFVAL(false), DEFVAL(0), DEFVAL(0));
+	ClassDB::bind_method(D_METHOD("fall_back", "group"), &TownCheck::fall_back);
+	ClassDB::bind_method(D_METHOD("back_to_work", "group"), &TownCheck::back_to_work);
+	ClassDB::bind_method(D_METHOD("attack_kind", "group", "kind"), &TownCheck::attack_kind);
+	ClassDB::bind_method(D_METHOD("compare", "group", "kind"), &TownCheck::compare);
+	ClassDB::bind_method(D_METHOD("set_alarm", "level"), &TownCheck::set_alarm);
+	ClassDB::bind_method(D_METHOD("strike_person", "number", "from", "weapon", "points"), &TownCheck::strike_person);
+	ClassDB::bind_method(D_METHOD("turn_person", "number", "turn"), &TownCheck::turn_person);
 	ClassDB::bind_method(D_METHOD("is_mine", "position"), &TownCheck::is_mine);
 	ClassDB::bind_method(D_METHOD("add_herd", "kind", "count", "position"), &TownCheck::add_herd);
 	ClassDB::bind_method(D_METHOD("kill_scouts"), &TownCheck::kill_scouts);

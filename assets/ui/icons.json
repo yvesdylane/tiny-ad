@@ -45,5 +45,15 @@
 	"guard": 43,
 	"stop": 44,
 	"back_to_work": 45,
-	"attack": 46
+	"formation_none": 46,
+	"formation_line": 47,
+	"formation_wall": 48,
+	"formation_loose": 49,
+	"formation_march": 50,
+	"stance_violent": 51,
+	"stance_aggressive": 52,
+	"stance_defensive": 53,
+	"stance_standground": 54,
+	"stance_passive": 55,
+	"attack": 56
 }

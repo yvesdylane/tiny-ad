@@ -120,6 +120,7 @@ void Session::Selection::add(const Selection &other) {
 void Session::select(const Selection &value) {
 	selected = value;
 	aim = NOTHING;
+	page = BY_ITSELF;
 	followed = nullptr;
 	game->refresh();
 }
@@ -284,6 +285,11 @@ void Session::tap(const Vector2 &point) {
 		}
 		return;
 	}
+	if (const Squad *squad = aim == NOTHING ? find_flag_at(point) : nullptr) {
+		last_tap_time = 0;
+		select_squad(squad);
+		return;
+	}
 	const Goal goal = look(point);
 	if (aim != NOTHING) {
 		const Aim what = aim;
@@ -429,6 +435,19 @@ void Session::order(const Vector2 &point) {
 		return;
 	}
 	aim_kept = one_more;
+	if (get_aim() == NOTHING && !is_held(KEY_SHIFT) && can_draw_front()) { // the order comes when the button is let go
+		const Goal goal = look(point);
+		const bool enemy = goal.dwelling || (goal.source && goal.source->creature && goal.source->creature->is_alive());
+		if (!enemy && find_task(goal).is_empty()) {
+			drawing_front = true;
+			front_start = front_end = point;
+			return;
+		}
+	}
+	order_at(point);
+}
+
+void Session::order_at(const Vector2 &point) {
 	give_order(look(point), get_aim(), is_held(KEY_SHIFT));
 }
 
@@ -587,7 +606,7 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 		} else if (!task.is_empty()) {
 			town->send(people, goal.source, goal.place);
 		} else {
-			town->gather(people, goal.ground);
+			town->march(people, goal.ground);
 		}
 		show_goal(goal);
 	}
@@ -819,7 +838,7 @@ void Session::leave() {
 /// A number that is another one when the panels have something else to show.
 int64_t Session::get_state() const {
 	const Town *town = game->town;
-	Array state = Array::make(town->stock.hash(), town->items.hash(), town->count_people(), town->get_room(), (int)town->orders.size(), (int)town->recruits.size(), town->get_idle().size(), town->general_level, town->get_field_level("building"), town->get_field_level("smithing"), town->has_building("blacksmith"));
+	Array state = Array::make(town->stock.hash(), town->items.hash(), town->count_people(), town->get_room(), (int)town->orders.size(), (int)town->recruits.size(), town->get_idle().size(), town->general_level, town->get_field_level("building"), town->get_field_level("smithing"), town->has_building("blacksmith"), town->get_alarm());
 	for (const std::unique_ptr<Unit> &unit : town->units) {
 		if (tree_open || unit->key >= 0) {
 			state.append_array(Array::make(unit->line, unit->number, unit->path, unit->key));
@@ -833,6 +852,7 @@ int64_t Session::get_state() const {
 			state.append_array(Array::make(person->held.kind, person->held.level, person->level, person->load, person->stats[0] + person->stats[1] + person->stats[2] + person->stats[3]));
 		}
 		state.append_array(Array::make(person->title, person->task, person->ready, person->trains, person->school_days > 0, person->gone));
+		state.append_array(Array::make(person->role, person->formed, person->squad ? person->squad->number : 0, person->squad ? person->squad->formation * 1000 + person->squad->behaviour * 100 + person->squad->plan * 10 + person->squad->on_call : 0));
 	}
 	for (const Place *place : selected.places) {
 		state.append_array(Array::make(place->node->get_level(), place->needs_builders(), place->needs_work(), place->built, place->gone, (int)town->get_inside(place).size(), place->has_rally));
@@ -860,6 +880,21 @@ int64_t Session::get_state() const {
 }
 
 void Session::process(double delta) {
+	if (drawing_front) {
+		front_end = game->get_mouse();
+		if (!Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) {
+			drawing_front = false;
+			selected.forget_gone();
+			Vector3 middle;
+			float turn = 0, width = 0;
+			if (can_draw_front() && get_front(middle, turn, width)) {
+				game->town->march(selected.people, game->town->keep_on_map(middle, game->town->is_round() ? 0.48 : 0.6), true, turn, width);
+				game->refresh();
+			} else if (!selected.is_empty()) {
+				order_at(front_start);
+			}
+		}
+	}
 	if ((state_age += delta) > 0.25) {
 		state_age = 0;
 		if (const int64_t state = get_state(); state != shown_state) {
@@ -1146,6 +1181,9 @@ void Session::draw_marks(Control *canvas) {
 	draw_people_marks(canvas);
 	draw_health(canvas);
 	draw_goal(canvas);
+	draw_flags(canvas);
+	draw_front(canvas);
+	draw_comparison(canvas);
 	if (const float age = (now() - flare_time) / 1000.0; flare_time > 0 && now() - flare_time < FLARE_TIME && !game->camera->is_position_behind(flare)) {
 		canvas->draw_polyline(get_circle(game->camera, flare, 2 + Math::fmod(age * 6, 8.0f)), Color(1, 0.35, 0.2, 1 - Math::fmod(age * 6, 8.0f) / 8), 4, true);
 	}

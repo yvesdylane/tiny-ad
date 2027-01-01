@@ -19,6 +19,7 @@ struct Source;
 struct Order;
 struct Unit;
 class Town;
+struct Squad;
 
 /// Someone who lives in the town.
 ///
@@ -26,7 +27,7 @@ class Town;
 /// personal level says how experienced they are in all. The stats grow by chance, until
 /// the highest personal level makes them final but for a few extra points.
 struct Person : Fighter {
-	enum Stage { RESTING, WALKING, WORKING, WAITING, FIGHTING };
+	enum Stage { RESTING, WALKING, WORKING, WAITING, FIGHTING, STANDING };
 
 	Citizen *node = nullptr;
 	Town *town = nullptr; // where they live
@@ -46,6 +47,9 @@ struct Person : Fighter {
 	bool sent = false; // to school, but not by the player
 	Unit *unit = nullptr; // that they belong to
 	bool trains = false; // for the next class of their unit, one skill after the other
+	Squad *squad = nullptr; // whom they fight together with
+	int role = -1; // in a battle, one of Squad::Role. Below 0 their weapon says it.
+	bool formed = false; // they stand with their squad now, and work again when it breaks up
 	String book; // that they carry home
 	String reads; // the book they read at school
 	Item held, worn, armour; // in the hands, on the back and on the body
@@ -91,6 +95,13 @@ struct Person : Fighter {
 	bool runs = false; // home, from an enemy
 	bool was_told = false; // to fight, so they go on until there is no enemy left
 	Vector3 post; // where they began to fight, and don't go too far from
+	Vector3 slot, spot; // in formation: their place seen from the front of the squad, and where that is now
+	bool on_own = false; // in formation, but the player told them something else for now
+	bool walled = false, steadied = false; // behind a shield wall, and beside others
+	bool flanks = false, baits = false; // goes round the enemy, or draws them in
+	int detour = 0; // the corner on the way round. 3 when they are behind the enemy
+	double steps_back = 0, back_again = 0; // seconds that an archer steps back, and until they can again
+	bool recovers = false; // fell back, and stays away until their wounds are better
 	bool cuts = false; // takes meat, with a knife
 	bool at_once = false; // on the way to what the player just told them. Even their load comes later.
 	bool breaks_off = false; // that order took them out of a fight, so they don't hit back
@@ -112,13 +123,14 @@ struct Person : Fighter {
 	Node3D *get_body() const override { return node; }
 	double get_stat(int stat) const override;
 	bool can_be_hurt() const override { return !gone && (!inside || in_open); }
+	double get_open_defence() const override;
 	Person *as_person() override { return this; }
 	Town *get_side() const override { return town; }
 
 	/// On top of a wall or a ladder, where only arrows and those with wings come.
 	bool is_up() const { return !inside && get_position().y > 0.3; }
 
-	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone && !enemy; }
+	bool is_idle() const { return task == "idle" && school_days <= 0 && !gone && !enemy && !formed && !recovers; }
 	PersonClass get_class() const { return PersonClass::find(title); }
 	bool is_scholar() const { return title == "Scholar" || title == "Administrator"; }
 

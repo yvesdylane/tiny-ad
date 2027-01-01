@@ -9,7 +9,7 @@ using namespace godot;
 
 namespace {
 
-const char *FILES[] = { "starts", "maps", "economy", "items", "buildings", "technology", "skills", "classes", "units", "creatures", "battle" };
+const char *FILES[] = { "starts", "maps", "economy", "items", "buildings", "technology", "skills", "classes", "units", "creatures", "battle", "computer" };
 
 std::unique_ptr<Dictionary> shared_data;
 

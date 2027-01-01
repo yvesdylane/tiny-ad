@@ -348,6 +348,7 @@ public:
 					{ "Right click", "Go there, work there" },
 					{ "Double click on a place", "The same" },
 					{ "Shift and right click", "Do that afterwards" },
+					{ "Right button, and draw a line", "Where a formation stands" },
 					{ "Right click, with a building", "Where new people go" },
 					{ key(KEY_G) + ", " + key(KEY_P) + ", " + key(KEY_J) + ", " + key(KEY_T) + " and right click", "Guard, patrol, build, attack" },
 					{ key(KEY_P) + ", then draw a box", "Patrol that part of the border" },
@@ -379,7 +380,7 @@ public:
 				const int size = ui::width_of(row.first, 15) > 188 ? 13 : 15;
 				ui::text(panel, row.first, Rect2(x, y, 190, 18), size, ui::TITLE);
 				ui::text(panel, row.second, Rect2(x + 194, y, 176, 18), 15, ui::TEXT, ui::BODY);
-				y += 25;
+				y += 21;
 			}
 		}
 	}

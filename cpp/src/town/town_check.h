@@ -46,6 +46,18 @@ public:
 	void leave_units(const PackedInt32Array &group);
 	void set_path(int unit, int path);
 	void train(const PackedInt32Array &group);
+	/// Groups that fight together. what has some of "formation", "behaviour", "plan", "role" and "on_call".
+	void fight_together(const PackedInt32Array &group, const Dictionary &what);
+	void march(const PackedInt32Array &group, const Vector3 &goal, bool drawn, float turn, float width);
+	void fall_back(const PackedInt32Array &group);
+	void back_to_work(const PackedInt32Array &group);
+	/// They attack the living creature of this kind that is nearest to them.
+	void attack_kind(const PackedInt32Array &group, const String &kind);
+	double compare(const PackedInt32Array &group, const String &kind) const;
+	void set_alarm(int level);
+	/// One hit on someone, from a creature that stands at this place.
+	void strike_person(int number, const Vector3 &from, const String &weapon, double points);
+	void turn_person(int number, float turn);
 	void set_auto_school(const String &field, bool goes);
 	/// Returns what is missing, or nothing when it stands now, finished at once.
 	String build(const String &kind, const Vector3 &position, int level, bool finish);

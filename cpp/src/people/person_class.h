@@ -23,6 +23,7 @@ public:
 	String get_icon() const { return rules.get("icon", "people"); }
 	int get_tier() const { return rules.get("tier", 0); }
 	bool is_soldier() const { return rules.get("soldier", false); }
+	bool is_rider() const { return name == "Cavalry" || Array(rules.get("from", Array())).has("Cavalry"); }
 	/// The skills it takes, and their levels. The first is the main one.
 	Dictionary get_needs() const { return rules.get("needs", Dictionary()); }
 	String get_main_skill() const;

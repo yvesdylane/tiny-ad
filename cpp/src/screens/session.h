@@ -14,7 +14,7 @@ namespace godot {
 /// select, right click to give orders, and the panel at the bottom has all the rest.
 ///
 /// session.cpp has the mouse, the keys and what is drawn over the town, session_panels.cpp
-/// the panels, session_units.cpp the tree of units.
+/// the panels, session_units.cpp the tree of units, session_battle.cpp groups in a battle and the alarm.
 class Session : public Screen {
 public:
 	void build() override;
@@ -147,6 +147,26 @@ private:
 	void toggle_units(const std::vector<Unit *> &units);
 	void click_unit(Unit *unit);
 	void join_unit(Unit *unit);
+
+	// session_battle.cpp
+	enum Page { BY_ITSELF, BATTLE, BUILD }; // of the right panel, for people
+	bool is_battle_page() const;
+	void page_tabs(Control *parent, const Vector2 &corner);
+	void battle_panel(Control *panel);
+	void select_squad(const Squad *squad);
+	void alarm_bell(Control *parent);
+	bool find_flag(const Squad *squad, Rect2 &flag) const;
+	const Squad *find_flag_at(const Vector2 &point) const;
+	void draw_flags(Control *canvas) const;
+	bool can_draw_front() const;
+	bool get_front(Vector3 &middle, float &turn, float &width) const;
+	void draw_front(Control *canvas) const;
+	void draw_comparison(Control *canvas) const;
+	Page page = BY_ITSELF;
+	bool alarm_open = false;
+	bool drawing_front = false; // with the right button
+	Vector2 front_start, front_end;
+	void order_at(const Vector2 &point);
 
 	std::vector<Dictionary> get_recruits() const;
 	String find_recruit_lock(const Dictionary &kind) const;

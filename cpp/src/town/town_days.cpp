@@ -339,6 +339,8 @@ void Town::die(Person *person, const String &how) {
 	tell(how);
 	person->gone = true;
 	person->unit = nullptr;
+	person->squad = nullptr;
+	person->formed = false;
 	person->health = 0;
 	person->enemy = nullptr;
 	set_inside(person, false);
@@ -361,6 +363,7 @@ void Town::die(Person *person, const String &how) {
 	dead.push_back(std::move(*here));
 	people.erase(here);
 	forget_empty_units();
+	forget_empty_squads();
 	update_morale();
 	changed = true;
 }

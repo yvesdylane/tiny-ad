@@ -41,6 +41,8 @@ struct Fighter {
 	virtual Node3D *get_body() const = 0;
 	/// With all that raises or lowers it at this moment.
 	virtual double get_stat(int stat) const = 0;
+	/// Their defence against a hit from behind, before the rule for that.
+	virtual double get_open_defence() const { return get_stat(DEFENCE); }
 	/// Alive, and not inside a building.
 	virtual bool can_be_hurt() const = 0;
 	/// How much farther away from the middle one can hit them.

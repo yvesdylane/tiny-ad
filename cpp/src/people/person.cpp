@@ -108,6 +108,11 @@ double Person::get_stat(int stat) const {
 	return value * MAX(1 + get_added(stat), 0.1);
 }
 
+/// A shield doesn't help against who stands behind them.
+double Person::get_open_defence() const {
+	return stats[DEFENCE] * MAX(1 + get_added(DEFENCE), 0.1);
+}
+
 Dictionary Person::get_weapon() const {
 	const Dictionary all = Rules::get("fighting")["weapons"];
 	return all.get(held.kind, all["hands"]);

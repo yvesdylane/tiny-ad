@@ -50,6 +50,16 @@ Files used:
 - art/textures/ui/session/icons/add-guard.png
 - art/textures/ui/session/icons/stop.png
 - art/textures/ui/session/icons/back-to-work.png
+- art/textures/ui/session/icons/formations/null.png
+- art/textures/ui/session/icons/formations/line-closed.png
+- art/textures/ui/session/icons/formations/testudo.png
+- art/textures/ui/session/icons/formations/scatter.png
+- art/textures/ui/session/icons/formations/column-closed.png
+- art/textures/ui/session/icons/stances/violent.png
+- art/textures/ui/session/icons/stances/aggressive.png
+- art/textures/ui/session/icons/stances/defensive.png
+- art/textures/ui/session/icons/stances/standground.png
+- art/textures/ui/session/icons/stances/passive.png
 - art/textures/ui/session/portraits/technologies/battle_axe.png
 - art/textures/ui/session/portraits/technologies/sickle_2.png
 - art/textures/ui/session/portraits/technologies/shields_generic_wood.png

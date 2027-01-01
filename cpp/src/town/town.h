@@ -6,6 +6,7 @@
 #include "town/creature.h"
 #include "town/exploration.h"
 #include "town/ground.h"
+#include "town/squad.h"
 #include "town/territory.h"
 #include "town/wall_walk.h"
 #include "world/town_paths.h"
@@ -178,7 +179,7 @@ class ComputerPlayer;
 /// tasks. All numbers are in the files of data/.
 ///
 /// town.cpp has the scene and the orders, town_work.cpp what people do from second
-/// to second, town_days.cpp food and learning, town_morale.cpp morale, town_units.cpp units and what they learn by themselves, town_technology.cpp
+/// to second, town_days.cpp food and learning, town_morale.cpp morale, town_units.cpp units and what they learn by themselves, town_squads.cpp groups that fight together, town_alarm.cpp who comes to help, town_technology.cpp
 /// how the fields grow and what they open, town_items.cpp
 /// tools, weapons and forging, town_creatures.cpp animals and monsters, town_skills.cpp what they can do, town_bosses.cpp the great ones with their areas, town_monsters.cpp the towns of monsters, town_prey.cpp creatures that fight each other, town_herds.cpp those in pens, town_books.cpp ruins and books, town_market.cpp changing resources, town_fights.cpp the fights, town_damage.cpp the health of buildings, town_defence.cpp gates and towers, town_machines.cpp siege machines, town_border.cpp the border, town_walls.cpp those who guard on top of the walls, town_sight.cpp what is known of the map, town_land.cpp the land around it, town_save.cpp the saved file.
 class Town : public Node3D {
@@ -245,6 +246,7 @@ public:
 	static String get_town_name(const CreatureGroup *group);
 	std::vector<std::unique_ptr<Recruit>> recruits;
 	std::vector<std::unique_ptr<Unit>> units, disbanded;
+	std::vector<std::unique_ptr<Squad>> squads, disbanded_squads;
 	Dictionary stays_from_school; // the fields for which nobody goes by themselves. See set_auto_school().
 	Array books; // that wait to be read
 	Array placed_secrets; // the secret books that the map got
@@ -385,6 +387,32 @@ public:
 	String find_next_class(const Person *person) const;
 	/// Why nobody can do a task now, such as "Needs a barracks". Empty when they can.
 	String find_task_lock(const String &task) const;
+
+	// Groups that fight together, see squad.h. All of these make one of the people when they are not one yet.
+	std::vector<Person *> get_members(const Squad *squad) const;
+	/// The group that these people are, all of them and nobody else. Or nullptr.
+	Squad *find_squad(const std::vector<Person *> &group) const;
+	void set_formation(const std::vector<Person *> &group, int formation);
+	void set_behaviour(const std::vector<Person *> &group, int behaviour);
+	void set_plan(const std::vector<Person *> &group, int plan);
+	void set_on_call(const std::vector<Person *> &group, bool comes);
+	/// What someone does in a battle. Squad::BY_WEAPON lets their weapon say it.
+	static int get_role(const Person *person);
+	void set_role(const std::vector<Person *> &group, int role);
+	void leave_squads(const std::vector<Person *> &group);
+	/// Whole groups go there in formation. The player can draw where their front stands and looks.
+	void march(const std::vector<Person *> &group, const Vector3 &goal, bool drawn = false, float turn = 0, float width = 0);
+	/// Where everyone of a whole group would stand there. Empty when they have no formation.
+	std::vector<Vector3> plan_spots(const std::vector<Person *> &group, const Vector3 &goal, float turn, float width) const;
+	/// They run to the town centre. Without the rest of their group they stay there until they are better.
+	void fall_back(const std::vector<Person *> &group);
+	/// How strong an enemy and those around it are beside a group: 1 is the same, 2 twice as strong.
+	double compare(const std::vector<Person *> &group, Fighter *enemy) const;
+
+	// The alarm
+	/// How much of the town comes: 0 nobody, 1 only a message, 2 the groups on call that are needed, 3 all, and workers hide.
+	int get_alarm() const { return alert; }
+	void set_alarm(int level);
 
 	/// What is missing to pay for this, such as "Needs 10 more wood". Empty when there is enough.
 	String find_missing(const Dictionary &cost) const;
@@ -698,6 +726,9 @@ private:
 	void make_room(Fighter *fighter, double delta);
 	static Moment swing(Fighter *fighter, double delta, double seconds, double lands);
 	void advance_arrows(double delta);
+	static double measure_strength(const Person *person);
+	static double measure_strength(const Creature *creature);
+	static bool is_behind(const Fighter *who, const Vector3 &place);
 	void begin_fight(Person *person, Fighter *enemy, bool told);
 	void end_fight(Person *person);
 	void fight(Person *person, double delta);
@@ -709,6 +740,37 @@ private:
 	void heal(double seconds);
 	double get_speed(const Person *person) const; // walking
 	double get_speed(const Creature *creature) const; // running
+
+	// town_squads.cpp
+	Squad *take_squad(const std::vector<Person *> &group);
+	void forget_empty_squads();
+	void form_up(Squad *squad);
+	void break_up(Squad *squad);
+	void arrange(Squad *squad, std::vector<Person *> members, bool fights) const;
+	Vector3 get_spot(const Squad *squad, const Person *person) const;
+	bool lead(Squad *squad, const Vector3 &goal);
+	void stand_down(Person *person);
+	bool is_open_between(const Vector3 &from, const Vector3 &to) const;
+	void stand(Person *person, double delta);
+	void advance_squads(double delta);
+	void set_enemy(Person *person, Fighter *enemy, bool told);
+	void command(Squad *squad, const std::vector<Person *> &members, double seconds);
+	static bool stays_put(const Person *person);
+
+	// town_alarm.cpp
+	void call_town(const Vector3 &place, Fighter *enemy, double danger, double help, int count);
+	void summon(Squad *squad, const Vector3 &place, Fighter *enemy);
+	void hide(Person *person);
+	void send_back(Squad *squad);
+	static bool is_able(const Person *person);
+	void set_alarm_hiding();
+	void end_alarm();
+	void advance_alarm(double delta);
+	bool hides(const Person *person) const;
+	const Place *find_shelter(const Vector3 &near) const;
+	int alert = 0, alert_wanted = -1; // the level now, and what the player made of it or -1
+	double alert_quiet = 0; // seconds without an enemy
+	Vector3 alert_place;
 
 	// town_creatures.cpp
 	Creature *add_creature(CreatureGroup *group, int coat, bool antlers);

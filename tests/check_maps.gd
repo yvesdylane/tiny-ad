@@ -71,8 +71,9 @@ func check_map(map: String, start: String, rules: Dictionary, starts: Dictionary
 	for thing: Array in saved.added:
 		outside += int(Vector2(thing[3].x, thing[3].z).length() > size * 0.475)
 	var wanted := {}
-	for kind: String in rules.towns:
-		wanted[kind] = rules.towns[kind].size()
+	var wanted_towns: Dictionary = rules.get("towns", {}) # a calm map has none
+	for kind: String in wanted_towns:
+		wanted[kind] = wanted_towns[kind].size()
 	check("herds and monsters: %s" % groups, rules.creatures.keys().all(func(kind: String) -> bool: return groups.get(kind, 0) == rules.creatures[kind]))
 	check("towns: %s" % towns, towns == wanted)
 	check("nothing lies beyond the edge: %d" % outside, outside == 0)

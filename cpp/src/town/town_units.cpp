@@ -68,10 +68,18 @@ void Town::join(const std::vector<Person *> &group, Unit *unit) {
 		tasks[person->task]++;
 		training += person->trains;
 	}
+	// When the whole unit fights together, they do too.
+	Squad *squad = members.empty() ? nullptr : members[0]->squad;
+	if (!std::all_of(members.begin(), members.end(), [&](const Person *member) { return member->squad == squad; })) {
+		squad = nullptr;
+	}
 	std::vector<Person *> idle;
 	for (Person *person : group) {
 		if (!person->gone && person->unit != unit) {
 			person->unit = unit;
+			if (squad && !person->squad) {
+				person->squad = squad;
+			}
 			if (person->is_idle()) {
 				idle.push_back(person);
 			}
@@ -253,7 +261,7 @@ Person *Town::find_student(const String &field) const {
 	const Array skills = Dictionary(Rules::get("fields")[field])["skills"];
 	Person *found = nullptr;
 	for (const std::unique_ptr<Person> &person : people) {
-		const bool busy = person->school_days > 0 || person->enemy || person->runs || person->gathering || person->refusing;
+		const bool busy = person->school_days > 0 || person->formed || person->enemy || person->runs || person->gathering || person->refusing;
 		if (!busy && String(Rules::get_task(person->task)["field"]) == field && can_open_level(person.get(), field) && (!found || get_best_skill(person.get(), skills) < get_best_skill(found, skills))) {
 			found = person.get();
 		}
@@ -296,7 +304,7 @@ void Town::look_after_units() {
 	send_students();
 	std::vector<Person *> learners;
 	for (const std::unique_ptr<Person> &person : people) {
-		if (person->trains && person->earlier_task.is_empty() && person->school_days <= 0 && !person->enemy && !person->runs && !person->gathering && !person->refusing && !under_attack) {
+		if (person->trains && person->earlier_task.is_empty() && person->school_days <= 0 && !person->enemy && !person->runs && !person->gathering && !person->formed && !person->refusing && !under_attack) {
 			learners.push_back(person.get());
 		}
 	}
