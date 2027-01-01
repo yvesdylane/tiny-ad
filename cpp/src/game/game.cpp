@@ -88,11 +88,12 @@ void Game::refresh() {
 
 void Game::show_town(Town *value) {
 	if (town && town != story) {
-		town->queue_free();
+		town->ground->towns[0]->queue_free(); // with the other town of a battle
 	} else if (town) {
 		remove_child(town);
 	}
 	town = value;
+	is_over = false;
 	set_paused(false);
 	set_speed(1);
 	runs = true;
@@ -101,8 +102,9 @@ void Game::show_town(Town *value) {
 		camera = nullptr;
 	}
 	if (town) {
-		add_child(town);
-		move_child(town, 0);
+		Town *first = town->ground->towns[0]; // the other one is a part of it
+		add_child(first);
+		move_child(first, 0);
 		camera = memnew(TownCamera);
 		camera->set_reach(town->get_map_size() * (town->is_round() ? 0.47 : 0.42), town->is_round());
 		const Array view = town->start["view"];
@@ -171,7 +173,23 @@ void Game::play_battle(const String &start_name, const Dictionary &choice) {
 	open(make_session_screen());
 }
 
+void Game::play_with_friend() {
+	back_to_start();
+	Town *battle = memnew(Town);
+	battle->all_known = true;
+	battle->begin(link->get_start(), Dictionary(), link->get_choice());
+	Town *own = battle->ground->towns[link->is_host() ? 0 : 1];
+	if (own != battle) {
+		battle->set_viewed(false);
+		own->set_viewed(true);
+	}
+	link->play(own);
+	show_town(own);
+	open(make_session_screen());
+}
+
 void Game::leave_town() {
+	link.reset();
 	if (town == story) {
 		if (story->people.empty()) {
 			erase_story();
@@ -212,11 +230,19 @@ void Game::set_pointer(const String &name) {
 }
 
 void Game::set_paused(bool value) {
+	if (value && link) {
+		town->tell("A battle with a friend can't be paused");
+		return;
+	}
 	paused = value;
 	refresh();
 }
 
 void Game::set_speed(float value) {
+	if (value != 1 && link) {
+		town->tell("A battle with a friend has one speed");
+		return;
+	}
 	speed = value;
 	Engine::get_singleton()->set_time_scale(value);
 }
@@ -330,24 +356,41 @@ void Game::move_camera(double delta) {
 }
 
 void Game::pass_time(double delta) {
-	const bool now = screens.back()->is_town_running() && !paused;
+	const bool now = link || (screens.back()->is_town_running() && !paused); // a friend does not wait
 	if (runs != now) {
 		runs = now;
-		town->set_process_mode(runs ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED); // people stand still
+		town->ground->towns[0]->set_process_mode(runs ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED); // people stand still
 	}
 	if (!runs) {
 		return;
 	}
-	if (town->advance(delta)) {
+	if (link) {
+		if (link->advance(delta)) {
+			needs_update = true;
+		}
+		if (link->get_state() == Link::ALONE && !is_over) {
+			is_over = true;
+			back_to_start();
+			open(make_end_screen(false, false, link->get_trouble()));
+			link.reset();
+			return;
+		}
+	} else if (town->ground->towns[0]->advance(delta)) {
 		needs_update = true;
 	}
 	if (town == story && (unsaved += delta) > (double)Rules::data()["save_every_seconds"]) {
 		save_story();
 	}
-	if (town->people.empty()) {
-		const bool was_story = town == story;
+	look_for_end();
+}
+
+void Game::look_for_end() {
+	const Town *other = town->get_rival();
+	const bool lost = town->people.empty(), won = !lost && other && other->is_beaten();
+	if ((lost || won) && !is_over) {
+		is_over = true;
 		back_to_start();
-		open(make_lost_screen(was_story));
+		open(make_end_screen(town == story, won));
 	}
 }
 
@@ -422,9 +465,12 @@ void Game::_notification(int what) {
 			town->draw_portraits();
 		}
 		const double real_delta = delta / MAX(Engine::get_singleton()->get_time_scale(), 0.01);
+		if (link && link->poll(real_delta)) {
+			needs_update = true;
+		}
 		if (town) {
 			move_camera(real_delta);
-			pass_time(delta);
+			pass_time(link ? real_delta : delta);
 		}
 		screens.back()->process(real_delta);
 		set_pointer(screens.back()->get_pointer());

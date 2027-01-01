@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/link.h"
 #include "game/town_camera.h"
 #include "screens/screens.h"
 #include "town/town.h"
@@ -51,10 +52,13 @@ public:
 	TownCamera *camera = nullptr;
 	Town *story = nullptr; // the adventure, which waits while a battle is played
 	Settings settings;
+	std::unique_ptr<Link> link; // to a friend, while there is one or the player looks for one
 
 	/// Goes on with the story, or begins a new one from a start such as "village", with the choice for Town::begin().
 	void play_story(const String &new_start = "", const Dictionary &choice = Dictionary());
 	void play_battle(const String &start_name, const Dictionary &choice);
+	/// The battle that the link has agreed on.
+	void play_with_friend();
 	void leave_town();
 	/// Saves and closes the game.
 	void quit();
@@ -81,6 +85,7 @@ private:
 	void apply_size();
 	void handle_key(const Ref<InputEventKey> &key);
 	void pass_time(double delta);
+	void look_for_end();
 	void move_camera(double delta);
 	void build_screens();
 	void erase_story();
@@ -94,6 +99,7 @@ private:
 	bool paused = false, runs = true; // runs: whether the people of the town move
 	bool mouse_inside = false;
 	float speed = 1;
+	bool is_over = false; // the battle is won, and the player stays to look around
 	bool needs_refresh = false; // because of the player
 	bool needs_update = false; // because time went on. Waits while a finger is down.
 	double unsaved = 0, texts_age = 0; // seconds
