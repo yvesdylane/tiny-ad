@@ -35,12 +35,13 @@ void draw_bell(Control *canvas, const Color &color) {
 
 } // namespace
 
-/// Soldiers, guards and groups are there to fight. The player can turn to the other page.
+/// When most of them are soldiers, guards or in a group, they are there to fight. The player can turn to the other page.
 bool Session::is_battle_page() const {
 	if (page != BY_ITSELF) {
 		return page == BATTLE;
 	}
-	return !selected.people.empty() && std::all_of(selected.people.begin(), selected.people.end(), [](const Person *person) { return person->is_soldier() || person->squad || person->task == "patrol" || person->task.begins_with("train_"); });
+	const int fighters = std::count_if(selected.people.begin(), selected.people.end(), [](const Person *person) { return person->is_soldier() || person->squad || person->task == "patrol" || person->task.begins_with("train_"); });
+	return fighters * 2 > (int)selected.people.size();
 }
 
 /// The two pages for people, as tabs on top of the right panel.
