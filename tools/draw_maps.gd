@@ -18,6 +18,9 @@ func run() -> void:
 		root.add_child(town)
 		seed(map.hash())
 		town.begin("hall", {}, { "map": map, "wealth": 300 })
+		for lair: Node in town.find_children("*", "MeshInstance3D", true, false): # also the towns of monsters that nobody has seen
+			if lair.get_parent().get_child_count() > 50:
+				lair.visible = true
 		var saved: Dictionary = town.save()
 		var camera := Camera3D.new()
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
