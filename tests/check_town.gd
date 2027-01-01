@@ -713,7 +713,7 @@ func check_books() -> void:
 	check("the book of a dead person lies there", town.look().lying_books.any(func(book: Array) -> bool: return book[0] == "mining 2"))
 
 	raise_centre(2)
-	town.build("school", Vector3(40, 0, 40), 1, true)
+	check("a school stands", raise_somewhere("school")) # a ruin or a deposit can be at any one place
 	check("a secret one needs a better school", town.read("herbs") == "Needs a school of level 2")
 	town.set_task([0], "idle")
 	check("a simple one can be read", town.read("farming 1") == "" and town.save().books == ["herbs"])
