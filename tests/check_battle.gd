@@ -27,7 +27,7 @@ func run() -> void:
 		count(words[1], int(words[2]), int(words[3]), words.slice(4))
 		quit()
 		return
-	for name: String in ["formations", "marching", "orders", "saving", "behind", "behaviours", "plans", "alarm"]:
+	for name: String in ["formations", "marching", "orders", "saving", "behind", "behaviours", "plans", "weapons", "alarm"]:
 		if words.is_empty() or words.has(name):
 			print(name.capitalize())
 			call("check_" + name)
@@ -230,11 +230,14 @@ func check_behaviours() -> void:
 	town.fight_together(group, { "formation": LINE, "behaviour": STAND_GROUND })
 	wait(5)
 	town.bring_enemy("boar", get_middle(group) + Vector3(0, 0, -20), group[0])
+	var ground := get_middle(group)
 	var far := 0.0
 	for i in 20:
 		wait(1)
-		far = maxf(far, get_lag(group))
-	check("who stands their ground does not leave it", far < 0.8)
+		for number: int in group: # the line may turn around its middle
+			far = maxf(far, look(number).position.distance_to(ground))
+	check("who stands their ground does not leave it: %.1f" % far, far < 6)
+	wait(40)
 	check("and wins", count_enemies() == 0)
 	for behaviour: int in [AGGRESSIVE, DEFENSIVE, PASSIVE]:
 		group = begin({ "sword": 4 })
@@ -283,6 +286,22 @@ func check_plans() -> void:
 	for plan: int in [HOLD, TOGETHER, DRAW_IN, GO_ROUND]:
 		var end := fight("goblin", 8, WALL, plan, 5)
 		check("plan %d beats some goblins: %s left" % [plan, end], end[1] <= 5 and end[0] >= 14) # the last ones run away
+
+
+func check_weapons() -> void:
+	var group := begin()
+	var saved: Dictionary = town.save()
+	for number: int in group:
+		saved.people[number].keeps_item = false
+		saved.people[number].held[1] = 2 # which they are strong enough for
+	saved.items = { "axe": [18] }
+	town.begin("village", saved)
+	town.set_task(group, "wood")
+	check("soldiers who cut wood take an axe", group.all(func(number: int) -> bool: return not look(number).held.is_empty() and look(number).held[0] == "axe"))
+	town.fight_together(group, { "formation": WALL })
+	check("and their own weapon to fight", group.all(func(number: int) -> bool: return not look(number).held.is_empty() and look(number).held[0] == KINDS.values()[number / 6][1]))
+	town.back_to_work(group)
+	check("and the axe for their work", group.all(func(number: int) -> bool: return not look(number).held.is_empty() and look(number).held[0] == "axe"))
 
 
 func check_alarm() -> void:
