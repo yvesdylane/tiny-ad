@@ -270,6 +270,24 @@ void Town::show_rivals() {
 	}
 }
 
+std::vector<Fighter *> Town::get_seen_rivals() const {
+	std::vector<Fighter *> seen;
+	if (const Town *other = get_rival()) {
+		for (const std::unique_ptr<Person> &person : other->people) {
+			if (person->can_be_hurt() && person->node->is_visible()) {
+				seen.push_back(person.get());
+			}
+		}
+		for (const std::unique_ptr<Place> &place : other->places) {
+			const bool shown = is_machine(place.get()) ? exploration.is_seen(place->get_position()) : place->discovered;
+			if (shown && !place->gone) {
+				seen.push_back(place.get());
+			}
+		}
+	}
+	return seen;
+}
+
 /// A number that is the same on two computers as long as they play the same battle.
 int64_t Town::measure_state() const {
 	uint32_t sum = hash_murmur3_one_64(random->get_state());

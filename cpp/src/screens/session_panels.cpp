@@ -341,9 +341,18 @@ void Session::draw_map_marks(Control *canvas) const {
 		for (const Vector3 &point : line) {
 			points.push_back(spot(point));
 		}
-		canvas->draw_colored_polygon(points, Color(0.3, 0.5, 1, 0.18));
+		canvas->draw_colored_polygon(points, Color(get_player_color(), 0.18));
 		points.push_back(points[0]);
-		canvas->draw_polyline(points, Color::hex(0x6F9BFFFF), 1.5, true);
+		canvas->draw_polyline(points, get_player_color(), 1.5, true);
+	}
+	const Town *other = game->town->get_rival();
+	for (Fighter *rival : game->town->get_seen_rivals()) { // as the player knows them
+		if (rival->as_place()) {
+			const bool large = rival->as_place()->node->get_kind() == "town_centre";
+			canvas->draw_rect(Rect2(spot(rival->get_position()), Vector2()).grow(large ? 3.5 : 2), other->get_color());
+		} else {
+			canvas->draw_circle(spot(rival->get_position()), 1.8, other->get_color());
+		}
 	}
 	const bool sees_all = game->town->get_effect("see_animals") > 0;
 	for (const std::unique_ptr<Creature> &creature : game->town->creatures) { // where it is better not to go
@@ -371,7 +380,7 @@ void Session::draw_map_marks(Control *canvas) const {
 		if (!person->inside) {
 			const bool chosen = std::find(selected.people.begin(), selected.people.end(), person.get()) != selected.people.end();
 			canvas->draw_circle(spot(person->node->get_position()), dot + 0.7, Color(0, 0, 0));
-			canvas->draw_circle(spot(person->node->get_position()), dot, chosen ? Color(1, 1, 1) : Color::hex(0x4A72E8FF));
+			canvas->draw_circle(spot(person->node->get_position()), dot, chosen ? Color(1, 1, 1) : game->town->get_color());
 		}
 	}
 	const uint64_t age = Time::get_singleton()->get_ticks_msec() - flare_time;
@@ -498,6 +507,8 @@ void Session::middle_panel(Control *panel) {
 		place_details(panel, selected.places[0]);
 	} else if (selected.dwelling) {
 		dwelling_details(panel, selected.dwelling);
+	} else if (selected.rival) {
+		rival_details(panel, selected.rival);
 	} else {
 		source_details(panel, selected.source);
 	}
@@ -736,6 +747,33 @@ const CreatureGroup *Session::get_monster_town() const {
 }
 
 /// Its health, and the town that it belongs to.
+/// What can be seen of someone or something of the other town.
+void Session::rival_details(Control *panel, Fighter *rival) {
+	Town *other = rival->get_side();
+	Person *person = rival->as_person();
+	const Place *place = rival->as_place();
+	const auto get_health = [other, rival, place] { return place ? other->get_health(place) * rival->get_health_share() : rival->health; };
+	const auto get_full = [other, rival, place] { return place ? other->get_health(place) : rival->get_stat(Fighter::HEALTH); };
+	if (get_full() > 0) {
+		value_row(panel, 5, [] { return String("Health"); }, [get_health, get_full] { return itos(Math::ceil(get_health())) + "/" + itos(Math::round(get_full())); }, HEALTH, [rival] { return (float)rival->get_health_share(); });
+	}
+	if (person) {
+		ui::framed(panel, other->get_portrait(person), Rect2(5, 5, 94, 94));
+		if (!person->held.is_empty()) {
+			ui::framed(panel, ui::item_picture(person->held.kind, person->held.level), Rect2(67, 67, 29, 29));
+		}
+		if (!person->armour.is_empty()) {
+			ui::framed(panel, ui::item_picture("armour", person->armour.level), Rect2(36, 67, 29, 29));
+		}
+		ui::paragraph(panel, person->held.is_empty() ? String("Without a weapon") : person->held.get_name(), Rect2(105, 32, 118, 40), 14, ui::TEXT);
+		names(panel, person->title, [] { return String("Of the other town"); }, "Enemy");
+		return;
+	}
+	const String kind = place->node->get_kind();
+	ui::framed(panel, ui::picture(kind, place->node->get_level()), Rect2(5, 5, 94, 94));
+	names(panel, Rules::get_building(kind)["name"], [place] { return place->built ? "Level " + itos(place->node->get_level()) : String("Not finished yet"); }, "Enemy");
+}
+
 void Session::dwelling_details(Control *panel, Dwelling *dwelling) {
 	const CreatureGroup *group = dwelling->group;
 	const CreatureKind &kind = CreatureKind::find(group->kind);

@@ -54,6 +54,7 @@ public:
 		Place *place = nullptr;
 		Source *source = nullptr; // a tree, bush or deposit
 		Dwelling *dwelling = nullptr; // of monsters
+		Fighter *rival = nullptr; // someone or a building of the other town
 		float away = 1e9; // from the camera to the building or source
 	};
 	Sight see(const Town *town, const Vector2 &point) const;
@@ -66,7 +67,7 @@ protected:
 
 private:
 	Sight find_model(const Town *town, const Vector2 &point) const;
-	Person *find_person(const Town *town, const Vector2 &point, float behind) const;
+	Person *find_person(const Town *town, const std::vector<Fighter *> &rivals, const Vector2 &point, float behind) const;
 	void move(const Vector2 &from, const Vector2 &to);
 	Vector3 keep_on_map(const Vector3 &place) const;
 	void zoom(float factor);

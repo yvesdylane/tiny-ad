@@ -32,14 +32,15 @@ public:
 	void cancel() override;
 
 private:
-	/// Either people, or buildings, or one tree, bush or deposit, or a building of monsters.
+	/// Either people, or buildings, or one tree, bush or deposit, or a building of monsters, or one of the other town.
 	struct Selection {
 		std::vector<Person *> people;
 		std::vector<Place *> places;
 		Source *source = nullptr;
 		Dwelling *dwelling = nullptr;
+		Fighter *rival = nullptr; // of the other town
 
-		bool is_empty() const { return people.empty() && places.empty() && !source && !dwelling; }
+		bool is_empty() const { return people.empty() && places.empty() && !source && !dwelling && !rival; }
 		size_t count() const { return people.size() + places.size(); }
 		void forget_gone();
 		void add(const Selection &other);
@@ -52,6 +53,7 @@ private:
 		Source *source = nullptr;
 		Place *place = nullptr;
 		Dwelling *dwelling = nullptr;
+		Fighter *rival = nullptr;
 	};
 
 	enum Aim { NOTHING, PATROL, GUARD, REPAIR, FLARE, ATTACK }; // what the next click on the town is for
@@ -81,6 +83,7 @@ private:
 	void draw_goal(Control *canvas) const;
 	void draw_selection(Control *canvas) const;
 	void draw_people_marks(Control *canvas) const;
+	Color get_player_color() const;
 	void draw_health(Control *canvas) const;
 	void draw_building_marks(Control *canvas) const;
 	void draw_patrol(Control *canvas) const;
@@ -112,6 +115,7 @@ private:
 	void place_details(Control *panel, Place *place);
 	void creature_details(Control *panel, Creature *creature);
 	void source_details(Control *panel, Source *source);
+	void rival_details(Control *panel, Fighter *rival);
 	void dwelling_details(Control *panel, Dwelling *dwelling);
 	/// The town of monsters that is selected, or nullptr.
 	const CreatureGroup *get_monster_town() const;

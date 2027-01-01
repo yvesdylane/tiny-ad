@@ -204,6 +204,8 @@ public:
 	Color get_color() const;
 	/// The other town of a battle between two sides, or nullptr.
 	Town *get_rival() const;
+	/// The people and buildings of the other town that this one sees now, or found before.
+	std::vector<Fighter *> get_seen_rivals() const;
 	/// Who plays this town, when it is not a person.
 	const ComputerPlayer *get_computer() const { return computer.get(); }
 	void set_computer(const String &level);

@@ -176,11 +176,21 @@ void TownCamera::glide(double delta) {
 	}
 }
 
-Person *TownCamera::find_person(const Town *town, const Vector2 &point, float behind) const {
+/// Someone of this town, or of the other one among the rivals.
+Person *TownCamera::find_person(const Town *town, const std::vector<Fighter *> &rivals, const Vector2 &point, float behind) const {
 	Person *nearest = nullptr;
 	float best = 1;
 	const Vector3 eye = get_position(), right = get_transform().basis.get_column(0);
+	std::vector<Person *> all;
 	for (const std::unique_ptr<Person> &person : town->people) {
+		all.push_back(person.get());
+	}
+	for (Fighter *rival : rivals) {
+		if (Person *person = rival->as_person()) {
+			all.push_back(person);
+		}
+	}
+	for (Person *person : all) {
 		const Vector3 place = person->node->get_position();
 		if (person->inside || is_position_behind(place) || eye.distance_to(place) > behind + HIDDEN) {
 			continue;
@@ -193,7 +203,7 @@ Person *TownCamera::find_person(const Town *town, const Vector2 &point, float be
 		const float away = point.distance_to(feet + up * share) / width;
 		if (away < best) {
 			best = away;
-			nearest = person.get();
+			nearest = person;
 		}
 	}
 	return nearest;
@@ -209,13 +219,22 @@ TownCamera::Sight TownCamera::find_model(const Town *town, const Vector2 &point)
 		return nearer;
 	};
 	const Vector3 ground = get_ground(point);
+	std::vector<Place *> places;
 	for (const std::unique_ptr<Place> &place : town->places) {
+		places.push_back(place.get());
+	}
+	for (Fighter *rival : town->get_seen_rivals()) {
+		if (Place *place = rival->as_place()) {
+			places.push_back(place);
+		}
+	}
+	for (Place *place : places) {
 		const AABB box = place->node->get_bounds();
 		const Vector3 inside = place->node->get_global_transform().affine_inverse().xform(ground);
 		// The ground between its walls belongs to a building too.
 		const bool on_floor = Rect2(box.position.x, box.position.z, box.size.x, box.size.z).has_point(Vector2(inside.x, inside.z));
 		if (is_nearer(place->node->find_hit(from, way)) || (on_floor && is_nearer(from.distance_to(ground)))) {
-			found.place = place.get();
+			found.place = place;
 		}
 	}
 	for (const std::unique_ptr<Source> &source : town->sources) {
@@ -237,14 +256,23 @@ TownCamera::Sight TownCamera::find_model(const Town *town, const Vector2 &point)
 			found.source = nullptr;
 		}
 	}
+	if (found.place && found.place->town != town) {
+		found.rival = found.place;
+		found.place = nullptr;
+	}
 	return found;
 }
 
 TownCamera::Sight TownCamera::see(const Town *town, const Vector2 &point) const {
 	Sight found = find_model(town, point);
-	found.person = find_person(town, point, found.away);
+	if (Person *person = find_person(town, town->get_seen_rivals(), point, found.away); person && person->town != town) {
+		found.rival = person;
+	} else {
+		found.person = person;
+		found.rival = person ? nullptr : found.rival;
+	}
 	const float reach = touching ? FINGER : MOUSE;
-	for (int i = 0; i < 8 && !found.place && !found.source && !found.dwelling; i++) { // just beside something thin or small
+	for (int i = 0; i < 8 && !found.place && !found.source && !found.dwelling && !found.rival; i++) { // just beside something thin or small
 		const Sight beside = find_model(town, point + Vector2(reach, 0).rotated(i * Math::TAU / 8));
 		found.source = beside.source;
 		found.place = beside.place && Building::is_gate(beside.place->node->get_kind()) ? beside.place : nullptr; // between its doors
