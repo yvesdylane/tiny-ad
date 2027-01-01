@@ -538,7 +538,9 @@ void ComputerPlayer::march() {
 	}
 	std::vector<Person *> group;
 	for (Person *person : army) {
-		if (!is_busy_fighting(person)) {
+		// A building can wait when people are near: they are what a town lives from.
+		const bool at_building = is_busy_fighting(person) && person->enemy->as_place() && !town->find_rivals(person->get_position(), rules["sees"]).empty();
+		if (at_building || !is_busy_fighting(person)) {
 			group.push_back(person);
 		}
 	}
@@ -549,7 +551,7 @@ void ComputerPlayer::march() {
 	for (const Person *person : group) {
 		middle += person->get_position() / group.size();
 	}
-	std::vector<Fighter *> goals = town->find_rivals(middle, rules["sees"]); // people first, they are what a town lives from
+	std::vector<Fighter *> goals = town->find_rivals(middle, rules["sees"]); // people first
 	if (Fighter *place = goals.empty() ? town->find_rival_place(middle, 1e6) : nullptr) {
 		goals.push_back(place);
 	}
