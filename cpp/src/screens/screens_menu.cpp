@@ -209,7 +209,7 @@ public:
 				level = i;
 				game->refresh();
 			});
-			ui::text(panel, get_level(level)["info"], Rect2(160, 349, 330, 15), 14, ui::MUTED, ui::BODY);
+			ui::text(panel, get_level(level)["info"], Rect2(54, 349, 436, 15), 14, ui::MUTED, ui::BODY);
 		} else if (against == FRIEND) {
 			ui::text(panel, "You meet them on the next screen.", Rect2(160, 311, 330, 17), 16, ui::MUTED, ui::BODY);
 		} else {
