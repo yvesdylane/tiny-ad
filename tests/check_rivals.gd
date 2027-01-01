@@ -1,7 +1,7 @@
 extends SceneTree
 # Checks a battle between two towns on one map: they begin opposite, they can hurt and beat each other,
 # and the same orders give the same battle twice, which two computers that play together need.
-# Usage: godot --headless --path . --script tests/check_rivals.gd
+# Usage: godot --headless --path . --script tests/check_rivals.gd [-- battle easy normal hard twice end]
 # Needs a debug build of the C++ (tools/build_cpp.sh). Ends with an error when a rule is broken.
 
 var failed := false
@@ -15,12 +15,25 @@ func _initialize() -> void:
 func run() -> void:
 	town = TownCheck.new()
 	root.add_child(town)
-	var maps: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps.json"))
-	for map: String in maps.battle_order:
-		check_map(map, maps.maps[map])
-	check_fight()
-	check_siege()
-	check_same()
+	var parts: PackedStringArray = OS.get_cmdline_user_args() # to run them side by side
+	if parts.is_empty():
+		parts = ["battle", "easy", "normal", "hard", "twice", "end"]
+	for part: String in parts:
+		match part:
+			"battle":
+				var maps: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps.json"))
+				for map: String in maps.battle_order:
+					check_map(map, maps.maps[map])
+				check_fight()
+				check_siege()
+				check_same()
+			"twice":
+				print("The computer against itself")
+				check("the same battle twice", duel(4) == duel(4))
+			"end":
+				check_end()
+			_:
+				check_computer(part)
 	print("FAILED" if failed else "All rules hold.")
 	quit(1 if failed else 0)
 
@@ -119,3 +132,41 @@ func check_same() -> void:
 	var again := play(7)
 	check("the same orders end the same: %s" % [one == again], one == again)
 	check("another number gives another land", play(8)[0] != one[0])
+
+
+func check_computer(level: String) -> void:
+	print("The computer plays: ", level)
+	town.begin("hall", {}, { "map": "twin_valleys", "wealth": 600, "seed": 3, "computer": level })
+	town.pass_days(12)
+	town.change_side()
+	var seen: Dictionary = town.look()
+	check("its town grows: %d people, %d buildings" % [seen.people.size(), seen.places.size()], seen.people.size() >= 12 and seen.places.size() >= 4)
+	check("nobody goes hungry: %s" % seen.mood.food, seen.mood.food >= 0)
+	check("it does not attack at once", seen.attacks == 0)
+	town.pass_days(28)
+	seen = town.look()
+	check("it attacks later", seen.attacks > 0)
+	check("it has an army: %d" % seen.people.filter(func(one: Dictionary) -> bool: return not one.held.is_empty()).size(), seen.people.size() >= 20)
+
+
+func duel(number: int) -> Array:
+	town.begin("hall", {}, { "map": "wolf_gap", "wealth": 600, "seed": number, "computer": "normal" })
+	town.set_computer("hard")
+	var states := []
+	for i in 9:
+		town.pass_days(5)
+		states.append(town.measure_state())
+	return states
+
+
+func check_end() -> void:
+	print("The computer against itself, until one is beaten")
+	duel(4)
+	for i in 12:
+		if town.look().beaten:
+			break
+		town.change_side()
+		if town.look().beaten:
+			break
+		town.pass_days(5)
+	check("one of them wins, on day %d" % town.save().day, town.look().beaten)

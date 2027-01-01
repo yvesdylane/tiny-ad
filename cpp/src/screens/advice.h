@@ -7,8 +7,6 @@ namespace advice {
 
 using namespace godot;
 
-/// What the town must have before it can build this. Empty when it can.
-String find_building_lock(const Town *town, const String &kind, int level = 1);
 /// The highest level that a new building can begin at, but not more than wanted.
 int get_level(const Town *town, const String &kind, int wanted);
 /// All that can be built, now or later, in the order of the rules.

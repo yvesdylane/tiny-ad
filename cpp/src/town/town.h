@@ -172,6 +172,8 @@ struct Notice {
 	double seconds_left;
 };
 
+class ComputerPlayer;
+
 /// A town that lives: its people work, eat, learn and build. The player only gives
 /// tasks. All numbers are in the files of data/.
 ///
@@ -202,6 +204,10 @@ public:
 	Color get_color() const;
 	/// The other town of a battle between two sides, or nullptr.
 	Town *get_rival() const;
+	/// Who plays this town, when it is not a person.
+	const ComputerPlayer *get_computer() const { return computer.get(); }
+	void set_computer(const String &level);
+	~Town();
 
 	String start_name;
 	Dictionary start; // the values this town started with
@@ -493,6 +499,10 @@ public:
 	String find_upgrade_lock(const Place *place) const;
 	/// Why a new building can't begin at this level, apart from the cost.
 	String find_level_lock(const String &kind, int level) const;
+	/// Why nobody can build this yet, apart from the cost. Empty when they can.
+	String find_building_lock(const String &kind, int level = 1) const;
+	/// The same for a kind of people.
+	String find_recruit_lock(const Dictionary &kind) const;
 	static Dictionary get_recruit_cost(const Dictionary &kind, int count = 1);
 
 	/// Gates and towers cost less on a wall that stands already.
@@ -550,6 +560,7 @@ protected:
 
 private:
 	friend class TownCheck;
+	friend class ComputerPlayer;
 
 	// town_rivals.cpp
 	/// All buildings on the map, also those of the other town.
@@ -957,6 +968,7 @@ private:
 	double sight_age = 0; // seconds since update_sight()
 	bool paths_changed = true, changed = false, map_changed = false;
 	bool viewed = true;
+	std::unique_ptr<ComputerPlayer> computer;
 	double slice = 0; // seconds since pass_time()
 	double paved_share = 0;
 	double alarm_quiet = 0; // seconds until an attack is told again

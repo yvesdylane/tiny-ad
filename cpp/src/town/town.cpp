@@ -1204,6 +1204,22 @@ void Town::set_rally(Place *place, const Vector3 &goal, Source *source, Place *w
 	place->rally_place = work == place ? nullptr : work;
 }
 
+String Town::find_building_lock(const String &kind, int level) const {
+	const Dictionary building = Rules::get_building(kind);
+	if (!is_known(kind)) {
+		return "Nobody knows how to build it. A book may tell";
+	}
+	if (!building.has("early") && !has_building("town_centre")) {
+		return "Needs a town centre";
+	}
+	const String missing = find_missing_level(building.get("needs", Dictionary()));
+	return missing.is_empty() ? find_level_lock(kind, level) : missing;
+}
+
+String Town::find_recruit_lock(const Dictionary &kind) const {
+	return find_missing_level(kind.get("needs", Dictionary()));
+}
+
 Dictionary Town::get_build_cost(const String &kind, float length, bool on_wall, int level) const {
 	const Dictionary rules = Rules::get_building(kind);
 	const bool another = rules.has("next_cost") && std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->node->get_kind() == kind; }); // also a site

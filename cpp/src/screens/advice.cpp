@@ -13,18 +13,6 @@ String get_item_name(const Dictionary &work) {
 
 } // namespace
 
-String find_building_lock(const Town *town, const String &kind, int level) {
-	const Dictionary building = Rules::get_building(kind);
-	if (!town->is_known(kind)) {
-		return "Nobody knows how to build it. A book may tell";
-	}
-	if (!building.has("early") && !town->has_building("town_centre")) {
-		return "Needs a town centre";
-	}
-	const String missing = town->find_missing_level(building.get("needs", Dictionary()));
-	return missing.is_empty() ? town->find_level_lock(kind, level) : missing;
-}
-
 int get_level(const Town *town, const String &kind, int wanted) {
 	while (wanted > 1 && !town->find_level_lock(kind, wanted).is_empty()) {
 		wanted--;

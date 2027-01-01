@@ -1,4 +1,5 @@
 // What people do from second to second: walk, take, carry, build.
+#include "town/computer_player.h"
 #include "town/town.h"
 #include "rules/rules.h"
 
@@ -55,6 +56,9 @@ bool Town::advance(double delta) {
 void Town::live(double delta) {
 	if (paths_changed) {
 		find_paths();
+	}
+	if (computer) {
+		computer->advance(delta);
 	}
 	for (size_t i = notices.size(); i > 0; i--) {
 		if ((notices[i - 1].seconds_left -= delta) <= 0) {

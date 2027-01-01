@@ -1,4 +1,5 @@
 // Two towns on one map: what they share, and how they fight each other.
+#include "town/computer_player.h"
 #include "town/town.h"
 #include "rules/rules.h"
 
@@ -91,6 +92,13 @@ Town *Town::get_rival() const {
 }
 
 /// As far from the middle of the map as the first one, and with the same people and things.
+Town::~Town() = default;
+
+/// An empty level leaves the town to a person.
+void Town::set_computer(const String &level) {
+	computer = level.is_empty() ? nullptr : std::make_unique<ComputerPlayer>(this, level);
+}
+
 void Town::found_rival(const Dictionary &choice) {
 	Town *other = memnew(Town(ground));
 	add_child(other);
@@ -106,6 +114,7 @@ void Town::found_rival(const Dictionary &choice) {
 		dress(person.get());
 	}
 	other->viewed = false;
+	other->set_computer(choice.get("computer", ""));
 }
 
 bool Town::is_of_rival(const Vector3 &place) const {

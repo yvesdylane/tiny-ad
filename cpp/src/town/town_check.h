@@ -18,6 +18,8 @@ public:
 	void pass_days(double days);
 	/// Goes on with the other town of a battle between two.
 	void change_side();
+	/// Lets the computer play this town.
+	void set_computer(const String &level);
 	int64_t measure_state() const;
 	/// They attack someone of the other town, by their number, or a building of it.
 	void attack_rival(const PackedInt32Array &group, int person, int place);

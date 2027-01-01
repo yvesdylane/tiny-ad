@@ -1,3 +1,4 @@
+#include "town/computer_player.h"
 #include "town/town_check.h"
 #include "rules/rules.h"
 #include "town/town.h"
@@ -67,6 +68,10 @@ void TownCheck::pass_days(double days) {
 
 void TownCheck::change_side() {
 	town = town->get_rival();
+}
+
+void TownCheck::set_computer(const String &level) {
+	town->set_computer(level);
 }
 
 int64_t TownCheck::measure_state() const {
@@ -583,6 +588,11 @@ Dictionary TownCheck::look() const {
 		}
 	}
 	seen["begins"] = town->get_beginning();
+	if (town->computer) {
+		seen["attacks"] = town->computer->count_attacks();
+	}
+	seen["stock"] = town->stock;
+	seen["room_left"] = town->get_room() - town->count_people();
 	seen["beaten"] = town->is_beaten();
 	Array sources;
 	for (const std::unique_ptr<Source> &source : town->sources) {
@@ -609,6 +619,7 @@ Dictionary TownCheck::look() const {
 
 void TownCheck::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("change_side"), &TownCheck::change_side);
+	ClassDB::bind_method(D_METHOD("set_computer", "level"), &TownCheck::set_computer);
 	ClassDB::bind_method(D_METHOD("measure_state"), &TownCheck::measure_state);
 	ClassDB::bind_method(D_METHOD("attack_rival", "group", "person", "place"), &TownCheck::attack_rival);
 	ClassDB::bind_method(D_METHOD("begin", "start", "saved", "choice"), &TownCheck::begin, DEFVAL(Dictionary()));

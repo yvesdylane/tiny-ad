@@ -1159,7 +1159,7 @@ void Session::building_buttons(Control *panel) {
 		const String kind = kinds[i];
 		const int level = advice::get_level(game->town, kind, build_level);
 		const Dictionary rules = Rules::get_building(kind);
-		const String lock = advice::find_building_lock(game->town, kind);
+		const String lock = game->town->find_building_lock(kind);
 		const bool pays = game->town->find_missing(game->town->get_least_cost(kind, level)).is_empty();
 		ui::IconButton button;
 		button.picture = ui::picture(kind, level);
@@ -1169,7 +1169,7 @@ void Session::building_buttons(Control *panel) {
 		button.state = !lock.is_empty() ? ui::IconButton::LOCKED : pays ? ui::IconButton::READY : ui::IconButton::TOO_EXPENSIVE;
 		button.chosen = placement && placement->get_kind() == kind;
 		button.action = [this, kind, level] {
-			const String lock = advice::find_building_lock(game->town, kind), missing = lock.is_empty() ? game->town->find_missing(game->town->get_least_cost(kind, level)) : lock;
+			const String lock = game->town->find_building_lock(kind), missing = lock.is_empty() ? game->town->find_missing(game->town->get_least_cost(kind, level)) : lock;
 			if (missing.is_empty()) {
 				begin_placing(kind);
 			} else {
@@ -1181,7 +1181,7 @@ void Session::building_buttons(Control *panel) {
 				return { "Unknown building", KEY_NONE, "Nobody knows how to build it. A book in some old ruins may tell.", {}, "Needs its book" };
 			}
 			const String lock = level < build_level ? game->town->find_level_lock(kind, level + 1) : String();
-			return { String(rules["name"]) + (level > 1 ? ", level " + itos(level) : String()), KEY_NONE, rules["info"], game->town->get_build_cost(kind, Building::WALL_LENGTH, false, level), advice::find_building_lock(game->town, kind), lock.is_empty() ? lock : vformat("Level %d at once: %s.", level + 1, lock.to_lower()) };
+			return { String(rules["name"]) + (level > 1 ? ", level " + itos(level) : String()), KEY_NONE, rules["info"], game->town->get_build_cost(kind, Building::WALL_LENGTH, false, level), game->town->find_building_lock(kind), lock.is_empty() ? lock : vformat("Level %d at once: %s.", level + 1, lock.to_lower()) };
 		};
 		ui::icon_button(panel, get_slot(i % 10, i / 10), button);
 	}
@@ -1391,7 +1391,7 @@ std::vector<Dictionary> Session::get_recruits() const {
 }
 
 String Session::find_recruit_lock(const Dictionary &kind) const {
-	return game->town->find_missing_level(kind.get("needs", Dictionary()));
+	return game->town->find_recruit_lock(kind);
 }
 
 void Session::recruit_buttons(Control *panel) {
