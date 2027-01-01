@@ -17,6 +17,7 @@ func run() -> void:
 	town = TownCheck.new()
 	root.add_child(town)
 	check_centre()
+	check_more_centres()
 	check_levels()
 	check_work_and_school()
 	check_building()
@@ -308,6 +309,57 @@ func check_centre() -> void:
 	check("and a school", town.build("school", Vector3(40, 0, 40), 1, true) == "")
 	raise_centre(3)
 	check("30 more at level 3", town.look().room == homes + 60)
+
+
+## As in 0 A.D., a second town centre begins a town of its own, and everything they have counts together.
+func check_more_centres() -> void:
+	print("More town centres")
+	begin()
+	var clear: Dictionary = town.save()
+	for name: String in clear.nature: # nothing in the way
+		clear.nature[name] = [0, 0, 0]
+	clear.land = { "wealth": 20000, "map": "green_valley", "size": 640, "seed": 1, "begin": Vector3() }
+	clear.explored = {}
+	town.begin("village", clear)
+	var far := Vector3(200, 0, 0)
+	var room: int = town.look().room
+	var stock: Dictionary = town.save().stock
+	check("not near the first one", town.build("town_centre", Vector3(95, 0, 0), 1, true) == "In the way")
+	check("farther away it stands", town.build("town_centre", far, 1, true) == "")
+	var now: Dictionary = town.save().stock
+	check("for more than the first: %s" % now, stock.wood - now.wood == 150 and stock.stone - now.stone == 150 and stock.iron - now.iron == 125)
+	check("with room for 15 more", town.look().room == room + 15)
+	check("with its own ground", town.is_mine(far + Vector3(50, 0, 0)) and not town.is_mine(far / 2) and town.is_mine(Vector3(0, 0, 50)))
+	check("where other buildings bring more", not town.is_mine(far + Vector3(0, 0, 65)) and town.build("barracks", far + Vector3(0, 0, 50), 1, true) == "" and town.is_mine(far + Vector3(0, 0, 65)))
+	var second := -1
+	var saved: Dictionary = town.save()
+	for i in saved.places.size():
+		if saved.places[i].kind == "town_centre" and saved.places[i].position.x > 100:
+			second = i
+	check("no school yet", town.build("school", Vector3(40, 0, 40), 1, true) != "")
+	var better := saved.duplicate(true)
+	better.places[second].level = 2
+	town.begin("village", better)
+	check("a better second one opens it", town.build("school", Vector3(40, 0, 40), 1, true) == "")
+
+	town.begin("village", saved)
+	check("a saved town has both", town.is_mine(far) and town.is_mine(Vector3()) and town.look().room == room + 15)
+	for i in saved.people.size():
+		town.set_task([i], "idle")
+	town.place_person(0, Vector3(0, 0, 40))
+	town.place_person(1, Vector3(0, 0, -40))
+	town.set_task([0, 1], "patrol")
+	town.pass_days(2)
+	var sides: Array = [0, 0]
+	for i in 12: # each goes around one of the towns
+		town.pass_days(0.25)
+		for k in 2:
+			sides[k] += signf(town.look().people[k].position.x - 100)
+	check("two guards share the two borders: %s" % [sides], absi(sides[0]) == 12 and sides[0] == -sides[1])
+	town.remove(second, true)
+	check("without it that ground is lost", not town.is_mine(far) and town.is_mine(Vector3()))
+	town.pass_days(3)
+	check("and its guard comes back", town.look().people.slice(0, 2).all(func(one: Dictionary) -> bool: return one.position.x < 100))
 
 
 func check_levels() -> void:

@@ -1160,7 +1160,7 @@ void Session::herd_buttons(Control *panel, Place *pen) {
 }
 
 void Session::building_buttons(Control *panel) {
-	std::vector<String> kinds = advice::get_buildings(game->town);
+	std::vector<String> kinds = advice::get_buildings();
 	const int PAGES = 2;
 	kinds.erase(std::remove_if(kinds.begin(), kinds.end(), [this](const String &kind) { return (int)Rules::get_building(kind)["tab"] != build_page; }), kinds.end());
 	for (size_t i = 0; i < kinds.size() && i < 18; i++) {

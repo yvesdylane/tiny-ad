@@ -1,5 +1,7 @@
 #include "town/territory.h"
 
+#include <godot_cpp/variant/rect2.hpp>
+
 #include <algorithm>
 
 using namespace godot;
@@ -20,6 +22,30 @@ bool goes_around(const PackedVector3Array &line) {
 	return area > 0;
 }
 
+/// Inside when a way out crosses the line an odd number of times.
+bool is_inside(const PackedVector3Array &line, const Vector3 &place) {
+	bool inside = false;
+	for (int i = 0, k = line.size() - 1; i < line.size(); k = i++) {
+		const Vector3 a = line[i], b = line[k];
+		if ((a.z > place.z) != (b.z > place.z) && place.x < (b.x - a.x) * (place.z - a.z) / (b.z - a.z) + a.x) {
+			inside = !inside;
+		}
+	}
+	return inside;
+}
+
+float get_distance(const PackedVector3Array &line, const Vector3 &place) {
+	float least = 1e9;
+	for (const Vector3 &point : line) { // they are near to each other
+		least = MIN(least, point.distance_to(place));
+	}
+	return least;
+}
+
+float get_direction(const Vector3 &from, const Vector3 &place) {
+	return Math::fposmod(Math::atan2(place.z - from.z, place.x - from.x), (float)Math::TAU);
+}
+
 } // namespace
 
 float BorderPart::find(float direction) const {
@@ -36,7 +62,10 @@ String BorderPart::get_side() const {
 void Territory::set(const std::vector<Area> &roots, std::vector<Area> others, float value) {
 	areas = roots;
 	half = value;
-	middle = roots.empty() ? Vector3() : Vector3(roots[0].center.x, 0, roots[0].center.y);
+	middles.clear();
+	for (const Area &root : roots) {
+		middles.push_back(Vector3(root.center.x, 0, root.center.y));
+	}
 	lines.clear();
 	// One building may bring the ground of the next. When no more come, those that the border goes around are looked for.
 	for (bool grows = true, drawn = false; grows || !drawn;) {
@@ -60,19 +89,12 @@ bool Territory::has(const Vector3 &place) const {
 	if (get_depth(Vector2(place.x, place.z)) > 0) {
 		return true;
 	}
-	for (const PackedVector3Array &line : lines) { // inside when a way out crosses the line an odd number of times
-		bool inside = false;
-		for (int i = 0, k = line.size() - 1; i < line.size(); k = i++) {
-			const Vector3 a = line[i], b = line[k];
-			if ((a.z > place.z) != (b.z > place.z) && place.x < (b.x - a.x) * (place.z - a.z) / (b.z - a.z) + a.x) {
-				inside = !inside;
-			}
-		}
-		if (inside) {
-			return true;
-		}
-	}
-	return false;
+	return std::any_of(lines.begin(), lines.end(), [&](const PackedVector3Array &line) { return is_inside(line, place); });
+}
+
+Vector3 Territory::get_middle(const Vector3 &near) const {
+	const auto best = std::min_element(middles.begin(), middles.end(), [&](const Vector3 &a, const Vector3 &b) { return a.distance_to(near) < b.distance_to(near); });
+	return best == middles.end() ? Vector3() : *best;
 }
 
 float Territory::get_depth(const Vector2 &place) const {
@@ -85,22 +107,25 @@ float Territory::get_depth(const Vector2 &place) const {
 
 /// Looks where the depth is 0 on the sides of each square, and joins these points to lines.
 void Territory::draw_lines() {
-	float reach = 0; // of the ground, which is much smaller than a large map
-	for (const Area &area : areas) {
-		reach = MAX(reach, MAX(Math::abs(area.center.x - middle.x), Math::abs(area.center.y - middle.z)) + area.radius);
+	if (areas.empty()) {
+		return;
 	}
-	const int size = Math::ceil(2 * reach / SQUARE) + 3;
-	const float start = -SQUARE * (size - 1) / 2;
-	const Vector3 corner_place = middle + Vector3(start, 0, start);
-	std::vector<float> depths(size * size);
-	for (int y = 0; y < size; y++) {
+	Rect2 ground = Rect2(areas[0].center, Vector2()); // much smaller than a large map
+	for (const Area &area : areas) {
+		ground = ground.merge(Rect2(area.center, Vector2()).grow(area.radius));
+	}
+	const int size = Math::ceil(ground.size.x / SQUARE) + 3, rows = Math::ceil(ground.size.y / SQUARE) + 3;
+	const Vector2 start = ground.get_center() - Vector2(size - 1, rows - 1) * SQUARE / 2;
+	const Vector3 corner_place = Vector3(start.x, 0, start.y);
+	std::vector<float> depths(size * rows);
+	for (int y = 0; y < rows; y++) {
 		for (int x = 0; x < size; x++) {
 			depths[y * size + x] = get_depth(Vector2(corner_place.x + x * SQUARE, corner_place.z + y * SQUARE));
 		}
 	}
 	// Each side of a square has a number: twice that of its first corner, and one more when it goes down.
-	std::vector<int> next(2 * size * size, -1);
-	for (int y = 0; y + 1 < size; y++) {
+	std::vector<int> next(2 * size * rows, -1);
+	for (int y = 0; y + 1 < rows; y++) {
 		for (int x = 0; x + 1 < size; x++) {
 			const int corner = y * size + x;
 			const int corners[] = { corner, corner + 1, corner + size + 1, corner + size };
@@ -135,13 +160,16 @@ void Territory::draw_lines() {
 
 void Territory::place_stops() {
 	stops.clear();
+	rounds.clear();
 	for (const PackedVector3Array &line : lines) {
-		const int count = line.size();
+		const auto inside = std::find_if(middles.begin(), middles.end(), [&](const Vector3 &one) { return is_inside(line, one); });
+		const Vector3 middle = inside == middles.end() ? get_middle() : *inside;
+		const int count = line.size(), first = stops.size();
 		int begin = 0;
 		float length = 0;
 		for (int i = 0; i < count; i++) {
 			length += line[i].distance_to(line[(i + 1) % count]);
-			begin = get_direction(line[i]) < get_direction(line[begin]) ? i : begin;
+			begin = get_direction(middle, line[i]) < get_direction(middle, line[begin]) ? i : begin;
 		}
 		const float step = length / MAX((int)Math::round(length / STEP), 1);
 		float left = step / 2;
@@ -152,6 +180,7 @@ void Territory::place_stops() {
 				stops.push_back(line[here] + get_inwards(line, here) * INSIDE);
 			}
 		}
+		rounds.push_back({ first, (int)stops.size() - first });
 	}
 }
 
@@ -175,24 +204,43 @@ float Territory::get_area() const {
 float Territory::get_distance_to_border(const Vector3 &place) const {
 	float least = 1e9;
 	for (const PackedVector3Array &line : lines) {
-		for (const Vector3 &point : line) { // they are near to each other
-			least = MIN(least, point.distance_to(place));
-		}
+		least = MIN(least, get_distance(line, place));
 	}
 	return least;
 }
 
-float Territory::get_direction(const Vector3 &place) const {
-	return Math::fposmod(Math::atan2(place.z - middle.z, place.x - middle.x), (float)Math::TAU);
+int Territory::find_line(const Vector3 &town) const {
+	int best = -1;
+	float least = 1e9;
+	for (size_t i = 0; i < lines.size(); i++) {
+		const float away = is_inside(lines[i], town) ? -1 : get_distance(lines[i], town);
+		if (away < least) {
+			least = away;
+			best = i;
+		}
+	}
+	return best;
+}
+
+bool Territory::is_in(const BorderPart &part, size_t line, const Vector3 &point) const {
+	return part.is_whole() || ((int)line == find_line(part.town) && part.find(get_direction(part.town, point)) >= 0);
 }
 
 BorderPart Territory::find_part(const std::vector<Vector3> &border) const {
-	std::vector<float> directions;
-	for (const Vector3 &place : border) {
-		directions.push_back(get_direction(place));
+	std::vector<Vector3> most; // those on the same line
+	for (const PackedVector3Array &line : lines) {
+		std::vector<Vector3> on_line;
+		std::copy_if(border.begin(), border.end(), std::back_inserter(on_line), [&](const Vector3 &point) { return line.has(point); });
+		most = on_line.size() > most.size() ? on_line : most;
 	}
-	if (directions.empty()) {
+	if (most.empty()) {
 		return BorderPart();
+	}
+	BorderPart part;
+	part.town = get_middle(most[most.size() / 2]);
+	std::vector<float> directions;
+	for (const Vector3 &place : most) {
+		directions.push_back(get_direction(part.town, place));
 	}
 	std::sort(directions.begin(), directions.end());
 	// The part begins after the widest gap.
@@ -207,36 +255,62 @@ BorderPart Territory::find_part(const std::vector<Vector3> &border) const {
 		}
 	}
 	const float more = 0.03;
-	BorderPart part;
-	if (widest > 0.35) { // else all around
+	// All around one of several towns is a part too, so that its guards stay there.
+	const float span = widest > 0.35 ? Math::TAU - widest + 2 * more : lines.size() > 1 ? Math::TAU - 0.001 : Math::TAU;
+	if (span < Math::TAU) {
 		part.from = Math::fposmod(directions[first] - more, (float)Math::TAU);
-		part.span = Math::TAU - widest + 2 * more;
+		part.span = span;
 	}
 	return part;
 }
 
 std::vector<Vector3> Territory::get_route(const BorderPart &part) const {
-	if (part.is_whole() || stops.empty()) {
+	const int line = part.is_whole() ? -1 : find_line(part.town);
+	if (line < 0 || rounds[line].count == 0) {
 		return stops;
 	}
-	std::vector<std::pair<float, Vector3>> found;
-	for (const Vector3 &stop : stops) {
-		if (const float into = part.find(get_direction(stop)); into >= 0) {
-			found.push_back({ into, stop });
+	const Round round = rounds[line];
+	const auto get_stop = [&](int number) { return stops[round.first + number % round.count]; };
+	const auto is_mine = [&](int number) { return part.find(get_direction(part.town, get_stop(number))) >= 0; };
+	// They stay in the order of the line. The part begins after the longest way outside it.
+	int begin = 0, longest = 0, outside = 0, inside = 0;
+	for (int i = 0; i < 2 * round.count; i++) {
+		if (!is_mine(i)) {
+			outside++;
+			continue;
+		}
+		inside++;
+		if (outside > longest) {
+			longest = outside;
+			begin = i;
+		}
+		outside = 0;
+	}
+	if (inside == 0) { // a very small part
+		const float wanted = part.from + part.span / 2;
+		const auto away = [&](const Vector3 &stop) { return Math::abs(Math::angle_difference(wanted, get_direction(part.town, stop))); };
+		const auto first = stops.begin() + round.first;
+		return { *std::min_element(first, first + round.count, [&](const Vector3 &a, const Vector3 &b) { return away(a) < away(b); }) };
+	}
+	std::vector<Vector3> route;
+	for (int i = 0; i < round.count; i++) {
+		if (is_mine(begin + i)) {
+			route.push_back(get_stop(begin + i));
 		}
 	}
-	if (found.empty()) { // a very small part
-		const float wanted = part.from + part.span / 2;
-		const auto away = [&](const Vector3 &stop) { return Math::abs(Math::angle_difference(wanted, get_direction(stop))); };
-		return { *std::min_element(stops.begin(), stops.end(), [&](const Vector3 &a, const Vector3 &b) { return away(a) < away(b); }) };
+	if (longest == 0) { // all around a town
+		return route;
 	}
-	std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
-	std::vector<Vector3> route;
-	for (const auto &stop : found) {
-		route.push_back(stop.second);
-	}
-	for (int i = (int)found.size() - 2; i > 0; i--) { // and back
-		route.push_back(found[i].second);
+	for (int i = (int)route.size() - 2; i > 0; i--) { // and back
+		route.push_back(route[i]);
 	}
 	return route;
+}
+
+Round Territory::get_round(const BorderPart &part, int stop) const {
+	if (part.is_whole()) {
+		const auto mine = std::find_if(rounds.begin(), rounds.end(), [&](const Round &round) { return round.has(stop); });
+		return mine == rounds.end() ? Round{ 0, (int)stops.size() } : *mine;
+	}
+	return { 0, (int)get_route(part).size() };
 }
