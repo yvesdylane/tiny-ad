@@ -84,6 +84,9 @@ void choices(Node *parent, const PackedStringArray &names, const Rect2 &rect, in
 void message(Node *parent, const String &text, const Rect2 &rect, int size = 17);
 void slider(Node *parent, const Rect2 &rect, float from, float to, float step, float value, const std::function<void(float)> &changed);
 
+/// One line that the player can write in.
+void text_field(Node *parent, const Rect2 &rect, const String &value, const String &empty, int most, const std::function<void(const String &)> &changed);
+
 /// Releases the shared pictures. Called once, when the extension is unloaded.
 void free_library();
 

@@ -90,8 +90,10 @@ Screen *make_question_screen(const String &title, const String &text, const Stri
 Screen *make_home_screen();
 Screen *make_adventure_screen();
 Screen *make_battle_screen();
-Screen *make_friends_screen();
+/// To meet a friend for a battle with this start and the choice for Town::begin().
+Screen *make_friends_screen(const String &start, const Dictionary &choice);
 Screen *make_settings_screen();
-Screen *make_lost_screen(bool story);
+/// When a town has fallen, or when a battle can't go on for some reason.
+Screen *make_end_screen(bool story, bool won, const String &reason = "");
 
 } // namespace godot

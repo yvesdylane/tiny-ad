@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/classes/json.hpp>
+#include <godot_cpp/classes/line_edit.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/style_box_empty.hpp>
 #include <godot_cpp/classes/style_box_texture.hpp>
@@ -453,6 +454,32 @@ void slider(Node *parent, const Rect2 &rect, float from, float to, float step, f
 			}
 		}
 	}));
+}
+
+void text_field(Node *parent, const Rect2 &rect, const String &value, const String &empty, int most, const std::function<void(const String &)> &changed) {
+	box(parent, rect);
+	const Ref<StyleBox> nothing = Ref<StyleBoxEmpty>(memnew(StyleBoxEmpty));
+	LineEdit *field = memnew(LineEdit);
+	for (const char *state : { "normal", "focus", "read_only" }) {
+		field->add_theme_stylebox_override(state, nothing);
+	}
+	field->add_theme_font_override("font", font(BOLD));
+	field->add_theme_font_size_override("font_size", 17);
+	field->add_theme_color_override("font_color", TEXT);
+	field->add_theme_color_override("font_placeholder_color", Color(MUTED, 0.45));
+	field->add_theme_color_override("caret_color", TITLE);
+	field->set_max_length(most);
+	field->set_placeholder(empty);
+	field->set_text(value);
+	field->set_position(rect.position + Vector2(10, 0));
+	parent->add_child(field);
+	field->set_size(rect.size - Vector2(20, 0));
+	const FunctionCallable::Function function = [changed](const Variant **arguments, int count) {
+		if (count > 0) {
+			changed(*arguments[0]);
+		}
+	};
+	field->connect("text_changed", Callable(memnew(FunctionCallable(field, function))));
 }
 
 } // namespace ui
