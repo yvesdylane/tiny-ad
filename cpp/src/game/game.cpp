@@ -213,6 +213,11 @@ void Game::draw_notices(Control *canvas) const {
 		canvas->draw_string(ui::font(ui::BOLD), Vector2(8, y), notice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(1, 1, 1, seen));
 		y += 21;
 	}
+	if (link && link->get_waiting() > 1) {
+		const float width = get_window_size().x;
+		canvas->draw_rect(Rect2(width / 2 - 150, 96, 300, 40), Color(0, 0, 0, 0.7));
+		canvas->draw_string(ui::font(ui::BOLD), Vector2(width / 2 - 150, 122), "Waiting for your friend...", HORIZONTAL_ALIGNMENT_CENTER, 300, 19, ui::TITLE);
+	}
 }
 
 bool Game::is_mouse_on_panel() const {
