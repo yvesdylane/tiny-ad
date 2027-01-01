@@ -316,6 +316,19 @@ void close_pen(TownPaths &paths, const Transform3D &place) {
 
 } // namespace
 
+/// What stands on the land. Something that was taken away is only freed when the next picture is drawn, and two
+/// computers that play one battle don't draw at the same moments.
+std::vector<Node *> Town::get_standing() const {
+	std::vector<Node *> standing;
+	const TypedArray<Node> nodes = world->get_children();
+	for (int i = 0; i < nodes.size(); i++) {
+		if (Node *node = Object::cast_to<Node>(nodes[i]); node && !node->is_queued_for_deletion()) {
+			standing.push_back(node);
+		}
+	}
+	return standing;
+}
+
 /// Buildings and thick things are in the way, fields, gates and pavement are not.
 void Town::find_paths() {
 	paths_changed = false;
@@ -323,7 +336,7 @@ void Town::find_paths() {
 	paths.begin(reach);
 	const std::vector<Place *> all_places = get_all_places();
 	walls.begin(reach);
-	const TypedArray<Node> nodes = world->get_children();
+	const std::vector<Node *> nodes = get_standing();
 	for (int i = 0; i < nodes.size(); i++) {
 		const WorldModel *model = Object::cast_to<WorldModel>(nodes[i]);
 		if (!model || !model->is_visible() || Object::cast_to<Machine>(model)) {
@@ -1366,7 +1379,7 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 			return false;
 		}
 	}
-	const TypedArray<Node> nodes = world->get_children();
+	const std::vector<Node *> nodes = get_standing();
 	for (int i = 0; i < nodes.size(); i++) {
 		const NatureObject *rock = Object::cast_to<NatureObject>(nodes[i]);
 		if (rock && (rock->get_kind() == "rock" || rock->get_kind() == "ruin")) { // grass and old stumps make way
@@ -1519,7 +1532,7 @@ void Town::clear_ground(const Place *place) {
 			show_source(source.get());
 		}
 	}
-	const TypedArray<Node> nodes = world->get_children();
+	const std::vector<Node *> nodes = get_standing();
 	for (int i = 0; i < nodes.size(); i++) {
 		NatureObject *plant = Object::cast_to<NatureObject>(nodes[i]);
 		if (plant && (plant->get_kind() == "grass" || plant->get_kind() == "tree_stump" || plant->get_kind() == "rock")) {

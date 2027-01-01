@@ -621,6 +621,7 @@ private:
 	Place *find_rival_place(const Vector3 &near, float reach) const;
 	void hurt(Place *place, const Hit &hit, Fighter *by);
 	void beat_rival(Fighter *who);
+	void comfort(double points);
 	void show_rivals();
 	bool is_in_view(const Vector3 &place) const;
 	void dress(Person *person) const;
@@ -631,6 +632,7 @@ private:
 	void set_start(const String &name, const Dictionary &saved, const Dictionary &choice);
 	void settle(Node3D *scene, const Dictionary &saved);
 	Person *add_person(Citizen *node, const Dictionary &source);
+	std::vector<Node *> get_standing() const;
 	Place *add_place(Building *node);
 	static Building *make_building(const String &kind);
 	Source *add_source(NatureObject *node);
