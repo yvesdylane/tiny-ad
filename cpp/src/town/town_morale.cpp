@@ -101,8 +101,22 @@ void Town::grieve(double points) {
 	griefs.push_back({ Rules::get("morale")["mourning_days"], points });
 }
 
+/// Something good against what is mourned, the newest first.
+void Town::comfort(double points) {
+	for (size_t i = griefs.size(); i > 0; i--) {
+		const double less = MIN(griefs[i - 1].points, points);
+		griefs[i - 1].points -= less;
+		points -= less;
+	}
+	losses = MIN(losses + points, 0.0);
+	update_morale();
+}
+
 void Town::mourn(double days) {
 	losses = MIN(losses + (double)Rules::get("morale")["forgotten_per_day"] * days, 0.0);
+	if (get_rival()) {
+		losses *= Math::pow(1 - (double)Dictionary(Rules::get("morale")["enemy_town"])["forgotten"], days);
+	}
 	for (Grief &grief : griefs) {
 		if ((grief.days -= days) <= 0) {
 			losses -= grief.points;

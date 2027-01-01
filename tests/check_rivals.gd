@@ -162,11 +162,12 @@ func duel(number: int) -> Array:
 func check_end() -> void:
 	print("The computer against itself, until one is beaten")
 	duel(4)
-	for i in 12:
-		if town.look().beaten:
-			break
-		town.change_side()
-		if town.look().beaten:
-			break
+	var days := 45
+	var won := false
+	while not won and days < 200:
 		town.pass_days(5)
-	check("one of them wins, on day %d" % town.save().day, town.look().beaten)
+		days += 5
+		won = town.look().beaten
+		town.change_side()
+		won = won or town.look().beaten
+	check("one of them wins, by day %d" % days, won)

@@ -213,6 +213,7 @@ void Town::hurt(Place *place, const Hit &hit, Fighter *by) {
 /// What a town learns from a won fight against the other one.
 void Town::beat_rival(Fighter *who) {
 	raise_field_by_making("military", who->as_person() ? "enemy" : "enemy building");
+	comfort(Dictionary(Rules::get("morale")["enemy_town"])["beaten"]);
 }
 
 // What the player sees of it
