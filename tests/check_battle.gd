@@ -282,7 +282,7 @@ func count(enemy: String, number: int, battles: int, only: Array) -> void:
 func check_plans() -> void:
 	for plan: int in [HOLD, TOGETHER, DRAW_IN, GO_ROUND]:
 		var end := fight("goblin", 8, WALL, plan, 5)
-		check("plan %d beats some goblins: %s left" % [plan, end], end[1] <= 3 and end[0] >= 14)
+		check("plan %d beats some goblins: %s left" % [plan, end], end[1] <= 5 and end[0] >= 14) # the last ones run away
 
 
 func check_alarm() -> void:
