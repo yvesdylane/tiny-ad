@@ -18,6 +18,7 @@
 #include <godot_cpp/classes/sub_viewport.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -253,6 +254,8 @@ public:
 	Dictionary known; // the secret books that were read
 	bool all_known = false; // in single battles there is no time to look for books. Set before begin().
 	std::vector<Notice> notices;
+	/// Where the player's orders go in a battle with a friend, in place of being carried out at once. See orders.h.
+	std::function<void(const Array &)> on_order;
 	/// Shows a notice. One with a key comes again only after 8 days.
 	void tell(const String &text, const String &key = "");
 
@@ -621,6 +624,7 @@ private:
 	void show_rivals();
 	bool is_in_view(const Vector3 &place) const;
 	void dress(Person *person) const;
+	void dress(Building *building) const;
 	void live(double delta);
 
 	// town.cpp

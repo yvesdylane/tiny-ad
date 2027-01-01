@@ -1,6 +1,7 @@
 #include "game/game.h"
 #include "rules/rules.h"
 #include "screens/advice.h"
+#include "town/orders.h"
 
 #include <algorithm>
 
@@ -42,7 +43,7 @@ public:
 		show_owned(panel, person->worn, "No bag", 297);
 		if (person->keeps_item || person->keeps_armour) {
 			ui::button(panel, "Let them choose", Rect2(52, 334, 212, 38), ui::BROWN, [this] {
-				game->town->let_choose(person);
+				orders::give(game->town, "let_choose", person);
 				game->refresh();
 			}, 17);
 		} else {
@@ -83,7 +84,7 @@ public:
 		const String missing = person->find_missing_for(chosen);
 		if (missing.is_empty()) {
 			ui::button(panel, "Give it", Rect2(640, 324, 152, 46), ui::GOLDEN, [this] {
-				game->town->give_item(person, chosen);
+				orders::give(game->town, "give_item", person, chosen);
 				game->refresh();
 			}, 19);
 		} else {

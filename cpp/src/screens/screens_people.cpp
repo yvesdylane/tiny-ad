@@ -1,5 +1,6 @@
 #include "game/game.h"
 #include "rules/rules.h"
+#include "town/orders.h"
 
 #include <algorithm>
 
@@ -200,7 +201,7 @@ public:
 		const Rect2 rect = Rect2(448, 318, 342, 50);
 		if (away) {
 			ui::button(panel, "Call back to work", rect, ui::BROWN, [this] {
-				game->town->call_back(person);
+				orders::give(game->town, "call_back", person);
 				game->refresh();
 			});
 		} else if (person->task == "study") {
@@ -209,7 +210,7 @@ public:
 			ui::message(panel, places == 0 ? "Needs a school" : "The school is full", rect);
 		} else {
 			ui::button(panel, "Send to school", rect, ui::GOLDEN, [this, stay] {
-				game->town->send_to_school(person, stay);
+				orders::give(game->town, "send_to_school", person, stay);
 				game->refresh();
 			}, 20);
 		}

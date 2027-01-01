@@ -1,5 +1,6 @@
 #include "screens/placement.h"
 #include "rules/rules.h"
+#include "town/orders.h"
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -140,9 +141,9 @@ void BuildingPlacement::drag(const Vector3 &from, const Vector3 &to) {
 
 void BuildingPlacement::build(const std::vector<Person *> &group) {
 	if (moved) {
-		town->move(moved, ghost->get_position(), ghost->get_rotation().y, group);
+		orders::give(town, "move", moved, ghost->get_position(), ghost->get_rotation().y, group);
 	} else {
-		town->build(kind, ghost->get_position(), ghost->get_rotation().y, group, ghost->get_length(), level);
+		orders::give(town, "build", kind, ghost->get_position(), ghost->get_rotation().y, group, ghost->get_length(), level);
 	}
 }
 
@@ -288,7 +289,7 @@ String WallPlacement::find_trouble() const {
 }
 
 void WallPlacement::build(const std::vector<Person *> &group) {
-	town->build_wall(kind, pieces, group, level);
+	orders::give(town, "build_wall", kind, from, to, group, level);
 	from = to; // with Shift the next one goes on from here
 	update();
 }

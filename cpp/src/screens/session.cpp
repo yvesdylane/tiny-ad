@@ -2,6 +2,7 @@
 #include "game/game.h"
 #include "rules/rules.h"
 #include "screens/advice.h"
+#include "town/orders.h"
 
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/time.hpp>
@@ -384,7 +385,7 @@ void Session::drop(const Vector2 &point) {
 	if (aim == GUARD) {
 		aim = NOTHING;
 		if (!found.people.empty()) {
-			game->town->guard(selected.people, nullptr, found.people);
+			orders::give(game->town, "guard", selected.people, orders::NONE, found.people);
 		}
 		game->refresh();
 		return;
@@ -400,7 +401,7 @@ void Session::drop(const Vector2 &point) {
 		}
 		aim = NOTHING;
 		aim_kept = false;
-		game->town->patrol_border(selected.people, game->town->get_territory().find_part(border));
+		orders::give(game->town, "patrol_border", selected.people, game->town->get_territory().find_part(border));
 		game->refresh();
 		return;
 	}
@@ -494,7 +495,7 @@ void Session::train(Place *place) {
 			}
 		}
 		if (!alike.empty()) {
-			game->town->set_task(alike, order[i], nullptr, place);
+			orders::give(game->town, "set_task", alike, String(order[i]), place);
 		}
 	}
 	if (without > 0) {
@@ -508,7 +509,7 @@ void Session::attack(const std::vector<Fighter *> &enemies) {
 		game->town->tell("There is nobody to attack there");
 		return;
 	}
-	game->town->attack(selected.people, enemies);
+	orders::give(game->town, "attack", selected.people, orders::pack_enemies(game->town, enemies));
 	for (const Fighter *enemy : enemies) {
 		show_goal({ enemy->get_position() });
 	}
@@ -528,12 +529,12 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 			if (goal.source && goal.source->creature && goal.source->creature->is_alive()) {
 				enemy = goal.source->creature;
 			}
-			town->drive(machines, goal.ground, enemy);
+			orders::give(town, "drive", machines, goal.ground, orders::pack_enemies(town, { enemy }));
 			show_goal({ enemy ? enemy->get_position() : goal.ground });
 			return;
 		}
 		for (Place *place : selected.places) { // new people go there
-			town->set_rally(place, goal.ground, goal.source, goal.place);
+			orders::give(town, "set_rally", place, goal.ground, orders::find_number(town->sources, goal.source), goal.place);
 		}
 		if (!selected.places.empty()) {
 			game->refresh();
@@ -554,13 +555,13 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 		return;
 	}
 	if (what == PATROL && goal.place && (goal.place->node->is_wall() || goal.place->node->get_kind() == "wall_tower")) {
-		town->patrol_wall(people, goal.place, later);
+		orders::give(town, "patrol_wall", people, goal.place, later);
 		show_goal(goal);
 	} else if (what == PATROL && !later && town->get_territory().get_distance_to_border(goal.ground) < BORDER_REACH) {
-		town->patrol_border(people);
+		orders::give(town, "patrol_border", people, BorderPart());
 		show_goal({ goal.ground });
 	} else if (what == PATROL) {
-		town->patrol(people, goal.ground, later);
+		orders::give(town, "patrol", people, goal.ground, later);
 		show_goal({ goal.ground });
 	} else if (what == GUARD) {
 		const bool other = goal.person && !contains(people, goal.person);
@@ -569,10 +570,10 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 			return;
 		}
 		if (other) {
-			town->guard(people, nullptr, { goal.person });
+			orders::give(town, "guard", people, orders::NONE, std::vector<Person *>{ goal.person });
 			show_goal({ goal.person->node->get_position() });
 		} else {
-			town->guard(people, goal.place);
+			orders::give(town, "guard", people, goal.place, std::vector<Person *>());
 			show_goal(goal);
 		}
 	} else if (what == ATTACK) {
@@ -600,13 +601,13 @@ void Session::give_order(const Goal &goal, Aim what, bool later) {
 	} else {
 		const String task = find_task(goal);
 		if (later) {
-			town->add_step(people, goal.ground, goal.source, task.is_empty() ? nullptr : goal.place);
+			orders::give(town, "add_step", people, goal.ground, orders::find_number(town->sources, goal.source), task.is_empty() ? nullptr : goal.place);
 		} else if (task.begins_with("train_")) {
 			train(goal.place);
 		} else if (!task.is_empty()) {
-			town->send(people, goal.source, goal.place);
+			orders::give(town, "send", people, orders::find_number(town->sources, goal.source), goal.place);
 		} else {
-			town->march(people, goal.ground);
+			orders::give(town, "march", people, goal.ground, false, 0.0f, 0.0f);
 		}
 		show_goal(goal);
 	}
@@ -622,7 +623,7 @@ void Session::send_flare(const Vector3 &where) {
 			guards.push_back(person.get());
 		}
 	}
-	game->town->gather(guards, where);
+	orders::give(game->town, "gather", guards, where);
 	game->town->tell(guards.empty() ? String("A flare! Nobody is on patrol to answer it") : guards.size() == 1 ? String("A flare! One guard runs there") : "A flare! " + itos(guards.size()) + " guards run there");
 	game->refresh();
 }
@@ -747,14 +748,14 @@ void Session::cancel() {
 
 void Session::stop() {
 	if (!selected.people.empty()) {
-		game->town->set_task(selected.people, "idle");
+		orders::give(game->town, "set_task", selected.people, "idle", orders::NONE);
 		game->refresh();
 	}
 }
 
 void Session::back_to_work() {
 	if (!selected.people.empty()) {
-		game->town->back_to_work(selected.people);
+		orders::give(game->town, "back_to_work", selected.people);
 		game->refresh();
 	}
 }
@@ -770,7 +771,7 @@ void Session::unload() {
 		}
 	}
 	if (!out.people.empty()) {
-		game->town->set_task(out.people, "idle");
+		orders::give(game->town, "set_task", out.people, "idle", orders::NONE);
 		select(out);
 	}
 }
@@ -782,7 +783,7 @@ void Session::demolish() {
 	const std::vector<Place *> places = selected.places;
 	const auto destroy = [this, places] {
 		for (Place *place : places) {
-			game->town->remove(place);
+			orders::give(game->town, "remove", place);
 		}
 		select(Selection());
 	};
@@ -823,7 +824,7 @@ void Session::recruit(int number, bool many) {
 	// The one with the least to do takes them.
 	const auto get_queue = [town](const Place *place) { return std::count_if(town->recruits.begin(), town->recruits.end(), [place](const std::unique_ptr<Recruit> &one) { return one->at == place; }); };
 	Place *least = *std::min_element(selected.places.begin(), selected.places.end(), [&](const Place *a, const Place *b) { return get_queue(a) < get_queue(b); });
-	town->start_recruit(kinds[number], least, count);
+	orders::give(town, "recruit", String(Dictionary(kinds[number])["name"]), least, count);
 	game->refresh();
 }
 
@@ -888,7 +889,7 @@ void Session::process(double delta) {
 			Vector3 middle;
 			float turn = 0, width = 0;
 			if (can_draw_front() && get_front(middle, turn, width)) {
-				game->town->march(selected.people, game->town->keep_on_map(middle, game->town->is_round() ? 0.48 : 0.6), true, turn, width);
+				orders::give(game->town, "march", selected.people, game->town->keep_on_map(middle, game->town->is_round() ? 0.48 : 0.6), true, turn, width);
 				game->refresh();
 			} else if (!selected.is_empty()) {
 				order_at(front_start);

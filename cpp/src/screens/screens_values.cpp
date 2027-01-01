@@ -1,6 +1,7 @@
 #include "game/game.h"
 #include "rules/rules.h"
 #include "screens/hud.h"
+#include "town/orders.h"
 
 using namespace godot;
 
@@ -18,7 +19,7 @@ public:
 		beside = ui::text(panel, "of the normal ration", Rect2(242, 95, 170, 16), 16, ui::MUTED, ui::BODY);
 		lasts = ui::text(panel, "", Rect2(134, 119, 284, 17), 17);
 		ui::slider(panel, Rect2(54, 182, 357, 48), 50, 200, 5, town->ration, [this](float value) {
-			game->town->ration = value;
+			orders::give(game->town, "set_ration", (int)value);
 			show_ration();
 		});
 		zones = ui::drawing(panel, Rect2(54, 230, 357, 30), [this](Control *c) {
@@ -49,7 +50,7 @@ public:
 		ui::text(panel, town->extra_meal_given ? String("Handed out today") : "Uses " + itos(meal) + " food", Rect2(498, 106, 140, 15), 15, ui::MUTED, ui::BODY);
 		if (!town->extra_meal_given && (int)town->stock["food"] >= meal) {
 			ui::button(panel, "Hand out", Rect2(648, 80, 135, 46), ui::GOLDEN, [this] {
-				game->town->give_extra_meal();
+				orders::give(game->town, "give_extra_meal");
 				game->refresh();
 			});
 		} else {
@@ -66,8 +67,7 @@ public:
 			ui::paragraph(panel, rule[1], Rect2(485, y + (one_line ? 16 : 6), 142, 40), 17, ui::TEXT, ui::BOLD);
 			for (const int side : { -1, 1 }) {
 				ui::button(panel, side < 0 ? String::utf8("−") : String("+"), Rect2(side < 0 ? 632 : 742, y + 3, 44, 44), ui::BROWN, [this, i, side] {
-					int &value = game->town->automatic_rations[i];
-					value = CLAMP(value + side * 10, 50, 200);
+					orders::give(game->town, "set_automatic_ration", i, CLAMP(game->town->automatic_rations[i] + side * 10, 50, 200));
 					game->refresh();
 				}, 24);
 			}
@@ -226,7 +226,7 @@ public:
 		const bool alone = !town->stays_from_school.has(chosen);
 		const Rect2 rect = Rect2(642, 322, 148, 46);
 		ui::button(panel, alone ? "By itself: yes" : "By itself: no", rect, ui::BROWN, [this, alone] {
-			game->town->set_auto_school(chosen, !alone);
+			orders::give(game->town, "set_auto_school", chosen, !alone);
 			game->refresh();
 		}, 17);
 		ui::hint(ui::group(panel, rect), []() -> ui::Hint { return { "School by itself", KEY_NONE, "When this field waits for someone to study and at least three people work in it, one of them goes to school without your order, and comes back to work." }; });

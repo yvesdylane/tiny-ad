@@ -2,6 +2,7 @@
 #include "rules/rules.h"
 #include "screens/advice.h"
 #include "screens/session.h"
+#include "town/orders.h"
 
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
@@ -447,9 +448,9 @@ void Session::left_panel(Control *panel) {
 		button.chosen = std::all_of(people.begin(), people.end(), [&](const Person *person) { return person->task == task && person->school_days <= 0; });
 		button.action = [this, people, task, lock] {
 			if (lock.is_empty() && task == "patrol") {
-				game->town->patrol_border(people);
+				orders::give(game->town, "patrol_border", people, BorderPart());
 			} else if (lock.is_empty()) {
-				game->town->set_task(people, task);
+				orders::give(game->town, "set_task", people, task, orders::NONE);
 			} else {
 				game->town->tell(lock);
 			}
@@ -895,7 +896,7 @@ void Session::commands(Control *panel) {
 				const bool chosen = std::all_of(gates.begin(), gates.end(), [order](const Place *gate) { return gate->order == order; });
 				list.push_back({ picture, name, KEY_NONE, about, [this, gates, order] {
 									for (Place *gate : gates) {
-										game->town->set_gate_order(gate, order);
+										orders::give(game->town, "set_gate_order", gate, (int)order);
 									}
 									game->refresh();
 								}, chosen });
@@ -917,7 +918,7 @@ void Session::commands(Control *panel) {
 			list.push_back({ ui::hud_picture("cancel"), "Stop the upgrade", KEY_NONE, "What it cost comes back.", [this, places] {
 								for (Place *place : places) {
 									if (place->built && place->needs_builders()) {
-										game->town->stop_work(place);
+										orders::give(game->town, "stop_work", place);
 									}
 								}
 								game->refresh();
@@ -947,7 +948,7 @@ void Session::commands(Control *panel) {
 				price += (k > 0 ? " and " : "") + itos(cost[kinds[k]]) + " " + (String)kinds[k];
 			}
 			const String goods = vformat("%d %ss of level %d", offer["count"], offer["item"], offer["level"]);
-			list.push_back({ ui::item_picture(offer["item"], offer["level"]), "Trade: " + goods, KEY_NONE, "They want " + price + ". Send someone near their town first, but not too close.", [this, group, i] { game->town->trade(group, i); } });
+			list.push_back({ ui::item_picture(offer["item"], offer["level"]), "Trade: " + goods, KEY_NONE, "They want " + price + ". Send someone near their town first, but not too close.", [this, group, i] { orders::give(game->town, "trade", orders::find_number(game->town->groups, group), i); } });
 		}
 	}
 	const float SIZE = 32, gap = 4, left = (panel->get_size().x - list.size() * (SIZE + gap) + gap) / 2;
@@ -1024,7 +1025,7 @@ void Session::right_panel(Control *panel) {
 			read.over = ui::hud_picture("upgrade");
 			read.state = game->town->find_missing_to_read(book).is_empty() ? ui::IconButton::READY : ui::IconButton::LOCKED;
 			read.action = [this, book] {
-				game->town->read(book);
+				orders::give(game->town, "read", book);
 				game->refresh();
 			};
 			read.hint = [this, book, rules]() -> ui::Hint { return { "Read: " + String(rules["name"]), KEY_NONE, String(rules["about"]) + vformat(" A scholar needs %d days, anyone else %d.", Rules::get("books")["scholar_days"], Rules::get("books")["days"]), {}, game->town->find_missing_to_read(book), "Your best scholar reads it, or someone without work." }; };
@@ -1081,7 +1082,7 @@ void Session::market_buttons(Control *panel) {
 						}
 						break;
 					}
-					game->town->exchange(given, resource);
+					orders::give(game->town, "exchange", given, resource);
 				}
 				game->refresh();
 			};
@@ -1127,7 +1128,7 @@ void Session::machine_buttons(Control *panel, Place *workshop) {
 		button.action = [this, workshop, kind] {
 			const String missing = game->town->find_missing_to_make(workshop, kind);
 			if (missing.is_empty()) {
-				game->town->make_machine(workshop, kind);
+				orders::give(game->town, "make_machine", workshop, kind);
 			} else {
 				game->town->tell(missing);
 			}
@@ -1164,7 +1165,7 @@ void Session::herd_buttons(Control *panel, Place *pen) {
 					game->town->tell(missing);
 					break;
 				}
-				game->town->raise_animal(pen, kind);
+				orders::give(game->town, "raise_animal", pen, kind);
 			}
 			game->refresh();
 		};
@@ -1179,7 +1180,7 @@ void Session::herd_buttons(Control *panel, Place *pen) {
 			use.over = ui::hud_picture("upgrade");
 			use.count = itos(grown);
 			use.action = [this, pen, kind] {
-				game->town->use_animal(pen, kind);
+				orders::give(game->town, "use_animal", pen, kind);
 				game->refresh();
 			};
 			use.hint = [animal]() -> ui::Hint { return { "Use a grown " + String(animal["name"]).to_lower(), KEY_NONE, vformat("Those who work here bring its %d food to a store.", animal["meat"]) }; };
@@ -1190,7 +1191,7 @@ void Session::herd_buttons(Control *panel, Place *pen) {
 	keep.picture = ui::icon("basket");
 	keep.chosen = !pen->keeps_grown;
 	keep.action = [this, pen] {
-		pen->keeps_grown = !pen->keeps_grown;
+		orders::give(game->town, "keep_grown", pen, !pen->keeps_grown);
 		game->refresh();
 	};
 	keep.hint = [pen]() -> ui::Hint { return { pen->keeps_grown ? "Grown animals are kept" : "Grown animals are used", KEY_NONE, pen->keeps_grown ? "They wait until you use them. Click to let the herders do it." : "The herders use them for food as soon as they are grown. Click to decide it yourself." }; };
@@ -1273,7 +1274,7 @@ void Session::item_upgrade_button(Control *panel, int row) {
 	button.action = [this, person] {
 		const String missing = game->town->find_missing_to_upgrade(person);
 		if (missing.is_empty()) {
-			game->town->upgrade_item(person);
+			orders::give(game->town, "upgrade_item", person);
 		} else {
 			game->town->tell(missing);
 		}
@@ -1320,7 +1321,7 @@ void Session::class_buttons(Control *panel, int row) {
 		button.action = [this, step, need] {
 			for (Person *person : step.ready) {
 				if (!person->gone) {
-					game->town->advance_class(person, step.next);
+					orders::give(game->town, "advance_class", person, step.next.name);
 				}
 			}
 			if (step.ready.empty()) {
@@ -1360,7 +1361,7 @@ void Session::item_buttons(Control *panel, int row, Place *forge) {
 		button.action = [this, item, forge] {
 			const String missing = game->town->find_missing_to_make(item, forge);
 			if (missing.is_empty()) {
-				game->town->order(item, selected.people);
+				orders::give(game->town, "order", item, selected.people);
 			} else {
 				game->town->tell(String(item.get_kind_rules()["name"]) + ": " + missing.to_lower());
 			}
@@ -1408,7 +1409,7 @@ void Session::melt_buttons(Control *panel, int row, Place *forge) {
 			button.action = [this, item] {
 				const String missing = game->town->find_missing_to_melt(item);
 				if (missing.is_empty()) {
-					game->town->melt(item);
+					orders::give(game->town, "melt", item);
 				} else {
 					game->town->tell(missing);
 				}
@@ -1482,7 +1483,7 @@ void Session::upgrade_button(Control *panel, int row) {
 			}
 			missing = town->find_missing(town->get_upgrade_cost(one));
 			if (missing.is_empty()) {
-				town->start_upgrade(one);
+				orders::give(town, "start_upgrade", one);
 			}
 		}
 		if (!missing.is_empty()) {
@@ -1516,7 +1517,7 @@ void Session::queue_panel(Control *parent, const Rect2 &rect) {
 		button.progress = [recruit, is_there] { return is_there() ? recruit->get_progress() : 1.0f; };
 		button.action = [this, recruit, is_there] {
 			if (is_there()) {
-				game->town->stop_recruit(recruit);
+				orders::give(game->town, "stop_recruit", orders::find_number(game->town->recruits, recruit));
 				game->refresh();
 			}
 		};
@@ -1533,7 +1534,7 @@ void Session::queue_panel(Control *parent, const Rect2 &rect) {
 			button.progress = [order, is_there] { return is_there() ? order->get_progress() : 1.0f; };
 			button.action = [this, order, is_there] {
 				if (is_there()) {
-					game->town->stop_order(order);
+					orders::give(game->town, "stop_order", orders::find_number(game->town->orders, order));
 					game->refresh();
 				}
 			};

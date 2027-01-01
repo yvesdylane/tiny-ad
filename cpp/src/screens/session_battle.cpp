@@ -2,6 +2,7 @@
 #include "game/game.h"
 #include "rules/rules.h"
 #include "screens/session.h"
+#include "town/orders.h"
 
 #include <godot_cpp/classes/input.hpp>
 
@@ -98,10 +99,10 @@ void Session::battle_panel(Control *panel) {
 			ui::icon_button(panel, Rect2(88 + i * STEP, y, ui::BUTTON, ui::BUTTON), button);
 		}
 	};
-	row(0, "Formation", "formations", formation, "Everyone who is selected becomes one group. Hold the right button and draw a line on the ground for where they stand, how wide, and where they look.", "", [this, people](int i) { game->town->set_formation(people, i); });
-	row(1, "Behaviour", "behaviours", behaviour, "", "", [this, people](int i) { game->town->set_behaviour(people, i); });
-	row(2, "Plan", "plans", plan, "What they do when you tell them to attack.", formation == Squad::ALONE ? "Choose a formation first" : "", [this, people](int i) { game->town->set_plan(people, i); });
-	row(3, "Role", "roles", role, by_weapon ? "Their weapon chose it." : "You chose it. Click it again and their weapon chooses.", "", [this, people, role, by_weapon](int i) { game->town->set_role(people, i == role && !by_weapon ? (int)Squad::BY_WEAPON : i); });
+	row(0, "Formation", "formations", formation, "Everyone who is selected becomes one group. Hold the right button and draw a line on the ground for where they stand, how wide, and where they look.", "", [this, people](int i) { orders::give(game->town, "set_formation", people, i); });
+	row(1, "Behaviour", "behaviours", behaviour, "", "", [this, people](int i) { orders::give(game->town, "set_behaviour", people, i); });
+	row(2, "Plan", "plans", plan, "What they do when you tell them to attack.", formation == Squad::ALONE ? "Choose a formation first" : "", [this, people](int i) { orders::give(game->town, "set_plan", people, i); });
+	row(3, "Role", "roles", role, by_weapon ? "Their weapon chose it." : "You chose it. Click it again and their weapon chooses.", "", [this, people, role, by_weapon](int i) { orders::give(game->town, "set_role", people, i == role && !by_weapon ? (int)Squad::BY_WEAPON : i); });
 
 	// At the right: the group, and what it does at once
 	const float x = 290, width = 104;
@@ -113,12 +114,12 @@ void Session::battle_panel(Control *panel) {
 	};
 	ui::text(right, squad ? vformat("Group %d", squad->number) : people.size() == 1 ? String("1 person") : itos(people.size()) + " people", Rect2(0, 5, width, 20), 17, ui::SELECTED, ui::HEAVY, ui::CENTER);
 	button(28, "Fall back", { "Fall back", KEY_NONE, "They leave the fight and run to the town centre. When you select only some of a group, such as those who are badly hurt, they stay there until their wounds are better.", {}, "", "Nobody leaves a fight by themselves." }, [this, people] {
-		game->town->fall_back(people);
+		orders::give(game->town, "fall_back", people);
 		game->refresh();
 	});
 	const int on_call = get_common(people, [](const Person *person) { return person->squad ? (int)person->squad->on_call : 1; });
 	button(59, on_call == 0 ? "On call: no" : "On call: yes", { "On call", KEY_NONE, "Whether this group leaves its place when people are attacked somewhere else. Say no for those who guard a gate." }, [this, people, on_call] {
-		game->town->set_on_call(people, on_call == 0);
+		orders::give(game->town, "set_on_call", people, on_call == 0);
 		game->refresh();
 	});
 	const Squad *part = !squad && !people.empty() ? people[0]->squad : nullptr;
@@ -188,7 +189,7 @@ void Session::alarm_bell(Control *parent) {
 			ui::shade(panel, rect.grow(2), RED);
 		}
 		ui::stone_button(panel, value == 0 ? String("End") : itos(value), rect, [this, value] {
-			game->town->set_alarm(value);
+			orders::give(game->town, "set_alarm", value);
 			alarm_open = value > 0;
 			game->refresh();
 		}, value > 0 || level > 0);

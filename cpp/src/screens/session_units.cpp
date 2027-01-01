@@ -3,6 +3,7 @@
 #include "rules/rules.h"
 #include "screens/advice.h"
 #include "screens/session.h"
+#include "town/orders.h"
 
 #include <godot_cpp/classes/time.hpp>
 
@@ -126,7 +127,7 @@ void Session::click_unit(Unit *unit) {
 
 void Session::join_unit(Unit *unit) {
 	if (!selected.people.empty()) {
-		game->town->join(selected.people, unit);
+		orders::give(game->town, "join", selected.people, orders::find_number(game->town->units, unit));
 		game->refresh();
 	}
 }
@@ -214,7 +215,7 @@ void Session::unit_tree(Control *parent) {
 		select(next); }, [free]() -> ui::Hint { return { "Without a unit", KEY_NONE, free.empty() ? String("Everyone is in a unit.") : count_classes(free) + ". They only take a class when you say so.", {}, "", free.empty() ? String() : describe_tasks(free) + ". Click to select them." }; });
 	if (std::any_of(people.begin(), people.end(), [](const Person *person) { return person->unit != nullptr; })) {
 		plus(Rect2(units_at, get_y(0), size, size), [this, people] {
-			game->town->leave_units(people);
+			orders::give(game->town, "leave_units", people);
 			game->refresh(); }, { "Out of their unit", KEY_NONE, count_people(people.size()) + " will be in no unit. They go on with what they do." });
 	}
 
@@ -271,7 +272,7 @@ void Session::unit_tree(Control *parent) {
 		}
 		if (!people.empty()) {
 			plus(Rect2(x, y, size, size), [this, line, people] {
-				game->town->form_unit(line, people);
+				orders::give(game->town, "form_unit", line, people);
 				game->refresh(); }, { "New unit: " + line, KEY_NONE, "Makes one of the " + count_people(people.size()) + " who are selected. The idle ones begin to train for it.", {}, "", "A person is in one unit at a time." });
 		} else if (units.empty()) {
 			ui::text(panel, "no units", Rect2(x, y, 100, size), 14, ui::MUTED, ui::BODY);
@@ -330,7 +331,7 @@ void Session::unit_details(Control *panel, const Rect2 &area) {
 				button.picture = ui::icon(PersonClass::find(path[k]).get_icon());
 				button.chosen = i == unit->path;
 				button.action = [this, unit, i] {
-					game->town->set_path(unit, i);
+					orders::give(game->town, "set_path", orders::find_number(game->town->units, unit), i);
 					game->refresh();
 				};
 				button.hint = [path, now = i == unit->path]() -> ui::Hint { return { describe_path(path), KEY_NONE, now ? "What the people of this unit become. There they stop." : "Click to choose what the people of this unit become. There they stop." }; };
@@ -348,7 +349,7 @@ void Session::unit_details(Control *panel, const Rect2 &area) {
 	}
 	const Rect2 rect = Rect2(width - 110, 32, 102, 30);
 	ui::stone_button(place, "Train", rect, [this, people] {
-		game->town->train(people);
+		orders::give(game->town, "train", people);
 		game->refresh();
 	});
 	ui::hint(ui::group(place, rect), []() -> ui::Hint { return { "Train", KEY_NONE, "Everyone practises what they still lack for their next class, one skill after the other, until you give them another task. Weapons need a building to train in, and a weapon from the forge." }; });
