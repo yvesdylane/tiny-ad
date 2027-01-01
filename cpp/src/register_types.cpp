@@ -1,4 +1,5 @@
 #include "game/game.h"
+#include "game/link_check.h"
 #include "game/town_camera.h"
 #include "models/creature_model.h"
 #include "models/citizen.h"
@@ -36,6 +37,7 @@ static void initialize_tinyad(ModuleInitializationLevel level) {
 #ifdef DEBUG_ENABLED
 	GDREGISTER_CLASS(PersonCheck);
 	GDREGISTER_CLASS(TownCheck);
+	GDREGISTER_CLASS(LinkCheck);
 #endif
 }
 
