@@ -122,7 +122,7 @@ void Town::share_items() {
 		const String skill = Rules::get_task(person->task).get("skill", "");
 		const double rank = person->get_skill_level(skill) + person->get_skill_percent(skill) / 100;
 		choices.push_back({ person.get(), person->held, person->worn, person->armour, rank + (person->task.begins_with("train_") ? 100 : 0) });
-		if (!person->keeps_item) {
+		if (!person->keeps_item && (!person->formed || person->held.is_empty())) { // nobody changes weapons in a formation
 			add_item(person->held);
 			person->held = Item();
 		}

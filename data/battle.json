@@ -9,7 +9,7 @@
 			{ "name": "Line", "icon": "formation_line", "about": "Shields and swords in front, bows behind them. Good in most fights.", "beside": 2.8, "rows": 2.6, "wide": 10, "archers": 6, "pace": 1 },
 			{ "name": "Shield wall", "icon": "formation_wall", "about": "Close together behind the shields. With 3 shields or more: 30% more defence in front, and arrows do half. They walk slowly.", "beside": 2.2, "rows": 2.4, "wide": 9, "archers": 5.5, "pace": 0.6, "wall": { "shields": 3, "near": 9, "defence": 0.3, "arrows": 0.5 } },
 			{ "name": "Scattered", "icon": "formation_loose", "about": "Far from each other, so that fire and rocks hit only a few.", "beside": 6.5, "rows": 5, "wide": 8, "archers": 10, "pace": 1 },
-			{ "name": "March", "icon": "formation_march", "about": "Three side by side in a long row. The fastest way to go far, but bad in a fight.", "beside": 2.4, "rows": 2.6, "wide": 3, "archers": 2.6, "pace": 1.3 }
+			{ "name": "March", "icon": "formation_march", "about": "Three side by side in a long row. The fastest way to go far. When an enemy is near they make a line.", "beside": 2.4, "rows": 2.6, "wide": 3, "archers": 2.6, "pace": 1.3 }
 		],
 		"behaviours": [
 			{ "name": "Violent", "icon": "stance_violent", "about": "Attack everyone they see, and follow them as far as they run.", "seeks": true, "follows": 200, "met": 200 },
@@ -19,10 +19,10 @@
 			{ "name": "Passive", "icon": "stance_passive", "about": "Don't attack, and run home when they are hit.", "seeks": false, "follows": -1, "met": -1 }
 		],
 		"plans": [
-			{ "name": "Hold", "icon": "shield", "about": "They go near, stand, and let the enemy come to them. All arrows go to the same enemy. Very good against orcs, bad against those who shoot." },
+			{ "name": "Hold", "icon": "guard", "about": "They go near, stand, and let the enemy come to them. All arrows go to the same enemy. Very good against orcs, bad against those who shoot." },
 			{ "name": "Go together", "icon": "advance", "about": "They walk to the enemy side by side, and nobody runs ahead. Good against those who shoot from far away." },
 			{ "name": "Draw them in", "icon": "arrow", "about": "The archers go ahead, shoot, and run back behind the others, so that the enemy follows them to where you wait." },
-			{ "name": "Go round", "icon": "back_to_work", "about": "Riders, or some of the front when there are none, wait at the side. When the front is fighting they strike from behind, where enemies have half their defence." }
+			{ "name": "Go round", "icon": "patrol", "about": "Riders, or some of the front when there are none, wait at the side. When the front is fighting they strike from behind, where enemies have half their defence." }
 		],
 		"roles": [
 			{ "name": "Front", "icon": "sword", "about": "Stand in the first row, and stop every enemy who tries to pass." },

@@ -77,7 +77,7 @@
 			"own": ["patrol"], "near": ["shield", "bow", "sword", "lance", "axe", "ride"],
 			"learns_at": [3, 4], "learns": [
 				{ "name": "Watchful", "effect": "Spots strangers from farther away", "after": "patrol" },
-				{ "name": "Steady", "effect": "Defence 10% higher in a unit", "after": "shield" },
+				{ "name": "Steady", "effect": "Defence 10% higher in formation", "after": "shield", "does": { "steady": 0.1 } },
 				{ "name": "Fast flare", "effect": "Help arrives sooner", "after": "patrol" },
 				{ "name": "Weapon practice", "effect": "Weapon skills grow 20% faster", "after": "any", "does": { "training": 0.2 } }
 			] },
@@ -118,7 +118,7 @@
 		"Shield bearer": { "icon": "shield", "tier": 2, "soldier": true, "from": ["Footman"], "needs": { "shield": 5 }, "building": "barracks",
 			"own": ["shield"], "near": ["sword", "lance", "axe", "patrol"], "opposite": ["bow"], "opposite_lowers": 3,
 			"learns_at": [6, 8], "learns": [
-				{ "name": "Shield wall", "effect": "More defence beside other shields", "after": "shield" },
+				{ "name": "Shield wall", "effect": "15% more defence in a shield wall", "after": "shield", "does": { "wall": 0.15 } },
 				{ "name": "Arrow cover", "effect": "Protects those behind from arrows", "after": "shield" },
 				{ "name": "Push", "effect": "Pushes enemies back", "after": "sword" },
 				{ "name": "Stand firm", "effect": "Never pushed back, 15% more health", "after": "shield" }

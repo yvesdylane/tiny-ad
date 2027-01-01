@@ -24,14 +24,18 @@ double get_power(const Fighter *fighter, double might) {
 	return Math::sqrt(MAX(fighter->health, 0.0) * (100 + fighter->get_stat(Fighter::DEFENCE)) / 100 * might);
 }
 
-double get_power(const Person *person) {
+} // namespace
+
+double Town::measure_strength(const Person *person) {
 	const Dictionary weapon = person->get_weapon();
 	return get_power(person, person->get_damage(weapon) / (double)weapon["seconds"] / (1 - person->armour.get_stops()));
 }
 
-double get_power(const Creature *creature) {
+double Town::measure_strength(const Creature *creature) {
 	return get_power(creature, creature->get_stat(Fighter::STRENGTH) / 10 * (1 + creature->added_damage));
 }
+
+namespace {
 
 String get_about(const Person *person) {
 	return Person::with_article(person->title);
@@ -207,6 +211,21 @@ void Town::advance_arrows(double delta) {
 	}
 }
 
+/// Whether a place lies behind someone, where they can't see who strikes them. A boss has nobody behind it: it is
+/// too big to be taken by surprise. Who stands on a wall looks out from it.
+bool Town::is_behind(const Fighter *who, const Vector3 &place) {
+	Fighter *fighter = const_cast<Fighter *>(who);
+	const Creature *creature = fighter->as_creature();
+	const Person *person = fighter->as_person();
+	if ((!creature && !person) || (creature && creature->kind->is_boss()) || (person && person->is_up())) {
+		return false;
+	}
+	const float turn = who->get_body()->get_rotation().y;
+	Vector3 way = place - who->get_position();
+	way.y = 0;
+	return way.normalized().dot(Vector3(-Math::sin(turn), 0, -Math::cos(turn))) < -0.5;
+}
+
 void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 	if (!who->can_be_hurt()) {
 		return;
@@ -215,7 +234,17 @@ void Town::hurt(Fighter *who, const Hit &hit, Fighter *by) {
 		hurt(dwelling, hit, by);
 		return;
 	}
-	double part = hit.plain ? 1.0 : 100 / (100 + who->get_stat(Fighter::DEFENCE));
+	const bool behind = by && is_behind(who, by->get_position());
+	double defence = behind ? who->get_open_defence() * (double)Rules::get("squads")["from_behind"] : who->get_stat(Fighter::DEFENCE), covered = 1;
+	if (const Person *person = who->as_person(); person && person->formed && !behind) {
+		defence *= 1 + (person->steadied ? person->get_bonus("steady") : 0.0);
+		if (person->walled) {
+			const Dictionary wall = Dictionary(Array(Rules::get("squads")["formations"])[Squad::WALL])["wall"];
+			defence *= 1 + (double)wall["defence"] + person->get_bonus("wall");
+			covered = hit.weapon == "bow" ? (double)wall["arrows"] : 1.0;
+		}
+	}
+	double part = hit.plain ? 1.0 : covered * 100 / (100 + defence);
 	if (const Creature *creature = who->as_creature()) {
 		for (const Ability *ability : creature->kind->abilities) { // hard scales, or a firm stand
 			if (!ability->less.is_empty() && (ability->when != Ability::FIGHTING || creature->stage == Creature::FIGHTING)) {
@@ -266,7 +295,41 @@ std::vector<Creature *> Town::find_enemies(const Vector3 &near, float reach) con
 
 // What people do
 
-void Town::attack(const std::vector<Person *> &group, const std::vector<Fighter *> &enemies) {
+void Town::attack(const std::vector<Person *> &everyone, const std::vector<Fighter *> &enemies) {
+	std::vector<Person *> group;
+	std::vector<Squad *> whole;
+	const bool prey = std::any_of(enemies.begin(), enemies.end(), [](Fighter *enemy) { return enemy->as_creature() && enemy->as_creature()->kind->mode == CreatureKind::RUN; });
+	for (Person *person : everyone) { // whole groups follow their plan, the others go each alone
+		Squad *squad = prey ? nullptr : person->squad;
+		if (squad && std::find(whole.begin(), whole.end(), squad) != whole.end()) {
+			continue;
+		}
+		const std::vector<Person *> members = squad ? get_members(squad) : std::vector<Person *>();
+		if (squad && std::all_of(members.begin(), members.end(), [&](const Person *member) { return std::find(everyone.begin(), everyone.end(), member) != everyone.end(); })) {
+			whole.push_back(squad);
+		} else {
+			group.push_back(person);
+		}
+	}
+	for (Squad *squad : whole) {
+		form_up(squad);
+		squad->targets = enemies;
+		squad->called = squad->retreats = squad->met = squad->baited = false;
+		squad->waits = squad->met_for = 0;
+		for (Person *person : get_members(squad)) {
+			person->detour = 0;
+			person->on_own = person->recovers = false;
+			stand_down(person);
+		}
+	}
+	if (!whole.empty()) {
+		const Squad *squad = whole[0];
+		const String plan = Dictionary(Array(Rules::get("squads")["plans"])[squad->plan])["name"];
+		tell(whole.size() > 1 ? vformat("%d groups attack", (int)whole.size()) : squad->formation == Squad::ALONE ? vformat("Group %d attacks, each alone", squad->number) : vformat("Group %d attacks. Plan: %s", squad->number, plan.to_lower()));
+	}
+	if (group.empty()) {
+		return;
+	}
 	const int most = (group.size() + enemies.size() - 1) / enemies.size(); // for each of them
 	std::vector<int> chosen(enemies.size(), 0);
 	int going = 0;
@@ -278,7 +341,8 @@ void Town::attack(const std::vector<Person *> &group, const std::vector<Fighter 
 			assign({ person }, "idle");
 		}
 		person->steps.clear();
-		person->gathering = false;
+		person->gathering = person->recovers = false;
+		person->on_own = person->formed;
 		size_t best = 0;
 		float least = 1e9;
 		for (size_t i = 0; i < enemies.size(); i++) {
@@ -325,6 +389,11 @@ void Town::begin_fight(Person *person, Fighter *enemy, bool told) {
 
 /// Looks for another enemy, or goes back to work.
 void Town::end_fight(Person *person) {
+	if (person->formed) { // the next one is for their group to say
+		person->on_own = false;
+		stand_down(person);
+		return;
+	}
 	const Vector3 here = person->get_position();
 	const Fighter *last = person->enemy;
 	const bool hunted = person->task == "hunt" && person->source;
@@ -373,7 +442,7 @@ void Town::fight(Person *person, double delta) {
 		return;
 	}
 	const bool prey = creature && creature->kind->mode == CreatureKind::RUN;
-	const bool too_far = !person->was_told && (here.distance_to(person->post) > (double)rules["people_follow"] || is_at_home(creature) || (creature && !creature->kind->is_boss() && find_ruler(here)));
+	const bool too_far = !person->was_told && !person->formed && (here.distance_to(person->post) > (double)rules["people_follow"] || is_at_home(creature) || (creature && !creature->kind->is_boss() && find_ruler(here)));
 	const bool ran_away = creature && creature->stage == Creature::FLEEING && !prey && here.distance_to(goal) > (double)rules["guard_sight"];
 	if (!enemy->can_be_hurt() || too_far || ran_away || person->stuck > (double)rules["stuck_seconds"]) {
 		if (person->stuck > 0 && person->was_told) {
@@ -391,6 +460,10 @@ void Town::fight(Person *person, double delta) {
 	const double seconds = (double)weapon["seconds"] / (1 + hasty);
 	if (stays && Vector2(goal.x - here.x, goal.z - here.z).length() > get_reach(person, weapon) + enemy->get_girth()) {
 		person->enemy = find_wall_target(person); // another one is nearer now
+		return;
+	}
+	if (person->blow <= 0 && stays_put(person) && here.distance_to(goal) > get_reach(person, weapon) + enemy->get_girth() + 0.3) {
+		stand_down(person);
 		return;
 	}
 	if (person->blow <= 0 && !stays && !close_in(person, get_reach(person, weapon), get_speed(person) * (prey ? 1.0 : (double)rules["run"]), delta)) {
@@ -462,8 +535,19 @@ void Town::react(Person *person, Fighter *by) {
 		alarm_quiet = get_rules()["alarm_every"];
 	}
 	call_help(person->get_position(), creature);
+	if (person->squad && person->squad->behaviour == Squad::PASSIVE && !person->was_told) {
+		if (!person->runs) {
+			person->enemy = nullptr;
+			run_home(person, by->get_position());
+		}
+		return;
+	}
+	if (person->formed && !person->on_own && person->stage == Person::STANDING) {
+		person->squad->looks = MIN(person->squad->looks, 0.05); // their group looks at once
+		return;
+	}
 	if (person->enemy) {
-		const bool busy = person->enemy->can_be_hurt() && person->get_position().distance_to(person->enemy->get_position()) < 6;
+		const bool busy = (person->formed && !person->on_own) || person->enemy->can_be_hurt() && person->get_position().distance_to(person->enemy->get_position()) < 6;
 		if (!busy) {
 			begin_fight(person, by, person->was_told);
 		}
@@ -510,31 +594,37 @@ void Town::call_help(const Vector3 &place, Creature *creature) {
 	const bool dares = creature->kind->is_boss() && !territory.has(place); // only those who are there help someone in the area of a boss
 	const double reach = rules[dares ? "guard_sight" : "help_reach"];
 	double danger = 0, help = 0;
+	int count = 0; // of the enemies
 	for (const std::unique_ptr<Creature> &other : creatures) {
 		if (creature->stage == Creature::SCOUTING && other.get() != creature) {
 			continue; // it is alone
 		}
 		if (other->group == creature->group && other->is_alive() && (other.get() == creature || creature->group->stage <= 0 || other->stage == Creature::FIGHTING)) {
-			danger += get_power(other.get());
+			danger += measure_strength(other.get());
+			count++;
 		}
 	}
-	const double wanted = dares ? 1e9 : danger * (double)rules["help_power"]; // against a boss all of them are needed
+	double wanted = dares ? 1e9 : danger * (double)rules["help_power"]; // against a boss all of them are needed
 	std::vector<Person *> free;
 	for (const std::unique_ptr<Person> &person : people) {
 		const float away = person->get_position().distance_to(place);
 		const bool is_there = person->enemy && away < (double)rules["guard_sight"];
 		if (is_there) {
-			help += get_power(person.get());
-		} else if (can_help(person.get()) && away < reach) {
+			help += measure_strength(person.get());
+		} else if (can_help(person.get()) && away < (person->squad ? MIN(reach, (double)rules["guard_sight"]) : reach)) { // groups come together, see call_town()
 			free.push_back(person.get());
 		}
+	}
+	if (territory.has(place) || territory.get_distance_to_border(place) < 40) {
+		call_town(place, creature, danger, help, count);
+		wanted = alert == 1 ? 0 : wanted; // they are strong enough
 	}
 	std::sort(free.begin(), free.end(), [&](const Person *a, const Person *b) { return a->get_position().distance_squared_to(place) < b->get_position().distance_squared_to(place); });
 	for (Person *person : free) {
 		if (help >= wanted) {
 			return;
 		}
-		help += get_power(person);
+		help += measure_strength(person);
 		begin_fight(person, creature, false);
 		person->post = place;
 	}
@@ -543,7 +633,7 @@ void Town::call_help(const Vector3 &place, Creature *creature) {
 /// Whether someone can leave what they do to fight for others.
 bool Town::can_help(const Person *person) {
 	const bool ready = person->task == "patrol" || person->task == "idle" || person->task.begins_with("train_");
-	return ready && !person->on_walls && person->is_brave() && !person->enemy && !person->at_once && !person->gone && !person->refusing && person->school_days <= 0 && (!person->gathering || person->runs) && person->get_health_share() > 0.3;
+	return ready && !person->formed && !person->recovers && !(person->squad && person->squad->behaviour == Squad::PASSIVE) && !person->on_walls && person->is_brave() && !person->enemy && !person->at_once && !person->gone && !person->refusing && person->school_days <= 0 && (!person->gathering || person->runs) && person->get_health_share() > 0.3;
 }
 
 /// Guards go for what they see, when they are strong enough together.
@@ -556,7 +646,7 @@ void Town::look_for_enemies() {
 		}
 		const Vector3 here = person->get_position();
 		for (Creature *creature : find_enemies(here, rules["guard_sight"])) {
-			if (!is_attacker(creature) && (person->task != "patrol" || (creature->stage != Creature::SCOUTING && !territory.has(creature->get_position())))) {
+			if (!is_attacker(creature) && !(person->squad && person->squad->behaviour <= Squad::AGGRESSIVE) && (person->task != "patrol" || (creature->stage != Creature::SCOUTING && !territory.has(creature->get_position())))) {
 				continue; // nobody goes out to look for them
 			}
 			if (creature->kind->is_boss() && !territory.has(creature->get_position())) {

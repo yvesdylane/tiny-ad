@@ -71,6 +71,11 @@ Dictionary Town::save() const {
 	}
 	saved["units"] = list;
 	list = Array();
+	for (const std::unique_ptr<Squad> &squad : squads) {
+		list.push_back(Array::make(squad->number, squad->formation, squad->behaviour, squad->plan, squad->on_call, squad->called && squad->stood ? squad->earlier_post : squad->post, squad->goal_turn, squad->width));
+	}
+	saved["squads"] = list;
+	list = Array();
 	for (const std::unique_ptr<Person> &person : people) {
 		Dictionary entry;
 		entry["position"] = person->node->get_position();
@@ -98,6 +103,9 @@ Dictionary Town::save() const {
 		entry["sent"] = person->sent;
 		entry["unit"] = find_number(units, person->unit);
 		entry["trains"] = person->trains;
+		entry["squad"] = find_number(squads, person->squad);
+		entry["role"] = person->role;
+		entry["formed"] = person->formed && (!person->squad->called || person->squad->stood);
 		entry["refusing"] = person->refusing;
 		entry["held"] = person->held.save();
 		entry["book"] = person->book;
@@ -388,6 +396,20 @@ void Town::restore(const Dictionary &saved) {
 		units.push_back(std::make_unique<Unit>());
 		*units.back() = { entry[0], entry[1], entry[2], entry[3] };
 	}
+	list = saved.get("squads", Array());
+	for (int i = 0; i < list.size(); i++) {
+		const Array entry = list[i];
+		squads.push_back(std::make_unique<Squad>());
+		Squad *squad = squads.back().get();
+		squad->number = entry[0];
+		squad->formation = CLAMP((int)entry[1], 0, (int)Squad::MARCH);
+		squad->behaviour = CLAMP((int)entry[2], 0, (int)Squad::PASSIVE);
+		squad->plan = CLAMP((int)entry[3], 0, (int)Squad::GO_ROUND);
+		squad->on_call = entry[4];
+		squad->place = squad->post = entry[5];
+		squad->turn = squad->goal_turn = entry[6];
+		squad->width = entry[7];
+	}
 	list = saved.get("people", Array());
 	for (int i = 0; i < list.size(); i++) {
 		const Dictionary entry = list[i];
@@ -410,6 +432,10 @@ void Town::restore(const Dictionary &saved) {
 		person->sent = entry.get("sent", false);
 		person->unit = get_numbered(units, entry.get("unit", -1));
 		person->trains = entry.get("trains", false);
+		person->squad = get_numbered(squads, entry.get("squad", -1));
+		person->role = CLAMP((int)entry.get("role", -1), -1, (int)Squad::FLANK);
+		person->formed = person->squad && (bool)entry.get("formed", false);
+		person->spot = person->get_position();
 		person->refusing = entry["refusing"];
 		if (entry.has("level")) {
 			person->level = entry["level"];

@@ -455,6 +455,7 @@ void Town::assign(const std::vector<Person *> &group, const String &task, Source
 			person->last_on_walls = !aside && person->on_walls;
 		}
 		person->steps.clear();
+		person->formed = person->on_own = person->walled = person->recovers = false;
 		person->task = task;
 		person->chosen_source = source;
 		person->chosen_place = place;
@@ -703,8 +704,14 @@ String Town::describe(const Person *person) const {
 		const String what = person->enemy->as_dwelling()->what;
 		return "Attacks " + Person::with_article(what == "hall" ? String("great hall") : what);
 	}
+	if (person->recovers) {
+		return "Lets their wounds heal";
+	}
 	if (person->runs) {
 		return "Runs home";
+	}
+	if (person->formed && person->stage == Person::STANDING) {
+		return person->squad->retreats ? "Falls back" : person->squad->way.empty() ? "Stands with their group" : "Walks with their group";
 	}
 	if (person->stage == Person::WAITING) {
 		return under_attack && person->trouble.begins_with("Waits inside") ? person->trouble : String("Has to wait");
@@ -771,6 +778,7 @@ void Town::gather(const std::vector<Person *> &group, const Vector3 &goal) {
 			leave_school(person);
 			stop_reading(person);
 			person->steps.clear();
+			person->formed = person->on_own = person->walled = person->recovers = false;
 			gather(person, find_room(goal, taken));
 		}
 	}
@@ -883,6 +891,16 @@ void Town::back_to_work(const std::vector<Person *> &group) {
 	for (Person *person : group) {
 		if (person->gone) {
 			continue;
+		}
+		if (person->formed || person->recovers) { // they leave their place beside the others
+			const bool idle = person->task == "idle" && !person->last_task.is_empty();
+			person->formed = person->on_own = person->walled = person->recovers = false;
+			person->enemy = nullptr;
+			person->gathering = person->runs = false;
+			if (!idle) {
+				decide(person);
+				continue;
+			}
 		}
 		if (person->task == "idle" && !person->last_task.is_empty()) {
 			const bool there = !person->last_place || !person->last_place->gone;

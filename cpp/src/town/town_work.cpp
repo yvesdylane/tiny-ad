@@ -48,10 +48,13 @@ bool Town::advance(double delta) {
 			notices.erase(notices.begin() + i - 1);
 		}
 	}
+	advance_squads(delta);
 	for (size_t i = 0; i < people.size(); i++) {
 		Person *person = people[i].get();
 		advance_effects(person, delta);
-		if (person->stage == Person::FIGHTING) {
+		if (person->stage == Person::STANDING) {
+			stand(person, delta);
+		} else if (person->stage == Person::FIGHTING) {
 			fight(person, delta);
 		} else if (person->stage == Person::WALKING) {
 			move(person, delta);
@@ -65,6 +68,7 @@ bool Town::advance(double delta) {
 	advance_herds(delta);
 	advance_recruits(delta);
 	advance_defence(delta);
+	advance_alarm(delta);
 	advance_machines(delta);
 	advance_sight(delta);
 	if ((slice += delta) >= SLICE) {
@@ -275,6 +279,7 @@ void Town::decide(Person *person) {
 	show_load(person);
 	person->trouble = "";
 	leave_order(person);
+	person->recovers = person->recovers && person->get_health_share() < (double)Rules::get("squads")["recovered"];
 	if (person->school_days > 0) {
 		person->place = find_workplace(person, "study");
 		if (person->place && person->place == was_in) {
@@ -291,6 +296,17 @@ void Town::decide(Person *person) {
 	}
 	if (person->refusing) {
 		walk(person, get_square() + Vector3(3, 0, 0).rotated(UP, random->randf_range(0, Math::TAU)));
+	} else if (person->recovers) {
+		person->at_once = person->breaks_off = false;
+		rest(person, 2);
+	} else if (person->formed && person->squad) {
+		person->at_once = person->breaks_off = person->on_own = false;
+		set_inside(person, false);
+		person->way.clear();
+		person->look_again = 0;
+		person->stage = Person::STANDING;
+	} else if (hides(person) && !person->at_once) {
+		hide(person);
 	} else if (Place *shelf = person->at_once || person->book.is_empty() ? nullptr : find_book_place(person->node->get_position())) {
 		person->delivering = true;
 		person->store = shelf;
