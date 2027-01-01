@@ -2,7 +2,7 @@
 	"about": "Single battles, and how groups of people fight together.",
 	"battle": { "levels": ["Easy", "Normal", "Hard"] },
 
-	"squads_about": "Groups that fight together. Each formation has the distance between those who stand side by side (beside) and between its rows (rows), how many stand in one row unless the player draws a wider line (wide), how far the archers stand behind the front (archers), and how fast it walks (pace). wall: needs at least shields people with a shield near each other, who then have more defence in front (defence) and lose less to arrows (arrows is the part that still hurts). Each behaviour says how far from their place they go for an enemy (follows, and met once the enemy is close), and whether they go for those who leave them alone (seeks). follow_back: how far those who follow stand behind the front. go_round: how far to the side and behind the enemy those go who go round. waits_near: how near to an enemy the group stops when it holds. patience: seconds until it goes closer to an enemy who does not come. bait_near: how near when it draws them in. from_behind: the part of the defence that is left against a hit from behind.",
+	"squads_about": "Groups that fight together. Each formation has the distance between those who stand side by side (beside) and between its rows (rows), how many stand in one row unless the player draws a wider line (wide), how far the archers stand behind the front (archers), and how fast it walks (pace). wall: needs at least shields people with a shield near each other, who then have more defence in front (defence) and lose less to arrows (arrows is the part that still hurts). Each behaviour says how far from their place they go for an enemy (follows, and met once the enemy is close), and whether they go for those who leave them alone (seeks). told: how far everyone goes at least from their place in an attack that the player ordered. follow_back: how far those who follow stand behind the front. go_round: how far to the side and behind the enemy those go who go round. waits_near: how near to an enemy the group stops when it holds. patience: seconds until it goes closer to an enemy who does not come. bait_near: how near when it draws them in. from_behind: the part of the defence that is left against a hit from behind.",
 	"squads": {
 		"formations": [
 			{ "name": "Each alone", "icon": "formation_none", "about": "No formation. Everyone stands loosely and fights for themselves. Good against those who shoot and run.", "beside": 2.6, "rows": 2.6, "wide": 8, "archers": 2.6, "pace": 1 },
@@ -31,7 +31,7 @@
 			{ "name": "Follow", "icon": "people", "about": "Walk behind the others and stay out of the fight, unless someone hits them." },
 			{ "name": "Go round", "icon": "boots", "about": "Strike from behind when the plan is to go round. Else they fight in the front." }
 		],
-		"looks": 0.3, "follow_back": 14, "go_round": [16, 9], "waits_near": 12, "patience": 12, "bait_near": 24, "steps_back": [5, 1.4, 8], "from_behind": 0.5,
+		"looks": 0.3, "told": 30, "follow_back": 14, "go_round": [16, 9], "waits_near": 12, "patience": 12, "bait_near": 24, "steps_back": [5, 1.4, 8], "from_behind": 0.5,
 		"hurt": 0.3, "recovered": 0.7
 	},
 

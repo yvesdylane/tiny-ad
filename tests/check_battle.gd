@@ -24,7 +24,7 @@ func run() -> void:
 	root.add_child(town)
 	var words := OS.get_cmdline_user_args()
 	if words.size() >= 4 and words[0] == "count":
-		count(words[1], int(words[2]), int(words[3]))
+		count(words[1], int(words[2]), int(words[3]), words.slice(4))
 		quit()
 		return
 	for name: String in ["formations", "marching", "orders", "saving", "behind", "behaviours", "plans", "alarm"]:
@@ -263,9 +263,11 @@ func fight(enemy: String, number: int, formation: int, plan: int, seed_number: i
 	return [town.look().people.size(), count_enemies()]
 
 
-func count(enemy: String, number: int, battles: int) -> void:
+func count(enemy: String, number: int, battles: int, only: Array) -> void:
 	var names := { "each alone": [ALONE, HOLD], "line, hold": [LINE, HOLD], "line, together": [LINE, TOGETHER], "wall, hold": [WALL, HOLD], "wall, together": [WALL, TOGETHER], "wall, draw in": [WALL, DRAW_IN], "wall, go round": [WALL, GO_ROUND], "scattered, together": [LOOSE, TOGETHER] }
 	for name: String in names:
+		if not only.is_empty() and not only.has(name):
+			continue
 		var won := 0
 		var left := 0
 		var theirs := 0

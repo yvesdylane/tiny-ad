@@ -697,7 +697,7 @@ void Town::command(Squad *squad, const std::vector<Person *> &members, double se
 	const bool draws = squad->plan == Squad::DRAW_IN && told && !alone;
 	squad->met = squad->met || gap < (draws && squad->baited ? 12 : 9);
 	squad->met_for = squad->met ? squad->met_for + seconds : 0;
-	const float leash = told ? MAX(14.0f, (float)behaviour["met"]) : (float)behaviour[squad->met ? "met" : "follows"];
+	const float leash = told ? MAX((float)rules["told"], (float)behaviour["met"]) : (float)behaviour[squad->met ? "met" : "follows"];
 	float shot = 1e9; // as far as all archers reach from their row
 	for (const Person *person : members) {
 		if (get_role(person) == Squad::DISTANCE && shoots(person)) {
