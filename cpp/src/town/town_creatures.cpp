@@ -118,7 +118,10 @@ Vector3 Town::find_home(const CreatureKind &kind, bool anywhere) const {
 	int least = 1 << 30;
 	for (int i = 0; i < 300 && least > 0; i++) {
 		const Vector3 spot = Vector3(random->randf_range(-reach, reach), 0, random->randf_range(-reach, reach));
-		const float away = is_on_map(spot, get_wild("map_part")) ? get_distance_to_buildings(spot) : 0;
+		float away = is_on_map(spot, get_wild("map_part")) ? get_distance_to_buildings(spot) : 0;
+		if (get_rival()) { // the next group lives on the opposite side
+			away = MIN(away, get_distance_to_buildings(-spot));
+		}
 		if (away < nearest) {
 			continue;
 		}
