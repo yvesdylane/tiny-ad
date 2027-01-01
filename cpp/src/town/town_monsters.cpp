@@ -115,17 +115,17 @@ void Town::add_monster_towns() {
 		}
 		const Array stages = wanted[kinds[i]].get_type() == Variant::ARRAY ? (Array)wanted[kinds[i]] : Array::make(wanted[kinds[i]]);
 		for (int k = 0; k < stages.size(); k++) { // a second one of the same size lies across the map, so that it is the same for both sides
-			found_monster_town(kinds[i], stages[k], get_rival() && k % 2 && stages[k] == stages[k - 1]);
+			found_monster_town(kinds[i], stages[k], get_rival() && k % 2 && stages[k] == stages[k - 1], get_rival() && stages.size() == 1);
 		}
 	}
 }
 
-void Town::found_monster_town(const String &people, int stage, bool across) {
+void Town::found_monster_town(const String &people, int stage, bool across, bool between) {
 	if (paths_changed) {
 		find_paths();
 	}
 	const CreatureKind &kind = CreatureKind::find(people);
-	const Vector3 home = across ? -groups.back()->home : find_area(get_town_size(3), is_round() ? random->randf_range(0.65, 1) : 1);
+	const Vector3 home = across ? -groups.back()->home : between ? Vector3() : find_area(get_town_size(3), is_round() ? random->randf_range(0.65, 1) : 1);
 	groups.push_back(std::make_unique<CreatureGroup>());
 	CreatureGroup *group = groups.back().get();
 	group->kind = kind.id;

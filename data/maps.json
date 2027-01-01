@@ -1,7 +1,9 @@
 {
-	"about": "The maps that a new game can be played on. size: how wide the round map is; a start can add some (more_land in starts.json). danger: 0 to 5. creatures: how many groups of each kind. towns: the stage of each town of monsters, 1 camp, 2 village, 3 stronghold. land: forests, single trees and bushes for each piece of land of 100 x 100, how many trees a forest has and of which kinds, and how many deposits the whole map has. begin: how far from the middle of the map the town begins, as parts of the size of the map, on any side. Without it the town begins in the middle. wall: the level of the wall that already stands around the town, on very hard maps. with: what is different when the game begins with this start.",
+	"about": "The maps that a new game can be played on. size: how wide the round map is; a start can add some (more_land in starts.json). danger: 0 to 5. creatures: how many groups of each kind. towns: the stage of each town of monsters, 1 camp, 2 village, 3 stronghold. land: forests, single trees and bushes for each piece of land of 100 x 100, how many trees a forest has and of which kinds, and how many deposits the whole map has. begin: how far from the middle of the map the town begins, as parts of the size of the map, on any side. Without it the town begins in the middle. wall: the level of the wall that already stands around the town, on very hard maps. players: how many towns the map has; they begin on opposite sides, and what lives there is the same for both. What there is only one of (a boss, a town of monsters) lies in the middle. with: what is different when the game begins with this start.",
 	"map_order_about": "Those that can be chosen.",
 	"map_order": ["valley", "meadows", "goblins", "wolves", "centaurs", "marsh", "orcs", "dragon", "wild"],
+	"battle_order_about": "Those for a battle between two players, or against the computer.",
+	"battle_order": ["twin_valleys", "goblin_pass", "wolf_gap", "minotaur_heart"],
 	"maps": {
 		"valley": {
 			"name": "Green Valley", "danger": 2, "size": 640,
@@ -69,6 +71,31 @@
 			"creatures": { "hare": 8, "deer": 7, "sheep": 5, "boar": 5, "horse": 4, "aurochs": 3, "bear": 4, "wolf": 5, "rat": 3, "spider": 5, "griffin": 3, "goblin": 2, "orc": 1, "minotaur": 1, "forest_guardian": 1, "stone_giant": 1, "hydra": 1, "dragon": 1 },
 			"towns": { "orc": [1], "centaur": [1], "goblin": [1, 1], "lizardfolk": [1] },
 			"land": { "forests": 1.5, "trees": [8, 26], "kinds": ["oak", "oak", "pine", "pine", "olive"], "single": 3, "bushes": 0.3, "stone": 16, "iron": 14 }
+		},
+		"twin_valleys": {
+			"name": "Twin Valleys", "danger": 0, "size": 520, "players": 2,
+			"begin": [0.29, 0.31], "about": "Two towns, good land on both sides and nothing that bites. Only the other town can beat you.",
+			"creatures": { "hare": 6, "deer": 6, "sheep": 4, "horse": 2 },
+			"land": { "forests": 2, "trees": [8, 20], "kinds": ["oak", "oak", "pine", "young_tree"], "single": 4, "bushes": 0.45, "stone": 10, "iron": 8 }
+		},
+		"goblin_pass": {
+			"name": "Goblin Pass", "danger": 3, "size": 640, "players": 2,
+			"begin": [0.32, 0.34], "about": "A goblin village lies in the middle, between the two towns. It raids whoever it finds first.",
+			"creatures": { "hare": 6, "deer": 4, "sheep": 4, "boar": 4, "rat": 2, "spider": 2, "goblin": 2 },
+			"towns": { "goblin": [2] },
+			"land": { "forests": 2.2, "trees": [8, 22], "kinds": ["oak", "pine", "pine", "young_tree"], "single": 4, "bushes": 0.35, "stone": 12, "iron": 10 }
+		},
+		"wolf_gap": {
+			"name": "Wolf Gap", "danger": 2, "size": 600, "players": 2,
+			"begin": [0.31, 0.33], "about": "Deep forest full of wolves and bears. Whoever crosses it with few people won't arrive.",
+			"creatures": { "hare": 6, "deer": 8, "sheep": 2, "boar": 2, "wolf": 8, "bear": 4 },
+			"land": { "forests": 3.6, "trees": [12, 28], "kinds": ["pine", "pine", "pine", "oak"], "single": 4, "bushes": 0.3, "stone": 10, "iron": 8 }
+		},
+		"minotaur_heart": {
+			"name": "Heart of the Minotaur", "danger": 4, "size": 720, "players": 2,
+			"begin": [0.33, 0.35], "about": "A minotaur roams the middle of the map, and griffins nest on both sides. Much stone and iron, little wood.",
+			"creatures": { "hare": 6, "deer": 4, "sheep": 4, "aurochs": 2, "boar": 2, "griffin": 2, "minotaur": 1 },
+			"land": { "forests": 0.9, "trees": [8, 18], "kinds": ["olive", "oak", "young_tree"], "single": 2.5, "bushes": 0.4, "stone": 18, "iron": 16 }
 		}
 	}
 }

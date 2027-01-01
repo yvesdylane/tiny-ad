@@ -489,7 +489,7 @@ Dictionary TownCheck::look() const {
 	}
 	seen["mood"] = mood;
 	seen["power"] = Array::make(town->measure_power(true), town->measure_power(false));
-	seen["speed"] = town->get_speed(town->people[0].get());
+	seen["speed"] = town->is_beaten() ? 0.0 : (double)town->get_speed(town->people[0].get());
 	const Place *forge = town->find_forge();
 	seen["forge"] = forge ? forge->node->get_kind() : String();
 	seen["item_bonus"] = town->get_item_bonus();
@@ -582,6 +582,22 @@ Dictionary TownCheck::look() const {
 			towns.push_back(entry);
 		}
 	}
+	seen["begins"] = town->get_beginning();
+	seen["beaten"] = town->is_beaten();
+	Array sources;
+	for (const std::unique_ptr<Source> &source : town->sources) {
+		if (!source->creature && source->book.is_empty()) {
+			sources.push_back(source->node->get_position());
+		}
+	}
+	seen["sources"] = sources; // what stands or lies on the land
+	Array places;
+	for (const std::unique_ptr<Place> &place : town->places) {
+		if (!place->gone) {
+			places.push_back(Array::make(place->node->get_kind(), place->node->get_position(), town->get_health_share(place.get()), place->built));
+		}
+	}
+	seen["places"] = places; // kind, position, health, built
 	seen["monster_towns"] = towns;
 	Array news;
 	for (const Notice &notice : town->notices) {

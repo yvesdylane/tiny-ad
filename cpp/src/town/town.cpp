@@ -139,6 +139,9 @@ void Town::begin(const String &name, const Dictionary &saved, const Dictionary &
 	add_groups(false);
 	add_ruins(saved.has("ruins") ? 0 : -1); // also in older stories
 	for (Town *town : ground->towns) {
+		if (town != this && town->paths_changed) { // orders can come before the first step
+			town->find_paths();
+		}
 		town->update_morale();
 		town->update_sight();
 		town->show_map();

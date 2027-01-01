@@ -78,7 +78,8 @@ void Town::add_groups(bool bosses) {
 		const int coats = CreatureModel::count_coats(kinds[i]);
 		for (int k = 0; k < (int)wanted[kinds[i]]; k++) {
 			const bool mirrored = get_rival() && k % 2; // the same for both towns
-			const Vector3 home = mirrored ? paths.get_open_place(-last) : bosses ? find_area(kind.area) : find_home(kind, k > 1 || (k > 0 && !get_rival()));
+			const bool between = get_rival() && bosses && k % 2 == 0 && k == (int)wanted[kinds[i]] - 1; // a boss alone is as far from both towns
+			const Vector3 home = mirrored ? paths.get_open_place(-last) : between ? paths.get_open_place(Vector3()) : bosses ? find_area(kind.area) : find_home(kind, k > 1 || (k > 0 && !get_rival()));
 			last = home;
 			groups.push_back(std::make_unique<CreatureGroup>());
 			CreatureGroup *group = groups.back().get();

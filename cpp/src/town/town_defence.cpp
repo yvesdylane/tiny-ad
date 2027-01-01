@@ -170,7 +170,7 @@ double Town::get_lonely_reach(const Place *place) const {
 
 const Place *Town::find_too_near(const String &kind, const Vector3 &position, const Place *except) const {
 	const bool all = Rules::get_building(kind).has("lonely"); // town centres keep away from those of the other side too
-	for (const Place *place : all ? get_all_places() : get_places()) {
+	for (const Place *place : all ? get_all_places() : get_own_places()) {
 		if (place != except && !place->gone && place->node->get_kind() == kind && place->node->get_position().distance_to(position) < get_lonely_reach(place)) {
 			return place;
 		}

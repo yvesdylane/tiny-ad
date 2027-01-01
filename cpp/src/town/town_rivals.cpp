@@ -39,6 +39,15 @@ float Place::get_girth() const {
 	return node->is_line() ? plot.y / 2 + 0.5f : plot.length() / 2;
 }
 
+std::vector<Place *> Town::get_own_places() const {
+	std::vector<Place *> all;
+	for (const std::unique_ptr<Place> &place : places) {
+		all.push_back(place.get());
+	}
+	return all;
+}
+
+/// Of both sides.
 std::vector<Place *> Town::get_all_places() const {
 	std::vector<Place *> all;
 	for (const Town *town : ground->towns) {

@@ -553,6 +553,7 @@ private:
 
 	// town_rivals.cpp
 	/// All buildings on the map, also those of the other town.
+	std::vector<Place *> get_own_places() const;
 	std::vector<Place *> get_all_places() const;
 	std::vector<Person *> get_all_people() const;
 	/// The ground, or the picture of the map, is not as it was. Every town has to look again.
@@ -809,7 +810,7 @@ private:
 	Dwelling *find_dwelling(const Vector3 &near, float reach, const CreatureGroup *group) const;
 	void take_down(Dwelling *dwelling);
 	void add_monster_towns();
-	void found_monster_town(const String &people, int stage, bool across = false);
+	void found_monster_town(const String &people, int stage, bool across = false, bool between = false);
 	/// The town of monsters that needs this ground, now or when it has grown.
 	CreatureGroup *find_monster_town(const Vector3 &place, float beyond) const;
 
