@@ -101,6 +101,10 @@ void Town::call_town(const Vector3 &place, Creature *creature, double danger, do
 		for (const Person *person : get_members(squad)) {
 			help += is_able(person) ? measure_strength(person) : 0.0;
 		}
+		const std::vector<Person *> members = get_members(squad);
+		if (away < 12 && std::any_of(members.begin(), members.end(), [](const Person *person) { return person->formed; })) {
+			continue; // they stand there already, and fight as they were told
+		}
 		summon(squad, place, creature);
 	}
 }
@@ -133,6 +137,7 @@ void Town::summon(Squad *squad, const Vector3 &place, Fighter *enemy) {
 			decide(person);
 		}
 	}
+	share_items(); // those who worked take a weapon
 	squad->stood = stood;
 	squad->earlier_post = post;
 	squad->earlier_turn = turn;
