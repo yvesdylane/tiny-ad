@@ -152,7 +152,7 @@ String BuildingPlacement::get_advice() const {
 		return trouble.is_empty() ? vformat("Moving it costs %s. It stays closed until builders set it up again", describe(get_cost())) : trouble;
 	}
 	if (!Building::is_gate(kind) && kind != "wall_tower") {
-		if (town->find_guard_tower(kind, ghost->get_position())) {
+		if (town->find_too_near(kind, ghost->get_position())) {
 			return find_trouble();
 		}
 		const bool outside = kind != "town_centre" && !Rules::get_building(kind).has("small") && is_outside(ghost->get_position());
@@ -179,7 +179,10 @@ String BuildingPlacement::find_trouble() const {
 	if (!town->is_known(ghost->get_position())) {
 		return "Nobody has been there yet. Explore it first";
 	}
-	if (town->find_guard_tower(kind, ghost->get_position(), moved)) {
+	if (town->find_too_near(kind, ghost->get_position(), moved)) {
+		if (kind == "town_centre") {
+			return "Another town centre is too near. Build it outside its circle";
+		}
 		return "Another watchtower already protects this place. Build it outside its circle";
 	}
 	return free ? town->find_missing(get_cost()) : String("Something is in the way there");

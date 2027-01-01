@@ -57,9 +57,16 @@ bool Town::is_outside_walls(const Vector3 &place) const {
 	return walls.is_outside(walls.get_open_place(place));
 }
 
-/// Whether walls go all around the middle of the town.
+/// Whether walls go all around the middle of a town.
 bool Town::has_ring() const {
-	return !territory.is_empty() && !is_outside_walls(territory.get_middle());
+	const std::vector<Vector3> &middles = territory.get_middles();
+	return std::any_of(middles.begin(), middles.end(), [this](const Vector3 &middle) { return !is_outside_walls(middle); });
+}
+
+/// Whether walls protect their town, and they are not behind them.
+bool Town::is_shut_out(const Person *person) const {
+	const Vector3 here = person->get_position();
+	return is_outside_walls(here) && !is_outside_walls(territory.get_middle(here));
 }
 
 void Town::set_gate_order(Place *gate, GateOrder order) {
@@ -81,8 +88,8 @@ void Town::begin_attack() {
 	}
 	for (const std::unique_ptr<Person> &one : people) {
 		Person *person = one.get();
-		if (!person->inside && !person->enemy && !person->runs && !person->refusing && !is_guarding(person) && is_outside_walls(person->get_position())) {
-			run_home(person, person->get_position() + (person->get_position() - territory.get_middle()));
+		if (!person->inside && !person->enemy && !person->runs && !person->refusing && !is_guarding(person) && is_shut_out(person)) {
+			run_home(person, person->get_position() * 2 - territory.get_middle(person->get_position()));
 		}
 	}
 }
@@ -96,7 +103,7 @@ void Town::update_gates(const std::vector<Creature *> &attackers) {
 	const Dictionary rules = get_rules();
 	const bool ring = has_ring();
 	const bool waits = ring && std::any_of(people.begin(), people.end(), [&](const std::unique_ptr<Person> &person) {
-		return !person->inside && !person->enemy && !is_guarding(person.get()) && person->stage == Person::WALKING && is_outside_walls(person->get_position());
+		return !person->inside && !person->enemy && !is_guarding(person.get()) && person->stage == Person::WALKING && is_shut_out(person.get());
 	});
 	for (const std::unique_ptr<Place> &place : places) {
 		if (!is_gate(place.get())) {
@@ -146,12 +153,15 @@ double Town::get_tower_reach(const Place *place, const Person *archer) const {
 	return archer->get_reach(get_bow(), get_tower_bow(archer)) * (1 + get_effect("arrows")) * (1 + ::get_by_level(place, shoots["farther"])) + get_thickness(place);
 }
 
-const Place *Town::find_guard_tower(const String &kind, const Vector3 &position, const Place *except) const {
-	if (!Rules::get_building(kind).has("alone")) {
-		return nullptr;
-	}
+/// How far others of its kind must be from a building: where a watchtower shoots, or the distance between town centres.
+double Town::get_lonely_reach(const Place *place) const {
+	const Dictionary rules = Rules::get_building(place->node->get_kind());
+	return rules.get("lonely", rules.has("alone") ? get_tower_reach(place) : 0.0);
+}
+
+const Place *Town::find_too_near(const String &kind, const Vector3 &position, const Place *except) const {
 	for (const std::unique_ptr<Place> &place : places) {
-		if (place.get() != except && !place->gone && place->node->get_kind() == kind && place->node->get_position().distance_to(position) < get_tower_reach(place.get())) {
+		if (place.get() != except && !place->gone && place->node->get_kind() == kind && place->node->get_position().distance_to(position) < get_lonely_reach(place.get())) {
 			return place.get();
 		}
 	}

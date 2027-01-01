@@ -411,7 +411,8 @@ public:
 	double get_armour(const Person *person) const;
 	int count_archers(const Place *place) const;
 	/// The tower whose arrows already protect this place, so that no other one of its kind can stand there. Or nullptr.
-	const Place *find_guard_tower(const String &kind, const Vector3 &position, const Place *except = nullptr) const;
+	double get_lonely_reach(const Place *place) const;
+	const Place *find_too_near(const String &kind, const Vector3 &position, const Place *except = nullptr) const;
 	// Siege machines. They are places too, but can go somewhere when their crew is there.
 	static bool is_machine(const Place *place);
 	/// Why a workshop can't make this one. Empty when it can.
@@ -770,6 +771,7 @@ private:
 	std::vector<Creature *> find_attackers() const;
 	bool is_outside_walls(const Vector3 &place) const;
 	bool has_ring() const;
+	bool is_shut_out(const Person *person) const;
 	void begin_attack();
 	static bool is_guarding(const Person *person);
 	void update_gates(const std::vector<Creature *> &attackers);

@@ -18,7 +18,7 @@ String find_building_lock(const Town *town, const String &kind, int level) {
 	if (!town->is_known(kind)) {
 		return "Nobody knows how to build it. A book may tell";
 	}
-	if (!building.has("once") && !building.has("early") && !town->has_building("town_centre")) {
+	if (!building.has("early") && !town->has_building("town_centre")) {
 		return "Needs a town centre";
 	}
 	const String missing = town->find_missing_level(building.get("needs", Dictionary()));
@@ -32,14 +32,13 @@ int get_level(const Town *town, const String &kind, int wanted) {
 	return wanted;
 }
 
-std::vector<String> get_buildings(const Town *town) {
+std::vector<String> get_buildings() {
 	const Dictionary buildings = Rules::get("buildings");
 	const Array kinds = buildings.keys();
-	const bool centre = std::any_of(town->places.begin(), town->places.end(), [](const std::unique_ptr<Place> &place) { return place->node->get_kind() == "town_centre"; }); // also a site
 	std::vector<String> list;
 	for (int i = 0; i < kinds.size(); i++) {
 		const Dictionary building = buildings[kinds[i]];
-		if (building.has("tab") && !(building.has("once") && centre)) {
+		if (building.has("tab")) {
 			list.push_back(kinds[i]);
 		}
 	}

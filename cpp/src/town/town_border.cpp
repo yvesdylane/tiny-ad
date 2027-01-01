@@ -19,6 +19,7 @@ const float LINE_WIDTH = 0.7, GLOW_WIDTH = 3.5, HEIGHT = 0.15;
 /// Called when a building is ready, better or gone. Sites do not count yet, as in 0 A.D.
 void Town::update_territory() {
 	std::vector<Territory::Area> roots, others;
+	size_t centres = 0;
 	for (const std::unique_ptr<Place> &place : places) {
 		const String kind = place->node->get_kind();
 		const Dictionary rules = Rules::get_building(kind);
@@ -29,21 +30,25 @@ void Town::update_territory() {
 		const Vector3 center = place->node->get_position();
 		const Territory::Area area = { Vector2(center.x, center.z), (float)get_by_level(place.get(), rules["territory"]) };
 		if (kind == "town_centre") {
-			roots.insert(roots.begin(), area);
+			roots.insert(roots.begin() + centres++, area); // the oldest stays the main one
 		} else {
 			(kind == "camp" ? roots : others).push_back(area);
 		}
 	}
-	std::vector<std::pair<Person *, float>> walkers; // how far each is on the way around
+	std::vector<std::pair<Person *, Vector3>> walkers; // where each goes now
 	for (const std::unique_ptr<Person> &person : people) {
-		const size_t count = is_on_border(person.get()) ? territory.get_route(person->border_part).size() : 0;
-		if (person->border_next >= 0 && count > 0) {
-			walkers.push_back({ person.get(), (float)person->border_next / count });
+		const std::vector<Vector3> route = is_on_border(person.get()) ? territory.get_route(person->border_part) : std::vector<Vector3>();
+		if (person->border_next >= 0 && person->border_next < (int)route.size()) {
+			walkers.push_back({ person.get(), route[person->border_next] });
 		}
 	}
+	const size_t towns = territory.get_lines().size();
 	territory.set(roots, others, get_map_size() * 0.47);
-	for (const auto &[person, share] : walkers) { // they stay on their side
-		person->border_next = share * territory.get_route(person->border_part).size();
+	const bool spread = territory.get_lines().size() != towns; // those of the whole border share the towns again
+	for (const auto &[person, goal] : walkers) { // the others stay on their side
+		const std::vector<Vector3> route = territory.get_route(person->border_part);
+		const auto nearest = std::min_element(route.begin(), route.end(), [&, goal = goal](const Vector3 &a, const Vector3 &b) { return a.distance_to(goal) < b.distance_to(goal); });
+		person->border_next = route.empty() || (spread && person->border_part.is_whole()) ? -1 : (int)(nearest - route.begin());
 	}
 	find_own_ground();
 	show_border();
@@ -118,10 +123,10 @@ void Town::patrol_border(const std::vector<Person *> &group, const BorderPart &p
 	}
 	start_work(group, true);
 	const String who = group.size() == 1 ? String("One person patrols ") : itos(group.size()) + " people patrol ";
-	tell(who + (territory.is_empty() ? String("between the buildings") : part.is_whole() ? String("the whole border") : "the " + part.get_side() + " border"));
+	tell(who + (territory.is_empty() ? String("between the buildings") : part.is_whole() ? String("the whole border") : part.is_around_town() ? String("the border of one town") : "the " + part.get_side() + " border"));
 }
 
-/// The nearest stop, or the one farthest from the others who walk the same way.
+/// The nearest stop, or the one farthest from the others who walk the same way. A town without guards comes first.
 int Town::choose_border_stop(const Person *person, const std::vector<Vector3> &route) const {
 	const int count = route.size();
 	std::vector<int> others;
@@ -132,11 +137,15 @@ int Town::choose_border_stop(const Person *person, const std::vector<Vector3> &r
 	}
 	const Vector3 here = person->node->get_position();
 	int best = 0, most_room = -1;
+	Round round;
 	for (int i = 0; i < count; i++) {
+		if (!round.has(i)) {
+			round = territory.get_round(person->border_part, i);
+		}
 		int room = count;
 		for (const int other : others) {
 			const int away = Math::abs(other - i);
-			room = MIN(room, MIN(away, count - away));
+			room = round.has(other) ? MIN(room, MIN(away, round.count - away)) : room;
 		}
 		if (room > most_room || (room == most_room && route[i].distance_to(here) < route[best].distance_to(here))) {
 			best = i;
@@ -154,26 +163,30 @@ bool Town::walk_border(Person *person) {
 	}
 	if (person->border_next < 0 || person->border_next >= (int)route.size()) {
 		person->border_next = choose_border_stop(person, route);
-	} else if (person->has_begun) {
-		person->border_next = (person->border_next + 1) % route.size();
+		person->has_begun = false;
+	}
+	const Round round = territory.get_round(person->border_part, person->border_next);
+	if (person->has_begun) {
+		person->border_next = round.get_next(person->border_next);
 	}
 	person->has_begun = false;
-	for (size_t i = 0; i < route.size() && find_ruler(route[person->border_next], 4); i++) { // around the area of a boss
-		person->border_next = (person->border_next + 1) % route.size();
+	for (size_t i = 0; (int)i < round.count && find_ruler(route[person->border_next], 4); i++) { // around the area of a boss
+		person->border_next = round.get_next(person->border_next);
 	}
 	const Vector3 goal = route[person->border_next];
-	person->facing = goal * 2 - territory.get_middle(); // looks out
+	person->facing = goal * 2 - territory.get_middle(goal); // looks out
 	walk(person, goal);
 	return true;
 }
 
 /// Whether the next one ahead is so near that they should wait a bit, to stay spread out.
 bool Town::is_close_behind(const Person *person) const {
-	const int count = territory.get_route(person->border_part).size();
+	const Round round = territory.get_round(person->border_part, person->border_next);
+	const int count = round.count;
 	int together = 1, least = count;
 	for (const std::unique_ptr<Person> &one : people) {
 		const Person *other = one.get();
-		if (other == person || !is_on_border(other) || other->border_next < 0 || !(other->border_part == person->border_part)) {
+		if (other == person || !is_on_border(other) || !round.has(other->border_next) || !(other->border_part == person->border_part)) {
 			continue;
 		}
 		together++;
