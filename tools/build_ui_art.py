@@ -33,6 +33,11 @@ ICONS |= {name: "portraits/technologies/" + file for name, file in {
     "arrows": "arrow_accuracy", "healing": "asclepius_rod"}.items()}
 ICONS |= {name: "icons/" + file for name, file in {
     "patrol": "patrol", "guard": "add-guard", "stop": "stop", "back_to_work": "back-to-work"}.items()}
+ICONS |= {name: "icons/" + file for name, file in {
+    "formation_none": "formations/null", "formation_line": "formations/line-closed", "formation_wall": "formations/testudo",
+    "formation_loose": "formations/scatter", "formation_march": "formations/column-closed", "stance_violent": "stances/violent",
+    "stance_aggressive": "stances/aggressive", "stance_defensive": "stances/defensive", "stance_standground": "stances/standground",
+    "stance_passive": "stances/passive"}.items()}
 ITEMS = {  # the pictures of low, medium and high items. The game's list is ITEM_ORDER in ui_kit.cpp.
     "axe": ["wood_axe", "wood_axe", "battle_axe"], "hammer": ["repair"] * 3, "pickaxe": ["mining_pickax"] * 3,
     "farm_tool": ["sickle_2", "sickle_2", "plow"], "lance": ["spear"] * 3, "sword": ["sword"] * 3,
