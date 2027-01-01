@@ -267,6 +267,7 @@ Building *Town::make_building(const String &kind) {
 
 Place *Town::add_place(Building *node) {
 	places.push_back(std::make_unique<Place>());
+	dress(node);
 	places.back()->node = node;
 	places.back()->town = this;
 	places.back()->id = ++ground->last_id;
@@ -1641,6 +1642,7 @@ void Town::show_posts() {
 		Building *post = count < posts->get_child_count() ? Object::cast_to<Building>(posts->get_child(count)) : nullptr;
 		if (!post) {
 			post = memnew(Building);
+			dress(post);
 			post->set_kind("wall_post");
 			posts->add_child(post);
 		}
@@ -1665,6 +1667,7 @@ void Town::show_progress(Place *place) {
 	if (place->built && place->needs_builders() && (node->get_kind() == "wall" || node->get_kind() == "wall_tower")) {
 		if (!place->next) {
 			place->next = memnew(Building);
+			dress(place->next);
 			place->next->set_kind(node->get_kind());
 			place->next->set_level(node->get_level() + 1);
 			place->next->set_length(node->get_length());

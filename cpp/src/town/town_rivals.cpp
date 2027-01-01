@@ -217,6 +217,8 @@ void Town::beat_rival(Fighter *who) {
 
 // What the player sees of it
 
+const Color RED = Color(0.72, 0.08, 0.06); // as strong as the blue of the first town
+
 Color Town::get_color() const {
 	return is_first() ? Color(0.3, 0.5, 1.0) : Color(1.0, 0.25, 0.2);
 }
@@ -227,7 +229,15 @@ void Town::dress(Person *person) const {
 		return;
 	}
 	const float shade = 0.75 + person->id % 5 * 0.08; // so that they don't look all the same
+	person->node->set_team_color(is_first() ? person->node->get_team_color() : RED);
 	person->node->set_clothes_color(is_first() ? Color(0.16, 0.28, 0.72) * shade : Color(0.72, 0.13, 0.11) * shade);
+}
+
+/// The flags and banners of the second town are red.
+void Town::dress(Building *building) const {
+	if (!is_first()) {
+		building->set_team_color(RED);
+	}
 }
 
 /// Whether the player can see someone of this town there.
