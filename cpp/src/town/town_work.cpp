@@ -560,7 +560,7 @@ Source *Town::find_source(const Person *person, const Array &kinds) const {
 		if (source.get() != chosen && (MAX(Math::abs(place.x), Math::abs(place.z)) > reach || !is_known(place))) {
 			continue;
 		}
-		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.distance_to(get_beginning()))) * random->randf_range(1, 1.12);
+		float away = source.get() == chosen ? -1.0 : (place.distance_to(here) + (chosen ? 0.0 : 1.5 * place.distance_to(territory.is_empty() ? get_beginning() : territory.get_middle(place)))) * random->randf_range(1, 1.12);
 		if (away > 0 && !(chosen && find_ruler(here)) && find_ruler(place)) {
 			continue; // nobody goes there without being told
 		}

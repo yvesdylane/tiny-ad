@@ -605,8 +605,7 @@ void Session::place_building(bool again) {
 	}
 	placement->build(selected.people);
 	const bool moved = placement->is_move();
-	const Dictionary building = Rules::get_building(kind);
-	if (!again || moved || building.has("once") || !town->find_missing(town->get_least_cost(kind, placement->get_level())).is_empty()) {
+	if (!again || moved || !town->find_missing(town->get_least_cost(kind, placement->get_level())).is_empty()) {
 		placement.reset();
 	}
 	game->refresh();
@@ -892,10 +891,12 @@ void Session::draw_goal(Control *canvas) const {
 /// The part of the border that someone is in charge of.
 void Session::draw_border(Control *canvas, const BorderPart &part) const {
 	const Territory &territory = game->town->get_territory();
-	for (const PackedVector3Array &line : territory.get_lines()) {
+	const std::vector<PackedVector3Array> &lines = territory.get_lines();
+	for (size_t number = 0; number < lines.size(); number++) {
+		const PackedVector3Array &line = lines[number];
 		for (int i = 0; i < line.size(); i++) {
 			const Vector3 from = line[i], to = line[(i + 1) % line.size()];
-			if (part.find(territory.get_direction(from)) >= 0 && !game->camera->is_position_behind(from) && !game->camera->is_position_behind(to)) {
+			if (territory.is_in(part, number, from) && !game->camera->is_position_behind(from) && !game->camera->is_position_behind(to)) {
 				canvas->draw_line(game->camera->get_screen(from), game->camera->get_screen(to), Color(1, 1, 1, 0.75), 3, true);
 			}
 		}
@@ -962,8 +963,8 @@ void Session::draw_selection(Control *canvas) const {
 		}
 	}
 	for (const std::unique_ptr<Place> &place : game->town->places) { // where another tower can't stand
-		if (placement && place->node->get_kind() == placement->get_kind() && Rules::get_building(placement->get_kind()).has("alone") && !camera->is_position_behind(place->node->get_position())) {
-			canvas->draw_polyline(get_circle(camera, place->node->get_position(), game->town->get_tower_reach(place.get()), 72), Color(1, 0.3, 0.2, 0.8), 2, true);
+		if (placement && place->node->get_kind() == placement->get_kind() && game->town->get_lonely_reach(place.get()) > 0 && !camera->is_position_behind(place->node->get_position())) {
+			canvas->draw_polyline(get_circle(camera, place->node->get_position(), game->town->get_lonely_reach(place.get()), 72), Color(1, 0.3, 0.2, 0.8), 2, true);
 		}
 	}
 	for (const Place *place : selected.places) {

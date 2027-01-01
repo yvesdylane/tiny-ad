@@ -753,7 +753,7 @@ String Town::describe(const Person *person) const {
 		return "Guards the " + String(Rules::get_building(person->chosen_place->node->get_kind())["name"]).to_lower();
 	}
 	if (is_on_border(person) && !territory.is_empty()) {
-		return person->border_part.is_whole() ? String("Patrols the border") : "Patrols the " + person->border_part.get_side() + " border";
+		return person->border_part.is_whole() ? String("Patrols the border") : person->border_part.is_around_town() ? String("Patrols the border of one town") : "Patrols the " + person->border_part.get_side() + " border";
 	}
 	if (!person->book.is_empty() && person->delivering) {
 		return "Brings a book home";
@@ -1202,7 +1202,9 @@ void Town::set_rally(Place *place, const Vector3 &goal, Source *source, Place *w
 }
 
 Dictionary Town::get_build_cost(const String &kind, float length, bool on_wall, int level) const {
-	Dictionary cost = Dictionary(Rules::get_building(kind)["cost"]).duplicate();
+	const Dictionary rules = Rules::get_building(kind);
+	const bool another = rules.has("next_cost") && std::any_of(places.begin(), places.end(), [&](const std::unique_ptr<Place> &place) { return place->node->get_kind() == kind; }); // also a site
+	Dictionary cost = Dictionary(rules[another ? "next_cost" : "cost"]).duplicate();
 	for (int i = 1; i < level; i++) { // the same as building and upgrading it
 		add_cost(cost, get_level_cost(kind, i));
 	}
@@ -1248,7 +1250,7 @@ bool Town::is_free(const String &kind, const Vector3 &position, float turn, floa
 	const String line = Building::get_line(kind);
 	const bool wall = line == "wall", drawn = !line.is_empty(), paves = kind == "pavement";
 	const float apart = Rules::get_building(kind).get("apart", 0); // from other towers
-	if (find_guard_tower(kind, position, except)) {
+	if (find_too_near(kind, position, except)) {
 		return false;
 	}
 	Vector2 mine[4], within[4], theirs[4], plot = ::get_plot(kind);
@@ -1496,13 +1498,7 @@ std::vector<WallPiece> Town::plan_wall(const Vector3 &from, const Vector3 &to) c
 	}
 	const int halves = MAX((int)Math::round(length / half), 1);
 	const float stretch = length / (halves * half);
-	Vector3 middle;
-	for (const std::unique_ptr<Place> &place : places) {
-		if (place->node->get_kind() == "town_centre" || place->node->get_kind() == "camp") {
-			middle = place->node->get_position();
-			break;
-		}
-	}
+	const Vector3 middle = territory.get_middle((from + to) / 2);
 	float turn = Math::atan2(-way.z, way.x); // the front looks away from the town
 	if (Vector3(0, 0, -1).rotated(UP, turn).dot((from + to) / 2 - middle) < 0) {
 		turn += Math::PI;

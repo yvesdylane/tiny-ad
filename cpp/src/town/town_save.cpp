@@ -123,7 +123,7 @@ Dictionary Town::save() const {
 		entry["patrol_stops"] = stops;
 		entry["patrol_next"] = (int)person->patrol_next;
 		entry["on_walls"] = person->on_walls;
-		entry["border"] = Array::make(person->border_part.from, person->border_part.span, person->border_next);
+		entry["border"] = Array::make(person->border_part.from, person->border_part.span, person->border_next, person->border_part.town);
 		list.push_back(entry);
 	}
 	saved["people"] = list;
@@ -455,8 +455,8 @@ void Town::restore(const Dictionary &saved) {
 			person->patrol_stops.push_back(stops[k]);
 		}
 		const Array border = entry.get("border", Array());
-		if (border.size() == 3) {
-			person->border_part = { border[0], border[1] };
+		if (border.size() >= 3) {
+			person->border_part = { border.size() > 3 ? (Vector3)border[3] : get_beginning(), border[0], border[1] }; // once there was only one town
 			person->border_next = border[2];
 		}
 		person->on_walls = person->chosen_place && (bool)entry.get("on_walls", false);

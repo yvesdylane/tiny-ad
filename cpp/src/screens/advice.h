@@ -12,7 +12,7 @@ String find_building_lock(const Town *town, const String &kind, int level = 1);
 /// The highest level that a new building can begin at, but not more than wanted.
 int get_level(const Town *town, const String &kind, int wanted);
 /// All that can be built, now or later, in the order of the rules.
-std::vector<String> get_buildings(const Town *town);
+std::vector<String> get_buildings();
 
 /// How an activity suits these people. bad is set when it is a warning.
 String describe_fit(const Town *town, const std::vector<Person *> &people, const String &task, bool &bad);
