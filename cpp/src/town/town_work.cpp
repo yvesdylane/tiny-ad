@@ -924,7 +924,8 @@ void Town::finish_building(Place *place) {
 			person->seconds = 0; // perhaps this helps
 		}
 	}
-	paths_changed = changed = map_changed = true;
+	changed = true;
+	change_land(true);
 }
 
 /// What was planted grows in the place of its site, and belongs to nature from now on.
@@ -936,7 +937,8 @@ void Town::plant(Place *place, const String &kind) {
 	source->days_to_grow = (double)Dictionary(Rules::get("nature")[kind])["days"] * (source->is_bush() ? 1 : 1 - STUMP_TIME);
 	show_source(source);
 	remove(place, true); // those who planted it go on
-	changed = map_changed = true;
+	changed = true;
+	change_map();
 }
 
 /// A felled tree leaves a stump and grows again, a bush carries berries again, another animal comes, a deposit is gone.
@@ -945,14 +947,14 @@ void Town::use_up(Source *source) {
 	source->amount = 0;
 	source->days_to_grow = rules.get("days", 0);
 	show_source(source);
-	map_changed = true;
+	change_map();
 	for (const std::unique_ptr<Person> &person : people) { // the others there look for something else
 		if (person->source == source && person->stage == Person::WORKING && find_task_at(source, nullptr) == person->task) {
 			person->seconds = 0;
 		}
 	}
 	if (source->days_to_grow <= 0) {
-		paths_changed = true;
+		change_land(false);
 	}
 }
 

@@ -18,6 +18,7 @@ struct Place;
 struct Source;
 struct Order;
 struct Unit;
+class Town;
 
 /// Someone who lives in the town.
 ///
@@ -28,6 +29,8 @@ struct Person : Fighter {
 	enum Stage { RESTING, WALKING, WORKING, WAITING, FIGHTING };
 
 	Citizen *node = nullptr;
+	Town *town = nullptr; // where they live
+	int id = 0; // the same on every computer that plays this battle
 	String title = "Citizen"; // the class, a key of "classes" in the rules
 	String task = "idle"; // a key of "tasks" in the rules
 	int stats[4] = {}; // health, strength, speed, defence
@@ -110,6 +113,7 @@ struct Person : Fighter {
 	double get_stat(int stat) const override;
 	bool can_be_hurt() const override { return !gone && (!inside || in_open); }
 	Person *as_person() override { return this; }
+	Town *get_side() const override { return town; }
 
 	/// On top of a wall or a ladder, where only arrows and those with wings come.
 	bool is_up() const { return !inside && get_position().y > 0.3; }

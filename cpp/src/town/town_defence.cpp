@@ -114,7 +114,8 @@ void Town::update_gates(const std::vector<Creature *> &attackers) {
 		place->node->set_open(!shut);
 		if (shut != place->shut) {
 			place->shut = shut;
-			paths_changed = changed = true;
+			changed = true;
+			change_land(false);
 		}
 	}
 }

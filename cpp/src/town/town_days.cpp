@@ -36,7 +36,7 @@ void Town::pass_time(double seconds) {
 				if (source->creature) {
 					come_back(source->creature);
 				} else {
-					paths_changed = true; // now it is in the way
+					change_land(false); // now it is in the way
 				}
 			}
 			show_source(source.get());
@@ -263,7 +263,7 @@ void Town::find_deposits() {
 				source->days_to_grow = rules["deep_days"];
 				source->full = rules["deep_amount"];
 				show_source(source.get());
-				paths_changed = true;
+				change_land(false);
 			}
 		}
 	}
@@ -281,7 +281,7 @@ void Town::find_deposits() {
 		source->amount = source->full = rules["amount"];
 		show_source(source);
 		exploration.explore(spot, Dictionary(Rules::get("sight"))["found"]);
-		paths_changed = map_changed = true;
+		change_land(true);
 		tell(kind == "iron_deposit" ? "Miners found a small iron deposit" : "Miners found a small stone deposit");
 		return;
 	}

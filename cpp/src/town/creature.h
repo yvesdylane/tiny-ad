@@ -11,10 +11,12 @@ namespace godot {
 
 struct Place;
 struct Source;
+class Town;
 
 /// Creatures of one kind that live together.
 struct CreatureGroup {
 	String kind;
+	Town *town = nullptr; // the one that it deals with: the nearest, or who attacked it last
 	Vector3 home; // the middle of where they live. Those that run move it when they are chased away.
 	int size = 0; // with the dead ones
 	Node3D *lair = nullptr, *treasure = nullptr;
@@ -55,6 +57,7 @@ struct Creature : Fighter {
 	Source *source = nullptr;
 	CreatureGroup *group = nullptr;
 	const CreatureKind *kind = nullptr;
+	Town *town = nullptr; // whose people it minds now
 	Stage stage = GRAZING;
 	bool chief = false;
 	double breath = 0; // seconds that it can still run fast

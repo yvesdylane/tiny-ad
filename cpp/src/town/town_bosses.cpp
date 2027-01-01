@@ -89,7 +89,7 @@ void Town::fill_area(CreatureGroup *group) {
 	if (!book.is_empty() && !all_known) {
 		add_book(book, paths.get_open_place(group->home + Vector3(0, 0, 6).rotated(UP, first)));
 	}
-	paths_changed = map_changed = true;
+	change_land(true);
 }
 
 Creature *Town::find_ruler(const Vector3 &place, float beyond) const {
@@ -162,7 +162,8 @@ void Town::beat(Creature *creature) {
 	}
 	tell(kind.brings.get("tells", kind.name + String(" is dead")));
 	update_morale();
-	changed = map_changed = true;
+	changed = true;
+	change_map();
 }
 
 // Buildings
@@ -427,7 +428,7 @@ void Town::grow_trees(Creature *creature, const Ability *ability) {
 			foe->thrown = way.normalized() * (away + 4 - way.length()) * 4;
 		}
 	}
-	paths_changed = map_changed = true;
+	change_land(true);
 }
 
 void Town::throw_rock(Creature *creature, const Ability *ability) {
@@ -459,7 +460,7 @@ void Town::land_rock(const Arrow &rock) {
 		if (is_free("flag", spot, 0)) {
 			Source *source = add_nature(rock.ore, 1 + random->randi() % 3, Vector3(spot.x, 0, spot.z), random->randf_range(0, Math::TAU));
 			source->amount = source->full = rock.ability->rules["amount"];
-			paths_changed = map_changed = true;
+			change_land(true);
 			return;
 		}
 	}

@@ -100,8 +100,6 @@ float get_distance_to_path(const Vector2 &point, const Vector2 &from, const Vect
 
 void Town::begin(const String &name, const Dictionary &saved, const Dictionary &choice) {
 	start_name = name;
-	random.instantiate();
-	random->randomize();
 	start = Dictionary(Rules::get("starts")[name]).duplicate();
 	choose_map(choice, saved);
 	for (const char *name : RESOURCES) {
@@ -1118,7 +1116,7 @@ void Town::remove(Place *place, bool lost) {
 		world->add_child(wall);
 		add_place(wall)->paid = place->paid;
 	}
-	paths_changed = true;
+	change_land(false);
 	update_territory();
 	show_ground();
 	show_map();
@@ -1401,12 +1399,12 @@ void Town::raise_wall(int level) {
 		}
 		clear_ground(place);
 	}
-	paths_changed = true;
+	change_land(false);
 }
 
 /// Sends people to a new site. Those who find no room there go to the other ones.
 void Town::begin_site(Place *place, const std::vector<Person *> &group) {
-	paths_changed = true;
+	change_land(false);
 	if (!leaves_grass(place->node->get_kind())) {
 		show_ground();
 	}

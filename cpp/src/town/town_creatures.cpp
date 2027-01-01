@@ -553,8 +553,8 @@ void Town::set_lift(Creature *creature, double delta) {
 }
 
 void Town::advance_creatures(double delta) {
-	if ((looked += delta) >= get_wild("look_every")) {
-		looked = 0;
+	if ((ground->looked += delta) >= get_wild("look_every")) {
+		ground->looked = 0;
 		begin_raids();
 		begin_revenge();
 		look_at_monster_towns();

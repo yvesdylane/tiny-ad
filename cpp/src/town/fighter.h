@@ -10,6 +10,8 @@ struct Ability;
 struct Creature;
 struct Dwelling;
 struct Person;
+struct Place;
+class Town;
 
 /// What a skill does to someone for a while.
 struct Effect {
@@ -46,6 +48,9 @@ struct Fighter {
 	virtual Person *as_person() { return nullptr; }
 	virtual Creature *as_creature() { return nullptr; }
 	virtual Dwelling *as_dwelling() { return nullptr; }
+	virtual Place *as_place() { return nullptr; }
+	/// The town that they belong to. Nobody's for creatures and their buildings.
+	virtual Town *get_side() const { return nullptr; }
 
 	Vector3 get_position() const { return get_body()->get_position(); }
 	/// The share that all effects add to a stat now.
@@ -54,7 +59,7 @@ struct Fighter {
 	bool is_held() const;
 	/// Can't strike.
 	bool is_blinded() const;
-	double get_health_share() const { return CLAMP(health / MAX(get_stat(HEALTH), 1.0), 0.0, 1.0); }
+	virtual double get_health_share() const { return CLAMP(health / MAX(get_stat(HEALTH), 1.0), 0.0, 1.0); }
 };
 
 /// What strikes someone.

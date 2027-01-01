@@ -5,6 +5,7 @@
 #include "people/person.h"
 #include "town/creature.h"
 #include "town/exploration.h"
+#include "town/ground.h"
 #include "town/territory.h"
 #include "town/wall_walk.h"
 #include "world/town_paths.h"
@@ -35,7 +36,10 @@ struct PenAnimal {
 /// What the player told a gate to do.
 enum class GateOrder { BY_ITSELF, OPEN, CLOSED };
 
-struct Place {
+/// A building or machine, or the site of one.
+struct Place : Fighter {
+	Town *town = nullptr; // that it belongs to
+	int id = 0; // the same on every computer that plays this battle
 	Building *node = nullptr;
 	bool built = true; // false while it is a building site
 	double work_left = 0, work = 0; // seconds of one builder, for building or upgrading
@@ -60,10 +64,7 @@ struct Place {
 	double reload = 0; // seconds until its great bow can shoot again
 
 	// Only a machine can go somewhere.
-	std::vector<Vector3> way;
-	size_t corner = 0;
 	Fighter *target = nullptr; // that it was told to shoot at
-	double look_again = 0; // seconds until it looks where that one is
 
 	double harm = 0; // points of health that it lost
 	double hit = 1000; // seconds since it was damaged
@@ -81,6 +82,14 @@ struct Place {
 	/// Also those that stand, but are damaged.
 	bool needs_work() const { return needs_builders() || (built && harm > 0 && !gone); }
 	float get_progress() const { return work > 0 ? 1 - work_left / work : 1; }
+
+	Node3D *get_body() const override { return node; }
+	double get_stat(int stat) const override;
+	double get_health_share() const override;
+	bool can_be_hurt() const override { return !gone; }
+	float get_girth() const override;
+	Place *as_place() override { return this; }
+	Town *get_side() const override { return town; }
 };
 
 /// A tree, bush, deposit or animal that people take from.
@@ -173,6 +182,10 @@ class Town : public Node3D {
 	GDCLASS(Town, Node3D)
 
 public:
+	Town();
+	/// Another town on the same ground.
+	explicit Town(const std::shared_ptr<Ground> &shared);
+
 	/// Loads the scene of a start, village or town, or goes on from a saved town. A new one can have a
 	/// choice: { "map": one of the maps, "wealth": how much there is of each resource }.
 	void begin(const String &name, const Dictionary &saved = Dictionary(), const Dictionary &choice = Dictionary());
@@ -196,11 +209,11 @@ public:
 	double good_food_days = 0, low_days = 0, generous_days = 0, hungry_days = 0;
 	std::vector<std::unique_ptr<Person>> people, dead;
 	std::vector<std::unique_ptr<Place>> places, cancelled;
-	std::vector<std::unique_ptr<Source>> sources;
-	std::vector<std::unique_ptr<CreatureGroup>> groups;
-	std::vector<std::unique_ptr<Creature>> creatures;
-	std::vector<std::unique_ptr<Dwelling>> dwellings;
-	std::vector<std::unique_ptr<Dwelling>> rubble; // gone, but someone may still aim at them
+	std::shared_ptr<Ground> ground; // that it may share with another town
+	std::vector<std::unique_ptr<Source>> &sources;
+	std::vector<std::unique_ptr<CreatureGroup>> &groups;
+	std::vector<std::unique_ptr<Creature>> &creatures;
+	std::vector<std::unique_ptr<Dwelling>> &dwellings, &rubble;
 	/// What someone near a town of monsters can get there: { "gives", "item", "level", "count" }.
 	static Array get_trades(const CreatureGroup *group);
 	void trade(const CreatureGroup *group, int number);
@@ -524,6 +537,14 @@ protected:
 
 private:
 	friend class TownCheck;
+
+	// town_rivals.cpp
+	/// All buildings on the map, also those of the other town.
+	std::vector<Place *> get_all_places() const;
+	std::vector<Person *> get_all_people() const;
+	/// The ground, or the picture of the map, is not as it was. Every town has to look again.
+	void change_land(bool map_too);
+	void change_map();
 
 	// town.cpp
 	Person *add_person(Citizen *node, const Dictionary &source);
@@ -881,8 +902,8 @@ private:
 	Array save_creatures() const;
 	void restore_creatures(const Dictionary &saved);
 
-	Ref<RandomNumberGenerator> random;
-	Node3D *world = nullptr;
+	Ref<RandomNumberGenerator> &random;
+	Node3D *&world;
 	Node3D *posts = nullptr; // where walls end or turn
 	SubViewport *map = nullptr;
 	int portraits_to_draw = 0;
@@ -898,7 +919,6 @@ private:
 	bool paths_changed = true, changed = false, map_changed = false;
 	double slice = 0; // seconds since pass_time()
 	double paved_share = 0;
-	double looked = 0; // seconds since look_out()
 	double alarm_quiet = 0; // seconds until an attack is told again
 	std::vector<Arrow> arrows; // that fly
 	std::vector<Blaze> blazes;

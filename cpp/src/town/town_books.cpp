@@ -92,7 +92,7 @@ void Town::add_ruins(int simple) {
 		const String book = from_end < secret.size() ? (String)secret[secret.size() - 1 - from_end] : String(names[random->randi() % names.size()]) + " 1";
 		add_book(book, spots[i] + Vector3(0, 0, ruin->get_bounds().position.z - 1.5).rotated(UP, turn));
 	}
-	paths_changed = true;
+	change_land(false);
 }
 
 NatureObject *Town::add_ruin(int variant, const Vector3 &position, float turn) {

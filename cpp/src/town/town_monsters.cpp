@@ -102,7 +102,7 @@ void Town::build_monster_town(CreatureGroup *group) {
 			show_source(source.get());
 		}
 	}
-	paths_changed = map_changed = true;
+	change_land(true);
 }
 
 /// The peoples that a start has around it, each in its own town.
@@ -572,7 +572,7 @@ Dwelling *Town::find_dwelling(const Vector3 &near, float reach, const CreatureGr
 void Town::take_down(Dwelling *dwelling) {
 	dwelling->health = 0;
 	dwelling->node->set_visible(false);
-	paths_changed = map_changed = true;
+	change_land(true);
 	if (dwelling->what != "wall" || random->randf() < 0.3) {
 		Flash flash;
 		flash.node = fire::make(Transform3D(Basis().scaled(Vector3(1, 1, 1) * random->randf_range(1.2, 2)), dwelling->get_position()));
@@ -668,7 +668,8 @@ void Town::fall(CreatureGroup *group) {
 		}
 	}
 	update_morale();
-	changed = map_changed = true;
+	changed = true;
+	change_map();
 }
 
 // Trade

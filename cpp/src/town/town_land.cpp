@@ -125,7 +125,7 @@ void Town::grow_land() {
 			plant(find_kind(), spot);
 		}
 	}
-	paths_changed = true;
+	change_land(false);
 }
 
 /// Grass, stones and old stumps. Nobody takes from them, so only the seed is saved.
@@ -159,5 +159,5 @@ void Town::strew_scenery() {
 			world->add_child(node);
 		}
 	}
-	paths_changed = true;
+	change_land(false);
 }
