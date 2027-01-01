@@ -118,11 +118,12 @@ void Town::share_items() {
 		double rank;
 	};
 	std::vector<Choice> choices;
+	const Dictionary spare = Rules::get_task("patrol")["may_carry"];
 	for (const std::unique_ptr<Person> &person : people) {
 		const String skill = Rules::get_task(person->task).get("skill", "");
 		const double rank = person->get_skill_level(skill) + person->get_skill_percent(skill) / 100;
-		choices.push_back({ person.get(), person->held, person->worn, person->armour, rank + (person->task.begins_with("train_") ? 100 : 0) });
-		if (!person->keeps_item && (!person->formed || person->held.is_empty())) { // nobody changes weapons in a formation
+		choices.push_back({ person.get(), person->held, person->worn, person->armour, rank + (person->formed ? 200 : person->task.begins_with("train_") ? 100 : 0) });
+		if (!person->keeps_item && !(person->formed && spare.has(person->held.kind))) { // nobody changes weapons in a formation
 			add_item(person->held);
 			person->held = Item();
 		}
@@ -136,7 +137,18 @@ void Town::share_items() {
 	std::stable_sort(choices.begin(), choices.end(), [](const Choice &a, const Choice &b) { return a.rank > b.rank; });
 	Dictionary bags;
 	bags["bag"] = 1;
-	const Dictionary spare = Rules::get_task("patrol")["may_carry"];
+	const auto get_weapons = [&spare](const Person *person, bool good) { // the one of their class or that they handle best, else whatever hurts
+		Dictionary uses;
+		const Dictionary weapons = Rules::get("fighting")["weapons"];
+		const Array kinds = weapons.keys();
+		for (int i = 0; i < kinds.size(); i++) {
+			if (good ? spare.has(kinds[i]) : (bool)Dictionary(weapons[kinds[i]]).get("brave", false)) {
+				const bool own = person->get_class().get_needs().has(Dictionary(weapons[kinds[i]])["skill"]); // a swordsman's sword
+				uses[kinds[i]] = person->get_weapon_factor({ kinds[i], 1 }) * (own ? 1.5 : 1);
+			}
+		}
+		return uses;
+	};
 	for (const bool must : { true, false }) { // patrols and soldiers without a task only take what nobody else wants
 		for (const Choice &choice : choices) {
 			Person *person = choice.person;
@@ -144,7 +156,7 @@ void Town::share_items() {
 				continue;
 			}
 			if (!person->keeps_item && person->held.is_empty()) {
-				person->held = take_best(person, must ? get_uses(person->task) : person->task == "patrol" || (person->task == "idle" && person->is_soldier()) ? spare : Dictionary());
+				person->held = take_best(person, person->formed ? get_weapons(person, must) : must ? get_uses(person->task) : person->task == "patrol" || (person->task == "idle" && person->is_soldier()) ? spare : Dictionary());
 			}
 			if (must && collects(person->task)) {
 				person->worn = take_best(person, bags);

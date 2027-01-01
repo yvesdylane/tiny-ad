@@ -888,6 +888,7 @@ bool Town::is_task_done(const Person *person) {
 }
 
 void Town::back_to_work(const std::vector<Person *> &group) {
+	const bool stood = std::any_of(group.begin(), group.end(), [](const Person *person) { return person->formed; });
 	for (Person *person : group) {
 		if (person->gone) {
 			continue;
@@ -914,6 +915,9 @@ void Town::back_to_work(const std::vector<Person *> &group) {
 			person->steps.clear();
 			decide(person);
 		}
+	}
+	if (stood) {
+		share_items(); // tools for their work
 	}
 }
 

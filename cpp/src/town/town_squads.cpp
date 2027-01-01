@@ -217,6 +217,7 @@ void Town::form_up(Squad *squad) {
 		person->spot = person->get_position();
 		decide(person);
 	}
+	share_items(); // those who worked take a weapon
 	squad->shape = 0;
 	squad->looks = 0;
 	changed = true;
@@ -235,6 +236,7 @@ void Town::break_up(Squad *squad) {
 	squad->targets.clear();
 	squad->way.clear();
 	squad->met = squad->called = squad->retreats = false;
+	share_items(); // tools for their work
 	changed = true;
 }
 
