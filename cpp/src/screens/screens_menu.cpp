@@ -380,7 +380,7 @@ public:
 				const int size = ui::width_of(row.first, 15) > 188 ? 13 : 15;
 				ui::text(panel, row.first, Rect2(x, y, 190, 18), size, ui::TITLE);
 				ui::text(panel, row.second, Rect2(x + 194, y, 176, 18), 15, ui::TEXT, ui::BODY);
-				y += 22.5;
+				y += 21;
 			}
 		}
 	}
